@@ -1,0 +1,154 @@
+import { useMemo, useState } from "react";
+import { useDraggable } from "@dnd-kit/core";
+
+import { useStore } from "../store";
+import type { Skill } from "../types";
+import { SkillEditor } from "./SkillEditor";
+
+interface SkillCardProps {
+  skill: Skill;
+  onEdit: (skill: Skill) => void;
+}
+
+function SkillCard({ skill, onEdit }: SkillCardProps) {
+  const removeSkill = useStore((s) => s.removeSkill);
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: `skill:${skill.id}`,
+    data: { skill },
+  });
+  const style = transform
+    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+    : undefined;
+
+  // Stop pointer-down from triggering drag when interacting with action buttons.
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`skill ${isDragging ? "skill--drag" : ""}`}
+      {...listeners}
+      {...attributes}
+    >
+      <div className="skill__row">
+        <span className="skill__name">{skill.name}</span>
+        {skill.badge && <span className="skill__badge">{skill.badge}</span>}
+      </div>
+      <p className="skill__desc">{skill.description}</p>
+      <div className="skill__actions" onPointerDown={stop} onMouseDown={stop}>
+        <button
+          type="button"
+          className="skill__action"
+          title="Edit skill"
+          onClick={(e) => {
+            stop(e);
+            onEdit(skill);
+          }}
+        >
+          edit
+        </button>
+        <button
+          type="button"
+          className="skill__action skill__action--danger"
+          title="Delete skill"
+          onClick={(e) => {
+            stop(e);
+            if (confirm(`Delete skill "${skill.name}"?`)) removeSkill(skill.id);
+          }}
+        >
+          delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type EditorState = { kind: "new" } | { kind: "edit"; skill: Skill } | null;
+
+export function SkillsPanel() {
+  const skills = useStore((s) => s.skills);
+  const resetSkillsToDefault = useStore((s) => s.resetSkillsToDefault);
+  const [query, setQuery] = useState("");
+  const [editor, setEditor] = useState<EditorState>(null);
+
+  const grouped = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = q
+      ? skills.filter(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            s.description.toLowerCase().includes(q) ||
+            s.category.toLowerCase().includes(q)
+        )
+      : skills;
+    const map = new Map<string, Skill[]>();
+    for (const sk of filtered) {
+      const list = map.get(sk.category) ?? [];
+      list.push(sk);
+      map.set(sk.category, list);
+    }
+    return Array.from(map.entries());
+  }, [skills, query]);
+
+  return (
+    <aside className="skills-panel">
+      <div className="skills-panel__header">
+        <span className="skills-panel__title">Skills</span>
+        <span className="skills-panel__count">{skills.length}</span>
+        <button
+          type="button"
+          className="icon-btn skills-panel__add"
+          title="New skill"
+          onClick={() => setEditor({ kind: "new" })}
+        >
+          +
+        </button>
+      </div>
+      <input
+        className="skills-panel__search"
+        placeholder="Search skills"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <div className="skills-panel__hint">
+        Drag a skill onto a terminal to inject the prompt.
+      </div>
+      <div className="skills-panel__list">
+        {grouped.map(([category, items]) => (
+          <div key={category} className="skills-group">
+            <div className="skills-group__label">{category.toUpperCase()}</div>
+            {items.map((sk) => (
+              <SkillCard
+                key={sk.id}
+                skill={sk}
+                onEdit={(skill) => setEditor({ kind: "edit", skill })}
+              />
+            ))}
+          </div>
+        ))}
+        {grouped.length === 0 && (
+          <div className="skills-empty">No skills match "{query}".</div>
+        )}
+      </div>
+      <div className="skills-panel__footer">
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          onClick={() => {
+            if (
+              confirm(
+                "Reset all skills to defaults? Your custom skills will be removed."
+              )
+            ) {
+              resetSkillsToDefault();
+            }
+          }}
+        >
+          Reset to defaults
+        </button>
+      </div>
+      {editor && <SkillEditor mode={editor} onClose={() => setEditor(null)} />}
+    </aside>
+  );
+}
