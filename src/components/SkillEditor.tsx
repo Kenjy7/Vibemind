@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useStore } from "../store";
+import { saveNow } from "../store/persist";
 import type { Skill } from "../types";
 
 type Mode = { kind: "new" } | { kind: "edit"; skill: Skill };
@@ -40,6 +41,8 @@ export function SkillEditor({ mode, onClose }: Props) {
   const [body, setBody] = useState(initial.body);
   const [category, setCategory] = useState(initial.category);
   const [badge, setBadge] = useState(initial.badge ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -49,8 +52,9 @@ export function SkillEditor({ mode, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     const trimmedName = name.trim();
     const trimmedBody = body.trim();
     if (!trimmedName || !trimmedBody) return;
@@ -61,22 +65,38 @@ export function SkillEditor({ mode, onClose }: Props) {
       category: category.trim() || "Custom",
       badge: badge.trim() || undefined,
     };
-    if (mode.kind === "edit") {
-      updateSkill(mode.skill.id, payload);
-    } else {
-      addSkill(payload);
+    setError(null);
+    setSaving(true);
+    try {
+      if (mode.kind === "edit") {
+        updateSkill(mode.skill.id, payload);
+      } else {
+        addSkill(payload);
+      }
+      await saveNow();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setSaving(false);
     }
-    onClose();
   }
 
-  function handleDelete() {
-    if (mode.kind !== "edit") return;
+  async function handleDelete() {
+    if (mode.kind !== "edit" || saving) return;
     if (!confirm(`Delete skill "${mode.skill.name}"?`)) return;
-    removeSkill(mode.skill.id);
-    onClose();
+    setError(null);
+    setSaving(true);
+    try {
+      removeSkill(mode.skill.id);
+      await saveNow();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setSaving(false);
+    }
   }
 
-  const canSave = name.trim().length > 0 && body.trim().length > 0;
+  const canSave = name.trim().length > 0 && body.trim().length > 0 && !saving;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -167,18 +187,25 @@ export function SkillEditor({ mode, onClose }: Props) {
           </label>
         </div>
 
+        {error && <div className="modal__error">Save failed: {error}</div>}
         <div className="modal__footer">
           {mode.kind === "edit" && (
             <button
               type="button"
               className="btn btn--danger"
               onClick={handleDelete}
+              disabled={saving}
             >
               Delete
             </button>
           )}
           <div className="modal__footer-right">
-            <button type="button" className="btn btn--ghost" onClick={onClose}>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={onClose}
+              disabled={saving}
+            >
               Cancel
             </button>
             <button
@@ -186,7 +213,11 @@ export function SkillEditor({ mode, onClose }: Props) {
               className="btn btn--primary"
               disabled={!canSave}
             >
-              {mode.kind === "edit" ? "Save changes" : "Create skill"}
+              {saving
+                ? "Saving…"
+                : mode.kind === "edit"
+                ? "Save changes"
+                : "Create skill"}
             </button>
           </div>
         </div>

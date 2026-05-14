@@ -112,6 +112,37 @@ button {
   gap: 6px;
   min-width: 220px;
   justify-content: flex-end;
+  align-items: center;
+}
+
+.saved-indicator {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  margin-right: 4px;
+  transition: opacity 0.2s, background 0.2s, color 0.2s;
+}
+.saved-indicator--idle {
+  color: var(--text-muted);
+  opacity: 0.4;
+}
+.saved-indicator--saved {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.saved-indicator--error {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.15);
+}
+
+.modal__error {
+  padding: 8px 16px;
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  font-size: 12px;
+  border-top: 1px solid rgba(248, 113, 113, 0.3);
+  border-bottom: 1px solid rgba(248, 113, 113, 0.3);
 }
 
 .btn {

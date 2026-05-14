@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 
 import { useStore } from "../store";
+import { saveNow } from "../store/persist";
 import type { Skill } from "../types";
 import { SkillEditor } from "./SkillEditor";
 
@@ -54,7 +55,9 @@ function SkillCard({ skill, onEdit }: SkillCardProps) {
           title="Delete skill"
           onClick={(e) => {
             stop(e);
-            if (confirm(`Delete skill "${skill.name}"?`)) removeSkill(skill.id);
+            if (!confirm(`Delete skill "${skill.name}"?`)) return;
+            removeSkill(skill.id);
+            saveNow().catch((err) => console.error("save after delete failed", err));
           }}
         >
           delete
@@ -137,12 +140,14 @@ export function SkillsPanel() {
           className="btn btn--ghost btn--small"
           onClick={() => {
             if (
-              confirm(
+              !confirm(
                 "Reset all skills to defaults? Your custom skills will be removed."
               )
             ) {
-              resetSkillsToDefault();
+              return;
             }
+            resetSkillsToDefault();
+            saveNow().catch((err) => console.error("save after reset failed", err));
           }}
         >
           Reset to defaults

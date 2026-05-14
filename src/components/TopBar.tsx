@@ -1,4 +1,5 @@
 import { useStore } from "../store";
+import { SavedIndicator } from "./SavedIndicator";
 
 export function TopBar() {
   const workspace = useStore((s) =>
@@ -24,6 +25,7 @@ export function TopBar() {
         )}
       </div>
       <div className="topbar__right">
+        <SavedIndicator />
         {workspace && (
           <>
             <button

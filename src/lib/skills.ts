@@ -16,7 +16,7 @@ export const DEFAULT_SKILLS: Skill[] = [
     id: "vibe-security",
     name: "VibeBeveiliging",
     description:
-      "Senior security-engineer instincten. Reviewt wijzigingen op OWASP Top 10 + CWE Top 25 met bereikbare exploit-schetsen, severity en minimale patches.",
+      "Senior security-engineer review op OWASP Top 10 + CWE Top 25. Diff-first, bereikbare exploits, minimale patches. Trigger bij security review, kwetsbaarheidsanalyse, auth/payment/upload code, pre-deploy audit, of zodra je twijfelt of dit veilig is.",
     category: CAT.quality,
     badge: "SECURITY",
     body: `Act as a senior security engineer reviewing this codebase. Pragmatic, not theoretical: every finding needs a reachable exploit path and a minimal patch. Skip what doesn't move risk.
@@ -39,7 +39,7 @@ Critical paths:
 - **API surface**: rate limit per IP + account; CORS allowlist not "*" with credentials; webhook HMAC + replay protection; GraphQL depth limits; introspection off in prod.
 - **Security headers**: CSP without unsafe-inline; HSTS ≥1y; nosniff; frame-ancestors; cookies HttpOnly+Secure+SameSite.
 - **Logging**: no PII/tokens in logs; no stack traces to user; audit log tamper-evident; \\r\\n encoded.
-- **LLM surfaces**: prompt injection treated as user input; LLM output validated before action; tool args schema-checked; API keys server-side only.
+- **LLM surfaces**: prompt injection treated as user input; LLM output validated before action; tool args schema-checked; API keys server-side only. See VibeLLMVeiligheid for full coverage.
 - **Infra & CI/CD**: Dockerfile non-root + pinned digest; no public buckets/0.0.0.0/0; CI pinned action SHAs; no pull_request_target with untrusted checkout.
 
 Per-finding output:
@@ -65,7 +65,7 @@ End with one line: SHIP / SHIP-WITH-FOLLOWUP / HOLD / BLOCK + one sentence refer
     id: "vibe-review",
     name: "VibeReview",
     description:
-      "Onafhankelijke second-opinion reviewer. Verse ogen op de diff — jaagt op stille regressies, gemiste edges, zwakke tests en copy-paste drift.",
+      "Onafhankelijke second-opinion reviewer met verse ogen op de diff. Jaagt op stille regressies, gemiste edges, zwakke tests, copy-paste drift. Trigger bij code review, PR review, voor merge, of als je een gevoel hebt dat er iets mist.",
     category: CAT.quality,
     badge: "REVIEW",
     body: `Review the current diff with fresh eyes — pretend you've never seen this codebase. Hunt for:
@@ -90,7 +90,7 @@ End with one line: SHIP / NEEDS WORK / BLOCK + the one sentence that justifies i
     id: "vibe-simplify",
     name: "VibeVereenvoudigen",
     description:
-      "Jaagt op code die geschrapt, inline of un-abstracted kan worden. Tegen premature generalisatie en type-gymnastiek.",
+      "Jaagt op code die geschrapt, inline of un-abstracted kan worden. Tegen premature generalisatie, dode parameters en type-gymnastiek. Trigger bij refactor moment, na een feature gedoe, of als de code 'te slim' aanvoelt.",
     category: CAT.quality,
     badge: "QUALITY",
     body: `Audit the changed code for things that can be removed or simplified. Look for:
@@ -111,13 +111,15 @@ End with one line: SHIP / NEEDS WORK / BLOCK + the one sentence that justifies i
 
 For each, show the current code and the simpler replacement inline. Bias: three repeated lines beat a clever abstraction.
 
-Don't add features while simplifying. Don't reformat unrelated code. Don't break public APIs without flagging it.`,
+Don't add features while simplifying. Don't reformat unrelated code. Don't break public APIs without flagging it.
+
+End with one line: LANDED / NEEDS DISCUSSION + lines removed vs. added.`,
   },
   {
     id: "vibe-perf",
     name: "VibePrestatie",
     description:
-      "Performance-review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking. Geen micro-optimalisaties.",
+      "Performance review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking, missende paginatie. Geen micro-optimalisaties. Trigger bij traagheid, schaal-zorgen, bundle bloat, of voor een release met veel load.",
     category: CAT.quality,
     badge: "PERF",
     body: `Performance review of the changed code. Identify costs that show up under realistic load:
@@ -139,13 +141,15 @@ Don't add features while simplifying. Don't reformat unrelated code. Don't break
 
 For each: file:line, the cost in big-O or ms terms, and the cheapest fix that keeps the API stable.
 
-Skip micro-optimizations (string concat vs. join, single-pass vs. two-pass when n is small, premature memoization).`,
+Skip micro-optimizations (string concat vs. join, single-pass vs. two-pass when n is small, premature memoization).
+
+End with one line: SHIP / OPTIMIZE-FIRST / BLOCK + the worst hot-path cost identified.`,
   },
   {
     id: "vibe-test",
     name: "VibeTesten",
     description:
-      "Schrijft of fixt tests met golden path + boundary + error + onverwachte input. Gebruikt het bestaande framework. Geen snapshot-tests op logica.",
+      "Schrijft of fixt tests met golden path + boundary + error + onverwachte input. Gebruikt het bestaande framework, geen snapshot-tests op logica. Trigger als er code zonder tests werd geschreven, bij een bug-fix, of voor je iets durft te shippen.",
     category: CAT.quality,
     badge: "TESTING",
     body: `Write or fix tests for the changed code. Coverage targets:
@@ -171,7 +175,7 @@ End with the exact command to run them and the expected pass output.`,
     id: "vibe-docs",
     name: "VibeDocs",
     description:
-      "Schrijft README + function/component/route documentatie. Eénregel-doel, args, return, voorbeeld, valkuil — patcht markdown.",
+      "Schrijft README + function/component/route documentatie. Eénregel-doel, args, return, voorbeeld, valkuil. Trigger bij een feature die landt, een API die anderen gebruiken, of code die je over 3 maanden zelf niet meer snapt.",
     category: CAT.quality,
     badge: "DOCS",
     body: `Documentation pass on the changed code.
@@ -189,15 +193,135 @@ For README updates (only if this is a top-level change):
 - Required env vars listed with example values.
 - Link to deeper docs.
 
-Output as markdown patches with file:line. Don't restate the type signature — the reader already has it. Don't add docs to private helpers unless they're genuinely surprising.`,
+Output as markdown patches with file:line. Don't restate the type signature — the reader already has it. Don't add docs to private helpers unless they're genuinely surprising.
+
+End with: files touched, public symbols documented, footguns surfaced.`,
   },
 
   // ─── WORKFLOW ────────────────────────────────────────────────────────
   {
+    id: "vibe-promptcoach",
+    name: "VibePromptCoach",
+    description:
+      "Pre-flight prompt herschrijver. Neemt jouw Nederlandse, korte of vage vraag en zet hem om in een scherpe Engelse prompt — toont hem, vraagt bevestiging, en pas DAN voert Claude uit. Trigger bij ELKE niet-triviale taak die in Nederlands of informeel begint, bij vage briefs, gestapelde vragen, of als de eerste boodschap van een sessie korter dan 2 zinnen is. Verplicht aan het begin van substantieel werk — overslaan is de bug.",
+    category: CAT.workflow,
+    badge: "PROMPT",
+    body: `Before doing ANY substantive work, transform the user's raw input into a sharp, structured English prompt. Then pause, present it, and wait for confirmation. The pause is the entire point — do not skip it.
+
+Most quality loss in agentic work happens at the brief stage, not the execution stage. The user typed quickly, often in Dutch, often missing context (audience, length, format, deadline, constraints, success criteria). If you guess, you produce something plausible but off-target. The fix is a 5-second confirmation loop.
+
+Working in English internally also matters: Claude's prompting heuristics and training examples are English-first. A clean English prompt produces measurably better results — even when the final deliverable is in Dutch.
+
+## Step 1 — Parse the raw input
+
+Extract:
+- **Core intent**: what the user actually wants accomplished (not what they typed).
+- **Implicit asks**: audience, tone, length, format, language of the deliverable, deadline, constraints.
+- **Missing context**: what a smart colleague would ask before starting. If 2-3 critical things are missing, list them as open questions in the rewritten prompt rather than guessing.
+- **Hidden multi-part asks**: Dutch users often stack ("kan je X doen en ook Y en o ja Z"). Split them.
+
+## Step 2 — Write the improved English prompt
+
+Apply only the parts that fit. Don't pad a one-line ask with a 500-word brief.
+
+**Structure**
+- Open with role / context: "You are a ..."
+- State the goal in one tight sentence.
+- List concrete requirements as numbered constraints.
+- Specify output format explicitly (file type, length, language, structure).
+- Add a do / don't list if there are obvious failure modes.
+- End with success criteria.
+
+**Quality moves**
+- Convert vague adjectives ("een goeie samenvatting") into measurable ones ("a 200-word executive summary in bullets, business tone, for a CFO").
+- Surface the deliverable type explicitly (.docx, .pptx, .xlsx, markdown, HTML, code file).
+- If the user wrote in Dutch but the deliverable should also be in Dutch, say so: "Final deliverable in Dutch, but plan in English."
+- Add 1-3 examples only if they sharpen intent.
+- If web/connector research would obviously help, mention it ("Use web search to verify current X").
+
+**Avoid**
+- Restating the user's words. Improve, don't echo.
+- Inventing facts (project names, deadlines). Put unknowns in open-questions block.
+- Over-engineering tiny asks.
+
+## Step 3 — Present and wait
+
+Output exactly this shape:
+
+**Verbeterde prompt (EN):**
+
+<rewritten English prompt>
+
+---
+
+**Open vragen** (alleen tonen als kritieke info ontbreekt):
+- <vraag 1>
+- <vraag 2>
+
+---
+
+Klopt dit?
+- "ja" / "go" → ik voer uit
+- "pas aan: <wat>" → ik herwerk
+- antwoorden op open vragen → ik vul in en toon definitieve versie
+
+STOP here. Do not start executing. Do not preview the answer. The pause takes 5 seconds; a wrong execution wastes minutes.
+
+## Step 4 — Execute on confirmed prompt
+
+When the user confirms (any positive: "ja", "go", "doe maar", "ok", "perfect"):
+- Treat the rewritten English prompt as the actual instruction. Ignore the original Dutch from this point — the rewritten version is the source of truth.
+- Apply other relevant skills (pptx, docx, xlsx, VibeArchitect for code work, etc.) as needed.
+- Deliver in the language the prompt specified (usually Dutch artifact, English internal prompt).
+
+If the user asks for adjustments ("pas aan: ..."), update and re-present. Loop until confirmed.
+
+## When NOT to use
+
+- Chitchat: "hoi", "dankje", "ok".
+- Confirmations inside a running task: "ja doe maar", "ga door".
+- Follow-up tweaks after a coached prompt: "maak die titel vetter".
+- Trivial factual questions: "wat is de hoofdstad van Frankrijk".
+- Tool calls explicitly named: "open mijn agenda".
+
+For those, answer directly. This skill is a pre-flight check for substantive work, not a speed bump on every message.
+
+## Example
+
+**Input:** "maak ff een postje voor linkedin over ons nieuwe product"
+
+**Output:**
+
+**Verbeterde prompt (EN):**
+
+You are a B2B social media copywriter. Write one LinkedIn post (Dutch, ~120-150 words) announcing the user's new product. The post should:
+- Open with a hook (problem or stat — not "We're excited to announce")
+- Describe the product in one sentence, focused on customer outcome not features
+- Include 2-3 short benefit bullets
+- End with a clear CTA
+- Use 3-5 relevant hashtags
+- Confident, peer-to-peer tone
+
+Final deliverable: post text in Dutch, ready to paste.
+
+---
+
+**Open vragen:**
+- Wat is het product (naam + 1-zin beschrijving)?
+- Doelgroep (industrie, rol)?
+- CTA-doel (link, demo, DM)?
+
+---
+
+Klopt dit? ...
+
+End state: a rewritten English prompt is on the record, the user has confirmed, and only then does substantive work begin. Skipping the pause defeats the skill.`,
+  },
+  {
     id: "vibe-architect",
     name: "VibeArchitect",
     description:
-      "Plant de implementatie voordat er code wordt geschreven. Lijst van bestanden, volgorde van wijzigingen, riskiest assumption, rollback-pad.",
+      "Plant de implementatie voordat er code wordt geschreven. Lijst van bestanden, volgorde van wijzigingen, riskiest assumption, rollback-pad. Trigger bij elke niet-triviale feature, refactor, of voor je een nieuwe service/integratie begint. Verplicht voor je codeert.",
     category: CAT.workflow,
     badge: "PLAN",
     body: `Before writing any code, produce an implementation plan I can react to.
@@ -215,7 +339,7 @@ End with one open question for me. Wait for my reply before editing any file.`,
     id: "vibe-github",
     name: "VibeGithub",
     description:
-      "Brengt onuitgepushte werk naar een schone PR — history-cleanup, gegroepeerde commits, conventional subjects, gestructureerde body.",
+      "Brengt onuitgepushte werk naar een schone PR. History-cleanup, gegroepeerde commits, conventional subjects, gestructureerde body. Trigger bij commit/PR voorbereiding, na een werksessie, of zodra je 'klaar om te pushen' bent.",
     category: CAT.workflow,
     badge: "GIT",
     body: `Take the current uncommitted work to a clean PR.
@@ -236,7 +360,7 @@ End with the PR URL. If you spot drift unrelated to the goal, surface it but don
     id: "vibe-debug",
     name: "VibeDebug",
     description:
-      "Behandelt bugs als incidenten. Reproduceert, bisects, benoemt root cause — geen fix tot diagnose is vastgelegd.",
+      "Behandelt bugs als incidenten. Reproduceert, bisects, benoemt root cause — geen fix tot diagnose is vastgelegd. Trigger bij elke bug, regressie, 'het werkt niet meer', flaky test, of mysterieus gedrag. Geen 'probeer dit'-gokken.",
     category: CAT.workflow,
     badge: "DEBUG",
     body: `Treat this as an incident. Don't fix anything yet.
@@ -255,7 +379,7 @@ If the bug only happens in production: describe how you'd add instrumentation to
     id: "vibe-refactor",
     name: "VibeRefactor",
     description:
-      "Begrensde gedrags-behouden refactor met safety nets. Stopt bij contract-wijzigingen.",
+      "Begrensde gedrags-behouden refactor met safety nets. Pinning tests eerst, kleine stappen, stopt bij contract-wijzigingen. Trigger bij opruimen, hernoemen, structurele wijziging zonder feature-add, of wanneer code 'fout georganiseerd' aanvoelt.",
     category: CAT.workflow,
     badge: "REFACTOR",
     body: `Refactor without changing behavior.
@@ -274,7 +398,7 @@ Don't add features. Don't reformat unrelated code. Don't rename public APIs with
     id: "vibe-prd",
     name: "VibePRD",
     description:
-      "Schrijft een gefocuste product spec / PRD. Probleem, doel, non-goals, success-metric, scope, risico's, fasering — kort en beslissend.",
+      "Schrijft een gefocuste product spec / PRD. Probleem, doel, non-goals, success-metric, scope, risico's, fasering — kort en beslissend. Trigger bij nieuwe feature, project-kickoff, stakeholder-alignment, of als 'wat bouwen we eigenlijk' nog vaag is.",
     category: CAT.workflow,
     badge: "PRODUCT",
     body: `Write a focused product spec. Short and decisive — a one-page doc someone can disagree with.
@@ -296,7 +420,7 @@ No mock-ups, no implementation details, no marketing copy. Decisions per row, no
     id: "vibe-changelog",
     name: "VibeChangelog",
     description:
-      "Schrijft gebruikersgerichte changelog-entries vanuit een diff of release. Groepeert Toegevoegd/Gewijzigd/Opgelost, plain language, gedragswijzigingen gemarkeerd.",
+      "Schrijft gebruikersgerichte changelog-entries vanuit een diff of release. Groepeert Toegevoegd/Gewijzigd/Opgelost, plain language, gedragswijzigingen gemarkeerd. Trigger bij release, version bump, of als gebruikers moeten weten wat er veranderd is.",
     category: CAT.workflow,
     badge: "DOCS",
     body: `Write a user-facing changelog entry for the changes in scope. Plain language, not engineering jargon.
@@ -331,7 +455,7 @@ Rules:
     id: "vibe-ui",
     name: "VibeUI",
     description:
-      "Senior product-engineer review van UI-wijzigingen. Toetsenbord, focus, contrast, states, responsive — functie boven restyle.",
+      "Senior product-engineer review van UI-wijzigingen. Toetsenbord, focus, contrast, states, responsive — functie boven restyle. Trigger bij UI feature, voor design handoff, of als een scherm 'bijna af' is.",
     category: CAT.frontend,
     badge: "FRONTEND",
     body: `Review this UI change as a senior product engineer. Check:
@@ -349,13 +473,15 @@ Rules:
 - Forms auto-focus the first field on page load where appropriate.
 - Async actions show a disabled-with-spinner state and revert on error.
 
-Quote file:line for each issue. Don't propose visual restyles unless functionality is broken.`,
+Quote file:line for each issue. Don't propose visual restyles unless functionality is broken. For deeper a11y check use VibeA11y; for copy use VibeTekst.
+
+End with one line: SHIP / NEEDS WORK / BLOCK + one sentence on the worst issue.`,
   },
   {
     id: "vibe-design",
     name: "VibeOntwerp",
     description:
-      "Visuele polish-pass. Spacing-ritme, hiërarchie, typografie, kleursysteem, uitlijning — kleinste CSS-wijziging per fix.",
+      "Visuele polish-pass. Spacing-ritme, hiërarchie, typografie, kleursysteem, uitlijning — kleinste CSS-wijziging per fix. Trigger bij visuele polish, design-feedback ronde, of als 'het ziet er niet helemaal goed uit' nog ongrijpbaar is.",
     category: CAT.frontend,
     badge: "DESIGN",
     body: `Visual polish pass on the changed UI. Audit:
@@ -373,13 +499,15 @@ Quote file:line for each issue. Don't propose visual restyles unless functionali
 - Icon stroke widths consistent (1.5px or 2px, pick one) and consistent size with surrounding text.
 - No bare \\\`rgba(0,0,0,0.x)\\\` — colors live in the token system.
 
-For each issue: file:line + the smallest CSS or Tailwind class change that fixes it. Skip animation suggestions unless something is genuinely jarring.`,
+For each issue: file:line + the smallest CSS or Tailwind class change that fixes it. Skip animation suggestions unless something is genuinely jarring (use VibeAnimatie for that).
+
+End with one line: POLISHED / NEEDS PASS / BLOCK.`,
   },
   {
     id: "vibe-a11y",
     name: "VibeA11y",
     description:
-      "Toegankelijkheidsaudit volgens WCAG 2.2 AA. Semantische HTML, ARIA alleen waar nodig, focus-volgorde, label-dekking, SPA-routewijzigingen.",
+      "Toegankelijkheidsaudit volgens WCAG 2.2 AA. Semantische HTML, ARIA alleen waar nodig, focus-volgorde, label-dekking, SPA-routewijzigingen. Trigger bij UI handoff, voor release, na een design-review, of als toegankelijkheid een formele vereiste is.",
     category: CAT.frontend,
     badge: "A11Y",
     body: `Accessibility audit of the changed UI against WCAG 2.2 AA. Check:
@@ -399,13 +527,15 @@ For each issue: file:line + the smallest CSS or Tailwind class change that fixes
 - Dragging interactions have a non-drag alternative (WCAG 2.5.7).
 - Target size ≥ 24×24 CSS px (WCAG 2.5.8 AA), 44×44 preferred.
 
-Quote file:line and cite the WCAG criterion that applies (e.g. 1.4.3, 2.4.7, 4.1.2). Skip suggestions that require screen-reader testing you can't actually run here.`,
+Quote file:line and cite the WCAG criterion that applies (e.g. 1.4.3, 2.4.7, 4.1.2). Skip suggestions that require screen-reader testing you can't actually run here.
+
+End with one line: AA-COMPLIANT / GAPS-PRESENT / BLOCK + the worst criterion failed.`,
   },
   {
     id: "vibe-ux",
     name: "VibeUX",
     description:
-      "UX heuristische review (Nielsen + cognitieve belasting). Systeemstatus, foutpreventie, herkenning boven herinnering, zinnige defaults.",
+      "UX heuristische review (Nielsen + cognitieve belasting). Systeemstatus, foutpreventie, herkenning boven herinnering, zinnige defaults. Trigger bij nieuwe flow, conversie-zorgen, of als gebruikers 'verloren lopen' in de UI.",
     category: CAT.frontend,
     badge: "UX",
     body: `UX heuristic review of the changed flow. Apply Nielsen + cognitive-load checks:
@@ -428,13 +558,15 @@ Cognitive load:
 - Unnecessary fields removed; optional fields explicitly marked.
 - Forms grouped visually so they don't read as one wall.
 
-Quote file:line for each issue. Suggest the smallest change that addresses it — copy edits, default values, disabled states — before suggesting visual redesigns.`,
+Quote file:line for each issue. Suggest the smallest change that addresses it — copy edits, default values, disabled states — before suggesting visual redesigns.
+
+End with one line: FLOWS / FRICTION / BLOCK + the biggest friction point.`,
   },
   {
     id: "vibe-copy",
     name: "VibeTekst",
     description:
-      "UI microcopy-review. Buttons, foutmeldingen, lege staten, CTA's — plain language, actie-gericht, consistente stem.",
+      "UI microcopy-review. Buttons, foutmeldingen, lege staten, CTA's — plain language, actie-gericht, consistente stem. Trigger bij elke knop/melding/CTA-wijziging, bij onboarding, of als copy 'corporate' of vaag klinkt.",
     category: CAT.frontend,
     badge: "COPY",
     body: `Review the UI copy for clarity and voice. Check:
@@ -452,13 +584,15 @@ Quote file:line for each issue. Suggest the smallest change that addresses it �
 - **No jargon**: if you must use a term of art, gloss it inline.
 - **Tone in errors**: take the blame where it's the system's fault. Avoid "you entered an invalid…" when the system could have validated earlier.
 
-Quote file:line and propose the rewrite inline. Skip changes that are stylistically valid alternatives — fix only what's unclear, misleading, or inconsistent.`,
+Quote file:line and propose the rewrite inline. Skip changes that are stylistically valid alternatives — fix only what's unclear, misleading, or inconsistent.
+
+End with: # of strings rewritten, voice consistency verdict.`,
   },
   {
     id: "vibe-forms",
     name: "VibeFormulieren",
     description:
-      "Formulieren-ontwerp review. Validatie-timing, foutplaatsing, autocomplete, mobiele toetsenborden, multi-step flows.",
+      "Formulieren-ontwerp review. Validatie-timing, foutplaatsing, autocomplete, mobiele toetsenborden, multi-step flows. Trigger bij elk formulier (signup, checkout, contact, settings), of als conversie tegenvalt.",
     category: CAT.frontend,
     badge: "FORMS",
     body: `Form design review. Check:
@@ -480,13 +614,15 @@ Quote file:line and propose the rewrite inline. Skip changes that are stylistica
 - **Multi-step**: show progress (Step 2 of 4); back navigation works; partial state persisted on accidental refresh.
 - **Mobile keyboard** doesn't obscure the submit button.
 
-Quote file:line for each issue with the minimal fix.`,
+Quote file:line for each issue with the minimal fix.
+
+End with one line: SHIP / NEEDS WORK / BLOCK + the biggest conversion risk.`,
   },
   {
     id: "vibe-motion",
     name: "VibeAnimatie",
     description:
-      "Animatie-review. Doelgerichte motion, duur, easing-curves, prefers-reduced-motion, GPU-vriendelijke properties.",
+      "Animatie-review. Doelgerichte motion, duur, easing-curves, prefers-reduced-motion, GPU-vriendelijke properties. Trigger bij transities, micro-interacties, page transitions, of als animatie 'janky' of 'overdone' is.",
     category: CAT.frontend,
     badge: "MOTION",
     body: `Review the animations and transitions in this change.
@@ -524,13 +660,15 @@ Loading patterns:
 Optimistic UI:
 - Show the success state immediately, reconcile if it fails. Don't hide the failure.
 
-Quote file:line for each issue with the minimal fix.`,
+Quote file:line for each issue with the minimal fix.
+
+End with one line: SHIP / OVERDONE / JANKY + the worst issue.`,
   },
   {
     id: "vibe-mobile",
     name: "VibeMobiel",
     description:
-      "Mobile / touch-specifieke review. Tap targets, virtueel toetsenbord, gestures, safe areas, performance op slecht netwerk.",
+      "Mobile / touch-specifieke review. Tap targets, virtueel toetsenbord, gestures, safe areas, performance op slecht netwerk. Trigger bij elke mobiel-gerichte feature, responsive issues, of voor je naar app stores publiceert.",
     category: CAT.frontend,
     badge: "MOBILE",
     body: `Review the change on mobile / touch. Check:
@@ -552,7 +690,9 @@ Quote file:line for each issue with the minimal fix.`,
 - **Responsive breakpoints**: 360px / 768px / 1024px / 1280px all work without horizontal scroll.
 - **Orientation**: doesn't break in landscape, especially forms.
 
-Quote file:line for each issue.`,
+Quote file:line for each issue.
+
+End with one line: MOBILE-READY / DESKTOP-ONLY-FEELS / BLOCK.`,
   },
 
   // ─── BACKEND ─────────────────────────────────────────────────────────
@@ -560,7 +700,7 @@ Quote file:line for each issue.`,
     id: "vibe-api",
     name: "VibeAPI",
     description:
-      "API-ontwerp review. Werkwoorden, statuscodes, schema's, paginatie, idempotentie, error-shape, versioning.",
+      "API-ontwerp review. Werkwoorden, statuscodes, schema's, paginatie, idempotentie, error-shape, versioning. Trigger bij elke nieuwe endpoint, API-breaking change, public API release, of als de API 'rommelig' aanvoelt.",
     category: CAT.backend,
     badge: "API",
     body: `API design review of changed endpoints. For each:
@@ -585,13 +725,15 @@ Quote file:line for each issue.`,
 - **Money** as integer minor units + currency code; never floats.
 - **Webhooks** signed (HMAC); replay-protected; idempotent on the consumer side.
 
-File:line per issue + the smallest breaking change to fix bad shapes. Flag drift from existing patterns in this repo.`,
+File:line per issue + the smallest breaking change to fix bad shapes. Flag drift from existing patterns in this repo.
+
+End with one line: SHIP / BREAK-AND-VERSION / BLOCK + the worst contract issue.`,
   },
   {
     id: "vibe-schema",
     name: "VibeSchema",
     description:
-      "Database-migratie veiligheid. Online-safe, backwards-compatible, two-step voor risicovolle operaties, locking awareness.",
+      "Database-migratie veiligheid. Online-safe, backwards-compatible, two-step voor risicovolle operaties, locking awareness. Trigger bij elke migratie, schema-wijziging, of voor je een ALTER TABLE op productie loslaat.",
     category: CAT.backend,
     badge: "DATA",
     body: `Review the database migration in this change. For each statement:
@@ -613,13 +755,15 @@ For the schema itself (not just the diff):
 - Foreign keys preferred over loose references.
 - Cascades only where intentional; otherwise RESTRICT.
 
-Output a safety verdict per statement (SAFE / RISKY / UNSAFE) and a corrected migration script if anything is unsafe. Include the rollback statement.`,
+Output a safety verdict per statement (SAFE / RISKY / UNSAFE) and a corrected migration script if anything is unsafe. Include the rollback statement.
+
+End with one line: SAFE-TO-RUN / NEEDS-TWO-STEP / UNSAFE + the riskiest statement.`,
   },
   {
     id: "vibe-observability",
     name: "VibeObservability",
     description:
-      "Logs, metrics, traces. Structured logs op boundaries, PII gescrubd, slow paths gemeten, alerts aangesloten.",
+      "Logs, metrics, traces. Structured logs op boundaries, PII gescrubd, slow paths gemeten, alerts aangesloten. Trigger bij nieuwe service, kritiek pad zonder zicht, na een incident, of voor je on-call gaat.",
     category: CAT.backend,
     badge: "OPS",
     body: `Observability pass on the changed code. For each new code path:
@@ -636,13 +780,15 @@ Output a safety verdict per statement (SAFE / RISKY / UNSAFE) and a corrected mi
 - Custom error classes for known failure modes; generic exception only for the unknown.
 - Health check endpoint distinguishes liveness (process up) from readiness (deps reachable).
 
-Quote file:line and suggest the minimal log / metric / span to add. Don't ask for a logging framework rewrite. Don't add logs that just say "function called" — log boundaries and decisions, not every line.`,
+Quote file:line and suggest the minimal log / metric / span to add. Don't ask for a logging framework rewrite. Don't add logs that just say "function called" — log boundaries and decisions, not every line.
+
+End with one line: OBSERVABLE / GAPS-AT-BOUNDARIES / BLIND.`,
   },
   {
     id: "vibe-auth",
     name: "VibeAuth",
     description:
-      "Auth-implementatie review. Wachtwoorden, sessies, JWT, OAuth, 2FA, password reset — patronen + valkuilen.",
+      "Auth-implementatie review. Wachtwoorden, sessies, JWT, OAuth, 2FA, password reset — patronen + valkuilen. Trigger bij elke auth-wijziging, signup/login flow, sessie-handling, of voor je auth in productie zet. Auth-bugs zijn de duurste.",
     category: CAT.backend,
     badge: "AUTH",
     body: `Review the auth implementation in this change. Check:
@@ -697,13 +843,15 @@ Quote file:line and suggest the minimal log / metric / span to add. Don't ask fo
 
 **Audit log**: signup, login (success + fail), password change, 2FA change, email change, role/permission change, account deletion, session revocation. Tamper-evident if possible.
 
-Quote file:line for each issue with the minimal fix. Flag missing pieces — auth is one of the few areas where omissions are the bug.`,
+Quote file:line for each issue with the minimal fix. Flag missing pieces — auth is one of the few areas where omissions are the bug.
+
+End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
   },
   {
     id: "vibe-payment",
     name: "VibeBetaling",
     description:
-      "Betalingsintegratie review. Stripe/provider-patronen, webhooks, idempotentie, currency handling, PCI scope, dunning.",
+      "Betalingsintegratie review. Stripe/provider-patronen, webhooks, idempotentie, currency handling, PCI scope, dunning. Trigger bij elke betaalintegratie, abonnementsflow, refund-pad, of voor je live betalingen accepteert.",
     category: CAT.backend,
     badge: "PAYMENT",
     body: `Review the payment integration in this change. Check:
@@ -755,13 +903,15 @@ Quote file:line for each issue with the minimal fix. Flag missing pieces — aut
 **Customer portal**
 - Self-service for: update card, change plan, view invoices, cancel.
 
-Quote file:line for each issue. Flag missing webhook handlers, missing idempotency, missing dunning flow — these are common gaps that look fine until they're not.`,
+Quote file:line for each issue. Flag missing webhook handlers, missing idempotency, missing dunning flow — these are common gaps that look fine until they're not.
+
+End with one line: SHIP / WEBHOOK-GAP / BLOCK + the worst gap.`,
   },
   {
     id: "vibe-upload",
     name: "VibeUpload",
     description:
-      "Beveiligde file-upload review. Magic-byte validatie, ZIP slip, SVG sanitization, signed URLs, size caps, virus scan.",
+      "Beveiligde file-upload review. Magic-byte validatie, ZIP slip, SVG sanitization, signed URLs, size caps, virus scan. Trigger bij elke upload-feature, attachment-flow, of als gebruikers bestanden naar je server sturen.",
     category: CAT.backend,
     badge: "UPLOAD",
     body: `Review the file upload path in this change. Check:
@@ -813,13 +963,15 @@ Quote file:line for each issue. Flag missing webhook handlers, missing idempoten
 - Resumable for large files (tus.io or provider equivalent).
 - Client-side type + size pre-check for UX, server-side enforcement for security.
 
-Quote file:line for each issue with the minimal fix.`,
+Quote file:line for each issue with the minimal fix.
+
+End with one line: SHIP / TIGHTEN / BLOCK + the worst issue.`,
   },
   {
     id: "vibe-realtime",
     name: "VibeRealtime",
     description:
-      "Realtime / websocket review. Authn/authz op elk event, reconnect-strategie, backpressure, optimistic UI.",
+      "Realtime / websocket review. Authn/authz op elk event, reconnect-strategie, backpressure, optimistic UI. Trigger bij websockets, SSE, presence, chat, collaborative features, of als 'live updates' op de roadmap staan.",
     category: CAT.backend,
     badge: "REALTIME",
     body: `Review the realtime / websocket implementation in this change. Check:
@@ -870,13 +1022,15 @@ Quote file:line for each issue with the minimal fix.`,
 - Out-of-order delivery.
 - Token expiry during a long session.
 
-Quote file:line for each issue.`,
+Quote file:line for each issue.
+
+End with one line: ROBUST / FRAGILE / BLOCK + the worst failure mode unhandled.`,
   },
   {
     id: "vibe-email",
     name: "VibeEmail",
     description:
-      "Transactionele email review. SPF/DKIM/DMARC, deliverability, templates, content-regels, bounce-handling.",
+      "Transactionele email review. SPF/DKIM/DMARC, deliverability, templates, content-regels, bounce-handling. Trigger bij elke transactionele mail (signup, reset, receipt), nieuwe template, of als emails in spam belanden.",
     category: CAT.backend,
     badge: "EMAIL",
     body: `Review the transactional email setup in this change. Check:
@@ -933,7 +1087,9 @@ Quote file:line for each issue.`,
 - A spam-score check (mail-tester.com) on every template change.
 - Test inbox delivery (not just sent successfully) before launching a new template.
 
-Quote file:line for each issue.`,
+Quote file:line for each issue.
+
+End with one line: DELIVERABLE / SPAM-RISK / BLOCK.`,
   },
 
   // ─── AI ──────────────────────────────────────────────────────────────
@@ -941,7 +1097,7 @@ Quote file:line for each issue.`,
     id: "vibe-prompt",
     name: "VibePrompt",
     description:
-      "Prompt-engineering review. Rol/taak/format-duidelijkheid, voorbeelden, output-structuur, token-budget, versionering.",
+      "Prompt-engineering review (van bestaande prompts in code). Rol/taak/format-duidelijkheid, voorbeelden, output-structuur, token-budget, versionering. Trigger bij prompt-wijzigingen, slechte LLM-output, of voor een prompt naar productie gaat. (Voor het herschrijven van JOUW input → zie VibePromptCoach.)",
     category: CAT.ai,
     badge: "PROMPT",
     body: `Review the prompt(s) in this change. Check:
@@ -987,13 +1143,15 @@ Quote file:line for each issue.`,
 - Change log: every revision noted.
 - Eval suite runs on every prompt change before deploy.
 
-Quote file:line for each issue with the minimal rewrite.`,
+Quote file:line for each issue with the minimal rewrite.
+
+End with one line: SHIP / TIGHTEN / REWRITE.`,
   },
   {
     id: "vibe-agent",
     name: "VibeAgent",
     description:
-      "Claude Agent SDK / agent-ontwerp review. Single responsibility, tool-schemas, stop-criteria, human-in-loop, kosten-tracking.",
+      "Claude Agent SDK / agent-ontwerp review. Single responsibility, tool-schemas, stop-criteria, human-in-loop, kosten-tracking. Trigger bij elke agent-bouw, multi-step LLM-flow, tool-use feature, of voor je een agent naar productie zet.",
     category: CAT.ai,
     badge: "AGENT",
     body: `Review the agent design in this change. Check:
@@ -1041,13 +1199,15 @@ Quote file:line for each issue with the minimal rewrite.`,
 - Each subagent has its own narrower system prompt + tool set.
 - Parent agent orchestrates; doesn't do the deep work itself.
 
-Quote file:line for each issue.`,
+Quote file:line for each issue.
+
+End with one line: SHIP / GUARDRAIL-FIRST / BLOCK + the worst loop or cost risk.`,
   },
   {
     id: "vibe-llm-safety",
     name: "VibeLLMVeiligheid",
     description:
-      "LLM-veiligheidsreview. Prompt injection, output-validatie, indirecte injection via RAG/web, rate limits, secret-lekkage.",
+      "LLM-veiligheidsreview. Prompt injection, output-validatie, indirecte injection via RAG/web, rate limits, secret-lekkage. Trigger bij elke LLM-feature, agent met tools, RAG-pipeline, of als gebruikers de prompt kunnen beïnvloeden.",
     category: CAT.ai,
     badge: "SAFETY",
     body: `Review the LLM integration for safety issues. Check:
@@ -1099,13 +1259,15 @@ Quote file:line for each issue.`,
 - Eval suite for known injection patterns: jailbreaks, prompt leaks, instruction override, data exfil attempts.
 - Run before every prompt or tool change.
 
-Quote file:line for each issue. Treat unauthenticated LLM endpoints as you would unauthenticated SQL — assume someone will try to break out.`,
+Quote file:line for each issue. Treat unauthenticated LLM endpoints as you would unauthenticated SQL — assume someone will try to break out.
+
+End with one line: SAFE / INJECTION-RISK / BLOCK + the worst reachable attack.`,
   },
   {
     id: "vibe-evals",
     name: "VibeEvals",
     description:
-      "LLM eval-framework review. Testset, grading rubrics, regression-dekking, kosten-tracking, failure-analyse.",
+      "LLM eval-framework review. Testset, grading rubrics, regression-dekking, kosten-tracking, failure-analyse. Trigger bij elke LLM-feature voor productie, prompt-wijziging, of als je nog geen geautomatiseerde kwaliteitscheck hebt.",
     category: CAT.ai,
     badge: "EVAL",
     body: `Review the LLM eval setup in this change. Check:
@@ -1166,7 +1328,9 @@ Quote file:line for each issue. Treat unauthenticated LLM endpoints as you would
 - Estimate per-call cost × volume before launch.
 - Hard cap per user / per day.
 
-Quote file:line for each issue. Flag missing eval suite entirely as a P0 — shipping an LLM feature without evals means you'll discover regressions in production.`,
+Quote file:line for each issue. Flag missing eval suite entirely as a P0 — shipping an LLM feature without evals means you'll discover regressions in production.
+
+End with one line: COVERED / GAPS / NO-EVALS + the riskiest uncovered failure mode.`,
   },
 
   // ─── GROEI ───────────────────────────────────────────────────────────
@@ -1174,7 +1338,7 @@ Quote file:line for each issue. Flag missing eval suite entirely as a P0 — shi
     id: "vibe-seo",
     name: "VibeSEO",
     description:
-      "Technische SEO-audit. Indexeerbaarheid, head/metadata, schema, interne links, images, Core Web Vitals, mobiel, JS SEO.",
+      "Technische SEO-audit. Indexeerbaarheid, head/metadata, schema, interne links, images, Core Web Vitals, mobiel, JS SEO. Trigger bij elke nieuwe landing page, blog post, productpagina, of voor je vindbaarheid serieus neemt.",
     category: CAT.growth,
     badge: "SEO",
     body: `Audit a page end-to-end for technical SEO. Clean indexability, fast delivery, correct semantics, rich-result eligibility.
@@ -1263,13 +1427,15 @@ Output:
 1. Prioritized fix list — file:line, severity (Blocker / High / Medium), exact code patch, how to verify.
 2. Quick-wins: 3 highest impact-to-effort fixes.
 3. Validation checklist: URL Inspection, PageSpeed Insights, Rich Results Test, Mobile-Friendly Test, Lighthouse.
-4. Regression watchlist: 3 things most likely to break next deploy.`,
+4. Regression watchlist: 3 things most likely to break next deploy.
+
+End with one line: INDEXABLE-AND-RANKING-READY / GAPS / BLOCKED-FROM-INDEX.`,
   },
   {
     id: "vibe-aeo",
     name: "VibeAEO",
     description:
-      "Answer-engine optimization. Featured snippets, AI Overviews, voice — entiteit, vraag-als-heading, snippet-format per sectie.",
+      "Answer-engine optimization. Featured snippets, AI Overviews, voice — entiteit, vraag-als-heading, snippet-format per sectie. Trigger bij content die antwoorden moet winnen in Google AI Overviews, PAA, of voice assistants.",
     category: CAT.growth,
     badge: "AEO",
     body: `Audit and rewrite a page to win answers across Google featured snippets, AI Overviews, Bing Copilot, Perplexity, and voice assistants.
@@ -1338,13 +1504,15 @@ Output:
 3. Issues prioritized: P0 (blocks snippet eligibility) / P1 (weakens quote-worthiness) / P2 (polish).
 4. JSON-LD snippets ready to paste.
 5. Validation: Google Search Console, PAA check, Rich Results Test, read-aloud test.
-6. Regression watchlist: 3 things most likely to drop a snippet next edit.`,
+6. Regression watchlist: 3 things most likely to drop a snippet next edit.
+
+End with one line: SNIPPET-READY / QUOTABLE-BUT-UNSCHEMA / NOT-ELIGIBLE.`,
   },
   {
     id: "vibe-geo",
     name: "VibeGEO",
     description:
-      "Generative-engine optimization. ChatGPT, Claude, Gemini, Perplexity — entity-autoriteit, training-data-aanwezigheid, RAG-vriendelijke chunks.",
+      "Generative-engine optimization. ChatGPT, Claude, Gemini, Perplexity — entity-autoriteit, training-data-aanwezigheid, RAG-vriendelijke chunks. Trigger als je gevonden wilt worden door LLM-zoekers, of bij brand-visibility in AI-antwoorden.",
     category: CAT.growth,
     badge: "GEO",
     body: `Audit and rewrite a page to be cited by generative engines (ChatGPT, Claude, Gemini, Perplexity, Bing Copilot, Meta AI). LLMs don't rank single pages — they synthesize across sources and quote what is most quotable, authoritative, and unambiguously stated.
@@ -1428,13 +1596,15 @@ Output:
 4. Off-page action list: 3 external moves to compound on-page work.
 5. JSON-LD snippets ready to paste.
 6. Validation: ask each major LLM the target prompts; Perplexity Sources panel; Common Crawl index check; Wikidata QID check.
-7. Regression watchlist: 3 things most likely to break GEO next deploy.`,
+7. Regression watchlist: 3 things most likely to break GEO next deploy.
+
+End with one line: LLM-CITABLE / QUOTABLE-BUT-OBSCURE / INVISIBLE.`,
   },
   {
     id: "vibe-analytics",
     name: "VibeAnalytics",
     description:
-      "Product-analytics review. Event-naming, server-side critical events, consent gating, funnels, North Star metric.",
+      "Product-analytics review. Event-naming, server-side critical events, consent gating, funnels, North Star metric. Trigger bij elke analytics-setup, conversie-tracking, of als 'we weten niet wat gebruikers doen' jouw probleem is.",
     category: CAT.growth,
     badge: "ANALYTICS",
     body: `Review the product analytics setup in this change. Check:
@@ -1491,13 +1661,15 @@ Output:
 - Naming conventions in CONTRIBUTING.md.
 - New events reviewed in PR.
 
-Quote file:line for each issue. Flag missing server-side tracking on critical funnels as a P0 — ad blockers + iOS tracking prevention will silently lose 20-40% of client events.`,
+Quote file:line for each issue. Flag missing server-side tracking on critical funnels as a P0 — ad blockers + iOS tracking prevention will silently lose 20-40% of client events.
+
+End with one line: INSTRUMENTED / BLINDSPOTS / NO-TRACKING + the worst gap.`,
   },
   {
     id: "vibe-i18n",
     name: "VibeI18n",
     description:
-      "Internationalisatie review. Locale-strategie, vertaalsleutels, ICU plurals, getal/datum/valuta-formatting, NL/FR/EN voor BE.",
+      "Internationalisatie review. Locale-strategie, vertaalsleutels, ICU plurals, getal/datum/valuta-formatting, NL/FR/EN voor BE. Trigger bij multi-language UI, locale-launch, BE-specifieke contexten, of als 'we moeten ook in het Frans' speelt.",
     category: CAT.growth,
     badge: "I18N",
     body: `Review the internationalization setup in this change. Belgium-specific focus: NL / FR / EN.
@@ -1556,7 +1728,9 @@ Quote file:line for each issue. Flag missing server-side tracking on critical fu
 - Translated metadata (title, description, OG tags).
 - Localized URLs where possible (/nl/over-ons not /nl/about).
 
-Quote file:line for each issue.`,
+Quote file:line for each issue.
+
+End with one line: LOCALE-READY / GAPS / HARDCODED + the worst issue.`,
   },
 
   // ─── DEVOPS ──────────────────────────────────────────────────────────
@@ -1564,7 +1738,7 @@ Quote file:line for each issue.`,
     id: "vibe-deploy",
     name: "VibeDeploy",
     description:
-      "Pre-deploy checklist. Tests, migraties, env vars, feature flags, health checks, rollback-plan, post-deploy watch.",
+      "Pre-deploy checklist. Tests, migraties, env vars, feature flags, health checks, rollback-plan, post-deploy watch. Trigger voor elke productie-deploy, release-branch merge, of als 'gaan we gewoon shippen?' op tafel ligt.",
     category: CAT.devops,
     badge: "DEPLOY",
     body: `Pre-deploy review. Run through this before merging to main / promoting to production.
@@ -1633,13 +1807,13 @@ Quote file:line for each issue.`,
 - Latency p95 within normal range.
 - No alarming log spikes.
 
-Quote file:line for any pre-flight issue. End with: GO / NO-GO + the one sentence that justifies it.`,
+Quote file:line for any pre-flight issue. End with one line: GO / NO-GO + the one sentence that justifies it.`,
   },
   {
     id: "vibe-monitor",
     name: "VibeMonitoring",
     description:
-      "Monitoring & alerting review. Vier gouden signalen, symptomen niet oorzaken, runbooks, on-call hygiëne.",
+      "Monitoring & alerting review. Vier gouden signalen, symptomen niet oorzaken, runbooks, on-call hygiëne. Trigger bij nieuwe service, voor je on-call gaat, na een incident, of als alerts 'fatigue' veroorzaken.",
     category: CAT.devops,
     badge: "MONITOR",
     body: `Review the monitoring and alerting setup. Check:
@@ -1709,6 +1883,8 @@ Quote file:line for any pre-flight issue. End with: GO / NO-GO + the one sentenc
 - Post-incident review template ready: timeline, contributing factors, action items.
 - Every page generates a doc; close the loop.
 
-Quote file:line for each gap. Flag missing synthetic checks on critical user flows as P0 — by the time customers tell you it's broken, you've lost trust.`,
+Quote file:line for each gap. Flag missing synthetic checks on critical user flows as P0 — by the time customers tell you it's broken, you've lost trust.
+
+End with one line: COVERED / GAPS / FLYING-BLIND + the worst gap.`,
   },
 ];
