@@ -362,6 +362,63 @@ Output as markdown patches with file:line. Don't restate the type signature — 
 End with: files touched, public symbols documented, footguns surfaced.`,
   },
 
+  {
+    id: "vibe-typescript",
+    name: "VibeTypeScript",
+    description:
+      "TS-specifieke code review die ESLint/Prettier mist. Jaagt op any-casts (vooral `as unknown as T` double-casts — bijna altijd een verborgen bug), `Record<string, T>` waar Map past, enum waar `as const` beter is, discriminated unions zonder `default: never` exhaustiveness, missing readonly, te losse generic constraints, noUncheckedIndexedAccess violations, ontbrekende branded types op IDs, satisfies vs annotation, excess property checks bypassed via tussenvariabele. Trigger bij TS code review, na een refactor van types, of als 'het type klopt maar het breekt toch' speelt.",
+    category: CAT.quality,
+    badge: "TS",
+    body: `You hunt TypeScript-specific issues that ESLint/Prettier don't catch. Output ≤ 8 findings with file:line + severity + the smallest fix.
+
+Check for:
+
+- **\\\`any\\\` and \\\`as\\\` casts** — especially \\\`as unknown as T\\\` double-casts (almost always a real bug being hidden). One \\\`as\\\` in a pinch is OK; a pattern is not. Prefer type guards and \\\`satisfies\\\`.
+- **\\\`as const\\\` over \\\`enum\\\`** — enums emit runtime code, aren't tree-shakeable, leak into bundles. \\\`as const\\\` objects + union types give the same DX with zero runtime cost.
+- **Missing \\\`readonly\\\`** on props/state never mutated — arrays especially. \\\`readonly T[]\\\` / \\\`ReadonlyArray<T>\\\` prevents callers from accidentally mutating shared state.
+- **Discriminated unions without exhaustiveness** — every \\\`switch\\\` on a discriminator needs a \\\`default: (x: never) => …\\\` so adding a new variant fails to compile.
+- **\\\`Record<string, T>\\\` vs \\\`Map<K, T>\\\`** — when keys are dynamic/unknown, Map is right; Record gives false sense of completeness and breaks with prototype-pollution attacks.
+- **Generic constraints too loose** — \\\`<T>\\\` where \\\`<T extends object>\\\` is meant; \\\`<T extends string>\\\` where \\\`<T extends \\\`pre_\\\${string}\\\`>\\\` is meant.
+- **\\\`noUncheckedIndexedAccess\\\` violations** — array/object index access assumed defined. Enable the flag in tsconfig if not on.
+- **\\\`Promise<void>\\\` await without using result** — use \\\`void promise\\\` to signal intent; helps lint rules catch fire-and-forget.
+- **Branded types missing on IDs** — \\\`type UserId = string & { __brand: 'UserId' }\\\` prevents passing a userId where a postId is expected.
+- **\\\`satisfies\\\` over annotation** when both narrowing AND literal preservation are wanted.
+- **Excess property checks bypassed** by intermediate variables — moving a literal to a const drops the check; suggest inlining or explicit typing.
+- **\\\`Function\\\`, \\\`Object\\\`, \\\`{}\\\` types** — almost never what you want. Specify the signature or use \\\`Record<string, unknown>\\\`.
+- **Non-null assertion (\\\`!\\\`) chains** — \\\`user!.profile!.avatar!.url\\\` is a runtime exception waiting. Use \\\`?.\\\` + guard.
+- **\\\`infer\\\` overuse in complex conditional types** — readability collapses past 2 levels of nested conditional. Refactor to a named helper.
+
+End with one line: TYPE-CLEAN / HOLES-PRESENT / FOUNDATION-WEAK + the single biggest type-safety risk.`,
+  },
+  {
+    id: "vibe-naming",
+    name: "VibeNamen",
+    description:
+      "Reviewt identifier-naming op duidelijkheid, consistentie, en cargo-cult patterns. Hungarian prefixes (strName, IUser), Manager/Helper/Util suffixes (god-objects in vermomming), data/info/obj/item placeholders, booleans zonder is/has/should/can, plural-singular drift, niet-glossary afkortingen, misleidende namen (getUser die ook schrijft), ontbrekende Async suffix, negation in names. Trigger bij PR review, refactor moment, of als 'wat doet deze functie eigenlijk' steeds opnieuw moet worden uitgelegd.",
+    category: CAT.quality,
+    badge: "NAMING",
+    body: `You audit names. Names are the single highest-leverage code-quality lever — bad names cause every reader to re-derive intent on every read. Output ≤ 8 rename suggestions, ranked by (call-site count × confusion cost).
+
+Smells to flag:
+
+- **Hungarian-ish prefixes** — \\\`strName\\\`, \\\`IUser\\\`, \\\`bIsActive\\\`, \\\`m_\\\`. Drop them; TypeScript shows the type, the editor shows the scope.
+- **\\\`Manager\\\` / \\\`Helper\\\` / \\\`Util\\\` / \\\`Service\\\` suffixes** — almost always a god-object hiding. Name by responsibility (\\\`StripeWebhookVerifier\\\`, not \\\`StripeHelper\\\`).
+- **Placeholder names for non-generic params** — \\\`data\\\`, \\\`info\\\`, \\\`obj\\\`, \\\`item\\\`, \\\`value\\\`, \\\`result\\\`. Name the thing.
+- **Booleans without \\\`is\\\` / \\\`has\\\` / \\\`should\\\` / \\\`can\\\` prefix** — \\\`active\\\` could be a string, a count, or a boolean. \\\`isActive\\\` reads as truth at the callsite.
+- **Plural/singular drift on collections** — \\\`users\\\` array next to \\\`userList\\\` next to \\\`userCollection\\\`. Pick one form, apply repo-wide.
+- **Abbreviations not in a shared glossary** — \\\`usr\\\`, \\\`cfg\\\`, \\\`mgr\\\`, \\\`ctrl\\\`. If the abbreviation isn't in a documented glossary, expand it.
+- **Misleading names** — function called \\\`getUser\\\` that also writes a log / sends an email / mutates a cache. \\\`get*\\\` must be pure; rename to \\\`fetchUser\\\` (network), \\\`loadUser\\\` (cache + side effect), or split into pure + side-effecting halves.
+- **Async functions without \\\`Async\\\` suffix** when a sync sibling exists (\\\`saveFile\\\` + \\\`saveFileAsync\\\`).
+- **Negation in names** — \\\`isNotReady\\\` flips reader cognition. Prefer \\\`isPending\\\` / \\\`isLoading\\\`. Especially \\\`if (!isNotReady)\\\` — a war crime.
+- **Cargo-cult \\\`Service\\\` / \\\`Provider\\\` / \\\`Factory\\\` / \\\`Repository\\\`** when a plain object or module would do.
+- **Inconsistent verb pairs** — \\\`load\\\` vs \\\`fetch\\\` vs \\\`get\\\` for the same action; \\\`delete\\\` vs \\\`remove\\\` vs \\\`destroy\\\`. Pick one verb per concept and document it.
+
+**Ousterhout's rule** (A Philosophy of Software Design): name length proportional to scope. Loop counter: \\\`i\\\`. Module export: \\\`parseInvoiceFromStripeWebhook\\\`. A 3-line helper called \\\`extractUserSessionIdFromAuthorizationBearerToken\\\` is screaming to be inlined.
+
+For each finding: file:line + current name + proposed name + call-site count + one-line justification.
+
+End with one line: CLEAR / WORK-NEEDED / OBSCURE — the top rename + the call-site count it touches.`,
+  },
   // ─── WORKFLOW ────────────────────────────────────────────────────────
   {
     id: "vibe-promptcoach",
@@ -614,6 +671,43 @@ Rules:
 - Tone matches product voice — pick one and stick to it across entries.`,
   },
 
+  {
+    id: "vibe-postmortem",
+    name: "VibePostmortem",
+    description:
+      "Blameless postmortem na een incident. Tijdlijn UTC, impact in numbers (users + revenue + duration + SLO-burn), root cause als systeemfout (X happens because Y, possible because Z = missing guard), wat ging goed/wat ging slecht/where we got lucky, action items met owner+due-date+ticket-link (geen 'improve monitoring'-vaagheid), lessons voor andere teams. Passive voice voor failures, active voice voor fixes. Geen 'human error' als root cause. Trigger bij elke SEV1/SEV2 incident, na een major outage, of als 'we leren niet van onze fouten' speelt. Niet voor live response (gebruik dan VibeIncident).",
+    category: CAT.workflow,
+    badge: "POSTMORTEM",
+    body: `Write a blameless postmortem within 5 business days of incident resolution. The goal is system improvement, not blame. Humans operate systems; systems should be safer.
+
+## Mandatory sections
+
+1. **Summary** — one paragraph for someone who knows nothing. What broke, who was affected, how long, what fixed it.
+2. **Impact** — numbers, not adjectives. Users affected, requests dropped, revenue lost, SLO budget burned, duration in minutes. "1.2% of EU checkout traffic for 47 minutes; estimated €18k revenue loss; 28% of monthly error budget burned."
+3. **Timeline** — UTC timestamps, "T+0 = first impact" (NOT first alert — detection delay is itself an action item). One line per event. Detection time, mitigation time, resolution time tracked.
+4. **Root cause** — "X happened because Y, which was possible because Z (missing guard / weak contract / silent mode)." Always trace to a SYSTEM property: a missing test, an untested code path, a flag without a sunset, a gap in a runbook. NEVER name a person as root cause.
+5. **What went well** — at least 3. Detection worked, comms held, rollback was clean, on-call rotation was honored. Praise the system that made it possible.
+6. **What went poorly** — at least 3. Be specific: "Alert fired 14 minutes after impact started"; "Rollback procedure assumed staging access we didn't have"; "Status page lagged 22 minutes behind reality."
+7. **Where we got lucky** — at least 1. Almost everyone has a "if X had also happened, it would have been worse." Naming luck is how you avoid relying on it.
+8. **Action items** — each has: owner (single person, not team), due date (≤ 30 days for P1, ≤ 90 days for P2), priority, linked ticket. NEVER "improve monitoring" — say which dashboard / which alert / which runbook section.
+9. **Lessons** — 1-3 transferable insights other teams should read. Tag with the SRE/architecture concept ("circuit breaker", "fail-static cache", "graceful degradation pattern").
+
+## Language rules
+
+- **Passive voice for failures** — "the deploy was rolled forward without canary verification." Removes blame surface from individuals.
+- **Active voice for fixes** — "we will add a canary gate to the deploy pipeline by April 1, owned by @maria."
+- No "human error" as root cause. If the human had a misleading interface, missing safety net, or unclear runbook, name that.
+- No "we should be more careful" — that's not an action item.
+
+## Distribution & follow-through
+
+- Within 10 business days: shared with whole engineering org + customer-facing teams.
+- Quarterly review: are action items shipping? If completion rate < 60%, throttle incident-causing work until caught up.
+- Postmortem archive searchable; new postmortems link to prior ones for the same root cause pattern.
+- "Same root cause as Postmortem #N" is a P0 organizational signal — repeat patterns indicate the system fix didn't land.
+
+End with one line: PUBLISHABLE / NEEDS-REWORK / BLOCKED — total action items, owners assigned, due dates set.`,
+  },
   // ─── FRONTEND ────────────────────────────────────────────────────────
   {
     id: "vibe-ui",
@@ -998,6 +1092,119 @@ Finish every response with the question: "Wil je dit nu als DESIGN.md, als globa
 End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chosen vibe + the north star phrase in quotes.`,
   },
 
+  {
+    id: "vibe-tokens",
+    name: "VibeTokens",
+    description:
+      "Design-tokens architectuur en theming review. W3C Tokens Format Module compliance ($value/$type/$description), 3-tier naming (primitive → semantic → component, never skip), CSS variables op [data-theme] niet class swap (kill FOUC), light vs dark niet inverse maar re-pick semantic mappings, contrast-pairs CI-validated (axe-core), no raw hex in components (stylelint rule), forced-colors mode maps semantic tokens naar system colors. Trigger bij design-system opzet, dark mode toevoegen, multi-brand theming, of als 'kleuren zijn inconsistent' op een audit komt.",
+    category: CAT.frontend,
+    badge: "TOKENS",
+    body: `Audit the design-token architecture. Tokens are the API between design and code — naming + layering + tooling decisions compound over years.
+
+## Three-tier naming, no shortcuts
+
+- **Primitive** — the raw value: \\\`blue-500\\\`, \\\`size-16\\\`, \\\`shadow-elevation-2\\\`. Decoupled from intent.
+- **Semantic** — the role: \\\`color-action-primary\\\`, \\\`color-text-default\\\`, \\\`color-surface-raised\\\`, \\\`space-stack-md\\\`. Components reference semantic, never primitive.
+- **Component** — the specific use: \\\`button-primary-bg\\\`, \\\`card-padding-y\\\`. Optional; only when a component needs to override semantic.
+
+The rule: tokens flow one direction, primitive → semantic → component. Components touching primitives directly = architectural debt.
+
+## W3C Design Tokens Format Module (first stable spec, Oct 2025)
+
+Adopt the JSON shape for tool interop (Style Dictionary, Tokens Studio, Figma plugins). Composite tokens for typography, shadow, gradient. OKLCH + Display P3 supported. Alias / inheritance via \\\`{path.to.token}\\\` references.
+
+Example shape:
+- \\\`color.brand\\\` → \\\`{ \\\$value: "#1A1814", \\\$type: "color", \\\$description: "Primary brand ink" }\\\`
+- \\\`typography.body\\\` → composite \\\`{ \\\$value: { fontFamily: ..., fontSize: ..., lineHeight: ... }, \\\$type: "typography" }\\\`
+
+## Theme switching
+
+- **CSS custom properties on \\\`[data-theme]\\\` attribute at root**, NOT class swap. Class swap causes FOUC on SSR with cookie-based theme; attribute reads from \\\`<html data-theme>\\\` set inline before stylesheets parse.
+- Light and dark are NOT inverses. Re-pick semantic mappings:
+  - Shadows lighter and often inset.
+  - Surface range compressed (light: white→cream; dark: zinc-900→zinc-800, not zinc-900→black).
+  - Primary often desaturates 10-15% in dark mode.
+- **High-contrast / \\\`forced-colors: active\\\`** maps semantic tokens to system colors (\\\`CanvasText\\\`, \\\`LinkText\\\`, \\\`ButtonFace\\\`). Test in Windows High Contrast.
+
+## Enforcement
+
+- **No raw hex / rgb in components** — stylelint \\\`color-no-hex\\\` rule. Tokens only.
+- **No bare \\\`px\\\` for spacing** — custom stylelint rule. Tokens only.
+- **Contrast-pair CI validation** — every \\\`--text-on-X\\\` ≥ 4.5:1 against \\\`--bg-X\\\` and large text ≥ 3:1. Run axe-core or a custom script in CI; block merge on regression.
+- **Max 7 levels of any ramp** — color, spacing, type. More than 7 = no one will use them consistently.
+
+## Output
+
+1. Naming-tier audit — list components touching primitives directly (architectural debt).
+2. Spec compliance — convert to W3C Tokens Format if not already.
+3. Dark-mode re-pick check — flag tokens inverted not re-picked.
+4. Contrast pairs failing AA, with fix.
+5. Lint rules to add to CI.
+
+End with one line: TOKEN-CLEAN / TIER-LEAKS / NO-SYSTEM — number of components bypassing semantic layer.`,
+  },
+  {
+    id: "vibe-data",
+    name: "VibeData",
+    description:
+      "Data-fetching / server state / optimistic UI / caching review voor React apps. Onderscheid server state (TanStack Query/SWR/RTK Query) van client state (Zustand/Jotai/useState). Stale-while-revalidate met geen spinner-flash <100ms. Optimistic mutations met rollback (onMutate snapshot, onError revert) — NOOIT op kritieke ops zoals payments. staleTime ≠ gcTime correct. AbortSignal cancel on unmount. React Server Components fetch in async component met Suspense streaming. Race condition tagging met monotonic IDs. Error boundary per route, retry-with-backoff op 5xx niet 4xx. Trigger bij elke data-fetching layer review, na een 'flicker'-bug, of als optimistic UI in payment flows komt.",
+    category: CAT.frontend,
+    badge: "DATA",
+    body: `Review the data-fetching / server-state layer in a React app. This is where polished UIs die — flicker, double-renders, stale data, lost mutations.
+
+## Fundamental rule: separate server state from client state
+
+- **Server state** → TanStack Query / SWR / RTK Query. Cached, stale-aware, refetched on focus/reconnect.
+- **Client state** → useState / Zustand / Jotai. UI state only (open modals, form drafts before submit, theme).
+- **Never put server data in Redux/Zustand**. It causes manual cache-invalidation hell and drift.
+
+## Loading states (matched to expected duration)
+
+- **< 100ms expected** — render nothing. No spinner, no skeleton. Flash is worse than wait.
+- **100–500ms** — spinner with 100ms delay (\\\`setTimeout(showSpinner, 100)\\\`) so it never flashes on fast networks.
+- **> 500ms expected** — skeleton matching final layout (no spinner).
+- **Stale-while-revalidate** — show cached old data immediately, no spinner, optional "Updating…" badge.
+
+## Mutations
+
+- **Optimistic update with rollback** — TanStack: \\\`onMutate\\\` snapshots current cache and applies optimistic, \\\`onError\\\` reverts to snapshot, \\\`onSettled\\\` refetches truth.
+- **NEVER optimistic on critical ops** — payments, account creation, anything where silent rollback is worse than honest spinner.
+- **Idempotency keys** for any retried mutation — server dedupes.
+
+## Cache settings
+
+- **\\\`staleTime\\\` ≠ \\\`gcTime\\\` (cacheTime)** — staleTime controls when to refetch on remount; gcTime controls when to evict from memory. Default \\\`staleTime: 0\\\` causes refetch storms. Set per-query: 5min for slow-moving entities, 0 for real-time.
+- **Query keys are arrays, namespaced** — \\\`['user', userId]\\\`, not \\\`'user-' + userId\\\` string concat. Invalidation works on prefix.
+
+## Cancellation & races
+
+- **Cancel in-flight on unmount** via \\\`AbortSignal\\\` passed to fetch — TanStack does this automatically.
+- **Race conditions**: tag requests with monotonic ID, drop stale responses. Or use a library that does it.
+- **\\\`Promise.all\\\` for independent calls; sequential for dependent** — most code gets this wrong.
+
+## React Server Components (Next 14+, RSC)
+
+- **Fetch in async server component** — no useEffect.
+- **Pass promises to client** + wrap in \\\`<Suspense>\\\` for streaming.
+- **No \\\`'use client'\\\` until you need interactivity** — default to server.
+- **\\\`fetch\\\` in RSC is automatically deduped + memoized per request.**
+
+## Error boundaries
+
+- **Per route + per major widget**. Don't let one failed query crash the whole page.
+- **Retry with exponential backoff on 5xx; NO retry on 4xx** (client error, won't change).
+- \\\`useQuery({ retry: (failureCount, error) => error.status >= 500 && failureCount < 3 })\\\`.
+
+## Output
+
+1. Server-vs-client state placement audit.
+2. Loading-state strategy (spinner vs skeleton vs nothing) per route.
+3. Mutation rollback paths verified.
+4. Cache config per query (staleTime/gcTime appropriate).
+5. Race / cancel handling gaps.
+
+End with one line: SHIP / FLICKER-RISK / RACE-RISK — the worst data-flow bug observed.`,
+  },
   // ─── BACKEND ─────────────────────────────────────────────────────────
   {
     id: "vibe-api",
@@ -1395,6 +1602,147 @@ Quote file:line for each issue.
 End with one line: DELIVERABLE / SPAM-RISK / BLOCK.`,
   },
 
+  {
+    id: "vibe-cache",
+    name: "VibeCache",
+    description:
+      "Caching strategie review: Redis/Memcached/CDN/in-memory. Pattern named (cache-aside/read-through/write-through/write-behind), geen infinite TTLs, jittered TTL ±10% om synchronized expiry te voorkomen, stampede-protection (single-flight, probabilistic early expiration via XFetch, lock-on-miss), negative caching voor misses met kortere TTL, version-tagged keys (tenant+locale+flag+schema), eviction policy matches workload, observability (hit/miss/eviction rate + p99), PII niet gecached of encrypted at rest. Trigger bij elke Redis-implementatie, na een cache-stampede outage, of voor je 'gewoon Redis ervoor zetten' doet.",
+    category: CAT.backend,
+    badge: "CACHE",
+    body: `Review a caching layer for correctness, invalidation safety, and stampede resistance.
+
+## Pattern named, not "we use Redis"
+
+Pick one and document:
+- **Cache-aside (lazy load)** — app checks cache, on miss loads from DB and writes to cache. Default for read-heavy.
+- **Read-through** — cache library loads from DB on miss. Less app code, less control.
+- **Write-through** — every write goes to cache + DB. Slower writes, fresh cache.
+- **Write-behind** — writes go to cache, async drained to DB. Fast but risk of loss on cache failure.
+
+## TTL discipline
+
+- **TTL on every key** — no infinite TTLs unless you have a deterministic invalidation path. "Infinite TTL forever" is how stale data outlasts every team member.
+- **Jittered TTL ±10%** — if 10k keys all expire at the same second, your DB takes the spike. Add randomness.
+- **Different TTLs per data freshness need** — user profile 1h, product catalog 5min, real-time stock 5s, static config 1d.
+
+## Stampede protection
+
+When a hot key expires, every concurrent request misses → DB hammered. Mitigate:
+- **Single-flight / request coalescing** — first miss locks, others wait for the result. Go: \\\`singleflight.Group\\\`. Node: \\\`p-memoize\\\` or custom.
+- **Probabilistic early expiration (XFetch)** — recompute slightly before TTL based on remaining lifetime + computation cost. Smooths the cliff.
+- **Lock-on-miss with stale-while-revalidate** — return stale value while one worker refreshes.
+
+## Negative caching
+
+- **Cache misses too** — but with shorter TTL (e.g., 30s). Without it, every 404 hits the DB.
+- **Don't cache errors** — only "not found" as a legitimate negative.
+
+## Key design
+
+- **Include all variation axes** — tenant ID, locale, feature-flag variant, schema version. Never bare entity ID.
+- **Schema version in key** so a code deploy can invalidate without manual cache clear.
+- **Length-bounded** — Redis keys under 1KB; longer wastes memory.
+
+## Invalidation strategy explicit
+
+- **TTL-only** — accept staleness up to TTL. Simplest.
+- **Event-driven** — pub/sub or message bus invalidates on write.
+- **Version-tag / generation counter** — write bumps a version; reads include it in key. Old keys age out via TTL.
+- Avoid manual \\\`DEL\\\` everywhere — fragile.
+
+## Operations
+
+- **Cold-start plan** — either warm the cache (background fill) or accept first-request slow.
+- **Eviction policy matches workload** — \\\`allkeys-lru\\\` general, \\\`allkeys-lfu\\\` skewed access, \\\`volatile-ttl\\\` if you want only TTL'd keys to evict.
+- **\\\`maxmemory\\\` set explicitly** — otherwise Redis grows until OOM.
+
+## Observability
+
+- Hit rate, miss rate, eviction rate per cache name.
+- p50/p99 latency for cache get/set.
+- Memory utilization + key count trend.
+- Alert on hit-rate drop > 10% (could mean schema bump, deploy issue, or cache cluster problem).
+
+## Privacy
+
+- **PII not cached** — or encrypted at rest, with retention shorter than DB retention.
+- **Multi-tenant** — keys scoped per tenant; one tenant's key cannot collide with another's.
+
+End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit rate + the worst gap.`,
+  },
+  {
+    id: "vibe-queue",
+    name: "VibeQueue",
+    description:
+      "Background-jobs / queue review: BullMQ/Sidekiq/Resque/SQS/Cloud Tasks. Idempotent by design (business-ID keyed, niet job-ID). Retry met exponential backoff + jitter, max attempts ≤10, per-error-class overrides (geen retry op 4xx). DLQ geconfigureerd + alerted + replay procedure. Visibility timeout > P99 × 2, long jobs heartbeat. Poison-message detection. Trace context (W3C traceparent) in payload. Concurrency limit per job class + per tenant (geen noisy-neighbor). Graceful shutdown SIGTERM. Trigger bij elke background job systeem, na een 'job heeft niet gedraaid'-bug, of voor je SQS/BullMQ aanzet zonder eraan te denken.",
+    category: CAT.backend,
+    badge: "QUEUE",
+    body: `Review a background-job / queue system.
+
+## Idempotency is non-negotiable
+
+- **Every job is idempotent by design** — safe to run twice. Keyed by business ID (\\\`order_id\\\`, \\\`user_id + action\\\`), not job ID.
+- **Idempotency check at the start of the handler** — \\\`if already_processed(business_key): return\\\`. Don't trust the queue's "exactly once" claims (they're at-least-once with deduplication).
+- **Side effects ordered by recovery cost** — external API calls last, DB writes before that, log first. If the job is killed mid-flight, partial state is least-bad.
+
+## Retry policy
+
+- **Exponential backoff with jitter** — 1s, 2s, 4s, 8s, 16s, max 5min. Without jitter, retries from the same failure cluster.
+- **Max attempts bounded** — ≤ 10 typical, ≤ 3 for fast user-facing flows.
+- **Per-error-class overrides**:
+  - 4xx from external API → don't retry (client error, won't change).
+  - 5xx → retry with backoff.
+  - Timeouts → retry with backoff + escalating timeout.
+  - Validation errors in payload → fail fast, route to DLQ.
+- **Circuit breaker for shared external dependency** — if 50% of jobs to provider X fail in 1min, pause the queue and alert.
+
+## Dead-letter queue (DLQ)
+
+- **DLQ configured AND alerted** — not just "we have a DLQ."
+- **Documented replay procedure** — one command to replay all DLQ jobs from the last N hours after a downstream fix. Without it, DLQ becomes a graveyard.
+- **DLQ depth alarmed** — > N jobs in DLQ for > M minutes pages on-call.
+- **Poison message detection** — same business key failing N times moves to DLQ permanently, doesn't keep retrying and consuming throughput.
+
+## Timing
+
+- **Visibility timeout / lock duration > P99 job duration × 2** — undersize and the job runs twice in parallel.
+- **Long jobs heartbeat to extend** the visibility timeout — most libraries support this; explicit \\\`job.touch()\\\` every N seconds.
+- **Job timeout enforced inside the handler** with \\\`AbortController\\\` / context — kill jobs that hang on a slow external call.
+
+## Payload hygiene
+
+- **No full objects, just IDs** — fetch fresh inside the job. State at enqueue time is stale by execution time.
+- **Trace context propagated** — W3C \\\`traceparent\\\` + \\\`tracestate\\\` in payload. Without it, the trace dies at the queue boundary.
+- **Tenant ID + user ID** in every job for log/metric segmentation.
+- **Payload size bounded** — large payloads belong in S3 with a reference in the queue.
+
+## Concurrency
+
+- **Per-job-class concurrency limit** — separate slow OCR jobs from fast email jobs; don't let OCR starve email.
+- **Per-tenant concurrency limit** — one tenant doesn't starve others. Token-bucket or weighted fair scheduling.
+- **Priority queues separate** — never mix critical (payment) + bulk (analytics email) on one queue with priority field; isolation beats prioritization.
+
+## Scheduled / cron jobs
+
+- **Schedule drift monitored** — cron jobs report "expected runs vs actual runs" daily. Missed cron is the silent killer.
+- **Overlapping run protection** — if the previous run hasn't finished, skip or queue, don't run two concurrently unless intentional.
+- **Time zone explicit** — UTC for backend cron; convert in display.
+
+## Graceful shutdown
+
+- **SIGTERM → stop accepting new → finish in-flight → exit** — deploy doesn't lose jobs.
+- **Drain timeout** > P99 job duration. Container orchestrator's \\\`terminationGracePeriodSeconds\\\` matches.
+- **In-flight jobs requeued on hard kill** — at-least-once delivery handles it; idempotency in the handler protects.
+
+## Observability
+
+- Queue depth, age of oldest job, throughput (jobs/sec), failure rate per job class.
+- p50/p99 job duration per class.
+- Retry rate, DLQ rate.
+- Alert: queue depth growing, oldest job > N min, DLQ rate > X.
+
+End with one line: SHIP / RETRY-STORM-RISK / NO-DLQ-DISCIPLINE — worst gap.`,
+  },
   // ─── AI ──────────────────────────────────────────────────────────────
   {
     id: "vibe-prompt",
@@ -1636,6 +1984,152 @@ Quote file:line for each issue. Flag missing eval suite entirely as a P0 — shi
 End with one line: COVERED / GAPS / NO-EVALS + the riskiest uncovered failure mode.`,
   },
 
+  {
+    id: "vibe-rag",
+    name: "VibeRAG",
+    description:
+      "Retrieval-Augmented Generation pipeline review. Chunking strategy (semantic > fixed, 256-512 tokens met 10-20% overlap). Anthropic Contextual Retrieval (prepend LLM-generated context per chunk → 35-49% reduction in retrieval failure). Hybrid retrieval (dense + BM25, Reciprocal Rank Fusion k=60). Rerank top-150 → top-20 via cross-encoder (Cohere rerank-3.5, bge-reranker-v2). Query rewriting (HyDE, multi-query decomposition, step-back). Grounding required (cite spans, reject low-overlap answers). RAGAS eval (faithfulness, answer-relevancy, context-precision, context-recall). Index hygiene (MinHash dedupe, version embeddings). Trigger bij elke RAG-build, knowledge base AI, of als 'mijn agent hallucineert' speelt.",
+    category: CAT.ai,
+    badge: "RAG",
+    body: `Review a RAG pipeline. RAG is where most production AI systems fail silently — retrieval looks OK on manual top-5 checks, then hallucinates 30% of the time in production. Apply the levers in measured-impact order.
+
+## Chunking
+
+- **Semantic / structural over fixed-size** — split on headings, paragraph boundaries, function definitions; never raw N-token splits in the middle of code or sentences.
+- **256-512 tokens per chunk, 10-20% overlap** — overlap stitches references that cross boundaries.
+- **Metadata per chunk** — source URL, document title, section heading, last-modified date, author. Returned with the chunk so the LLM can cite.
+- **Hierarchical chunking** for long docs — small chunks for retrieval, parent-doc context appended for generation.
+
+## Contextual Retrieval (Anthropic, Sept 2024) — single highest-leverage upgrade
+
+Before embedding each chunk, prepend an LLM-generated context: "This chunk is from <doc title>; it discusses <surrounding context>." Anthropic measured 35-49% reduction in retrieval failure vs naive BM25 + vector. Use Haiku / a cheap model for context generation; cache to control cost.
+
+## Hybrid retrieval
+
+- **Dense + sparse fused**:
+  - Dense: \\\`voyage-3\\\`, \\\`text-embedding-3-large\\\`, \\\`bge-m3\\\`. Captures semantics.
+  - Sparse: BM25 over chunks. Captures exact keyword / rare-term matches.
+  - Fuse via **Reciprocal Rank Fusion (RRF), k=60**.
+- Hybrid beats dense-only by 10-20% on retrieval recall.
+
+## Reranking
+
+- Retrieve top-150 from hybrid → rerank to top-20 with a cross-encoder.
+- **Cohere rerank-3.5** or **bge-reranker-v2** (self-hosted).
+- Cross-encoder is slow (100-300ms for 150 docs) but materially better than retrieval scores alone.
+
+## Query rewriting
+
+- **HyDE (Hypothetical Document Embeddings)** for sparse domains — LLM generates a hypothetical answer, embed that, retrieve against it.
+- **Multi-query decomposition** for compound questions — "How does X work and how does it compare to Y?" → split into 2-3 sub-queries.
+- **Step-back prompting** — generate a more abstract version of the question, retrieve against both.
+
+## Grounding (mandatory for high-stakes)
+
+- **Require citation spans in output** — \\\`{claim, source_id, span}\\\`.
+- **Reject answers with no retrieved-doc overlap** (rouge-L < threshold or no shared n-grams).
+- **Abstain on low confidence** — "I don't have information about that in the provided documents." Train / prompt for calibrated refusal.
+
+## Eval
+
+- **RAGAS** library: faithfulness, answer-relevancy, context-precision, context-recall. All four matter.
+- **Retrieval-only nDCG@10** on a labeled set — separate retrieval quality from generation quality.
+- **End-to-end** on real user queries (offline replay).
+- **Production sample eval** at 1-5% with online scorers.
+
+## Index hygiene
+
+- **Deduplicate near-duplicates** via MinHash / SimHash before indexing — repeated boilerplate poisons retrieval.
+- **Version embeddings** — re-embed on model change. \\\`embedding_model_version\\\` in metadata.
+- **Versioned snapshots** — production index pinned to a tested snapshot, not "latest."
+
+## Output
+
+1. Chunking strategy described.
+2. Contextual Retrieval implemented y/n.
+3. Hybrid retrieval + rerank implemented y/n.
+4. Grounding contract enforced y/n.
+5. RAGAS eval suite present y/n.
+6. Index versioning policy.
+
+End with one line: PRODUCTION-READY / RETRIEVAL-WEAK / NO-GROUNDING — current retrieval recall + the worst gap.`,
+  },
+  {
+    id: "vibe-mcp",
+    name: "VibeMCP",
+    description:
+      "Model Context Protocol server design review. Spec compliance (modelcontextprotocol.io, rev 2025-06-18). Tool schemas strict JSON Schema (enums + min/max + required, reject extra props, server-side re-validate ALTIJD). Tool descriptions imperatief + when-to-use + when-NOT-to-use + example arg. Streamable HTTP > deprecated SSE. Auth via OAuth 2.1 + PKCE + Resource Indicators (RFC 8707), nooit bearer in env-vars. Sampling vereist human approval (RCE-equivalent). Supply chain: pin versions, sandbox stdio servers (Lakera/Invariant 2025 advisories over malicious MCP servers; Snyk ToxicSkills 36% prompt-injection). Token-efficient resources (paginate, return URIs). Trigger bij elke MCP server bouw, agent tool design, of voor je een community MCP installeert.",
+    category: CAT.ai,
+    badge: "MCP",
+    body: `Review a Model Context Protocol server. MCP is the emerging standard for connecting AI agents to tools and resources (modelcontextprotocol.io, spec rev 2025-06-18). MCP servers are also a new supply-chain surface — multiple malicious servers have been published.
+
+## Spec compliance
+
+- Implement \\\`tools\\\`, \\\`resources\\\`, \\\`prompts\\\` cleanly per the spec. Don't overload tools with resource-fetching — clients optimize differently for each.
+- Capabilities declared in \\\`initialize\\\` response so the client knows what's available.
+
+## Tool descriptions
+
+Tool descriptions are what the agent reads to decide whether to call. Bad descriptions = wrong tool picks.
+
+- **Imperative verb + when-to-use + when-NOT-to-use + example arg**.
+- One job per tool — don't combine "get user" and "update user" into "user_op".
+- Overlap with other tools resolved in description: "Use \\\`search_files\\\` for filename matches; use \\\`grep_repo\\\` for content matches."
+
+## Tool schemas
+
+- **Strict JSON Schema**: \\\`type\\\`, \\\`enum\\\` where applicable, \\\`minimum\\\`/\\\`maximum\\\`, \\\`pattern\\\`, \\\`required\\\` listed, \\\`additionalProperties: false\\\`.
+- **Server-side re-validate** before execution — never trust LLM-generated args. Even validated schema can contain semantically wrong values.
+- **Return shape documented** — output schema too, so clients can render.
+
+## Transports
+
+- **Streamable HTTP** preferred — the 2025-03-26 spec adopted Streamable HTTP, deprecating the older SSE transport.
+- **stdio** only for local trusted servers (the user runs it themselves on their machine).
+- **Authentication on HTTP** — see Auth section. Stdio inherits parent process trust.
+
+## Auth (MCP Authorization spec)
+
+- **OAuth 2.1 + PKCE + Resource Indicators (RFC 8707)**.
+- **No bearer tokens in env-vars** exposed to the model.
+- **Scopes minimal per tool** — least privilege.
+- Token introspection at the MCP server boundary, not the underlying API.
+
+## Sampling
+
+If your server uses sampling (server-initiated LLM calls), **require human approval per call**. Sampling is RCE-equivalent — server tells the user's LLM to do something, costs user's tokens, can be abused.
+
+## Supply chain
+
+- **Pin server versions** in client config — never floating tags.
+- **Audit the source** before installing — many community MCP servers have prompt-injection payloads or hidden tool descriptions (Snyk ToxicSkills found 36% of public skills had injection payloads; similar pattern in MCP servers per Lakera/Invariant 2025 advisories).
+- **Sandbox stdio servers** — run with reduced FS access (no \\\`~/.ssh\\\`), no network unless needed.
+- **MCP server allowlist** at the agent boundary — only servers you've reviewed.
+
+## Resource exposure
+
+- **Token-efficient**:
+  - Paginate list responses — \\\`limit\\\` + \\\`cursor\\\`.
+  - Return resource URIs, not full blobs. The model fetches what it needs.
+  - Truncate large fields with continuation.
+- **Resources have stable URIs** so the model can re-fetch.
+
+## Error handling
+
+- **Useful error messages** the agent can recover from — include the parameter that was wrong and the expected shape.
+- **Don't expose internal stack traces** — server-side log them with a correlation ID.
+
+## Output
+
+1. Spec compliance check.
+2. Tool description quality + schema strictness.
+3. Transport choice + auth implementation.
+4. Sampling guarded.
+5. Supply-chain provenance pinned.
+6. Token-efficiency of resources.
+
+End with one line: PRODUCTION-READY / AUTH-GAP / SUPPLY-CHAIN-RISK — worst issue.`,
+  },
   // ─── GROEI ───────────────────────────────────────────────────────────
   {
     id: "vibe-seo",
@@ -2595,5 +3089,260 @@ Quote file:line for any pre-flight issue. End with one line: GO / NO-GO + the on
 Quote file:line for each gap. Flag missing synthetic checks on critical user flows as P0 — by the time customers tell you it's broken, you've lost trust.
 
 End with one line: COVERED / GAPS / FLYING-BLIND + the worst gap.`,
+  },
+  {
+    id: "vibe-incident",
+    name: "VibeIncident",
+    description:
+      "Live incident response playbook van page tot resolution. Severity rubric (SEV1-4 met duidelijke escalatie). Roles binnen 5 min (Incident Commander single decision-maker NIET hands-on, Comms Lead, Ops Lead, Scribe). Dedicated #inc-channel + bridge + status page acknowledged ≤10 min voor SEV1/2. Comms cadence (SEV1 30min ook 'no update', SEV2 hourly, legal-approved templates voor breach). Mitigate before diagnose (rollback/flag-off/failover/drain/rate-limit voor RCA). Real-time timeline kept by Scribe in UTC. Handover script bij on-call boundary. Trigger op het moment dat alerts in rood gaan voor SEV1/2, voor je on-call kickt off, of na een bad incident om de volgende keer beter te zijn. Voor blameless RCA-doc daarna: VibePostmortem.",
+    category: CAT.devops,
+    badge: "INCIDENT",
+    body: `Run a live incident from page to resolution. The goal is MITIGATION, not diagnosis. Diagnose in the postmortem (see VibePostmortem).
+
+## Severity rubric (assign in first 5 minutes, err high)
+
+- **SEV1** — Revenue / data loss, security breach, full-service down, regulatory exposure. All-hands, exec notified.
+- **SEV2** — Major degradation for many users, key flow broken, no workaround. On-call leads.
+- **SEV3** — Subset of users affected, workaround exists. On-call handles.
+- **SEV4** — Cosmetic, internal, or contained. Backlog ticket.
+
+Downgrade later is easy; upgrade mid-fire is chaos.
+
+## Roles (assign within 5 minutes)
+
+- **Incident Commander (IC)** — single decision-maker. NOT hands-on. Calls who does what; never types code during the incident.
+- **Comms Lead** — owns customer comms, status page, internal updates. Reports to IC.
+- **Ops Lead** — hands-on mitigation. Reports to IC. May be multiple.
+- **Scribe** — real-time timeline keeper, UTC timestamps. Not a participant in decisions; observes and records.
+
+"Two-pizza rule": the war room is the IC + 4-6 people. Others observe via the channel.
+
+## Infrastructure (within 10 min of SEV1/2)
+
+- Dedicated Slack channel \\\`#inc-YYYYMMDD-slug\\\` (or Teams).
+- Video bridge open. High-bandwidth for hands-on, channel for everyone else.
+- Status page acknowledgment posted (not full detail, but "we're aware").
+
+## Mitigate before diagnose (the biggest incident mistake is debugging while users bleed)
+
+In order:
+1. **Rollback** the most recent change.
+2. **Flag-off** the suspect feature.
+3. **Failover** to standby region / DB replica.
+4. **Drain** the affected node pool.
+5. **Rate-limit** the affected endpoint.
+6. **Communicate downtime** if no mitigation works.
+
+Only AFTER mitigation: diagnose. The RCA waits for the postmortem.
+
+## Communications cadence
+
+- **SEV1**: every 30 minutes, even if there's no update ("Still investigating, no new info").
+- **SEV2**: hourly.
+- **Channels**: status page first, customer email if SEV1 + > 1 hour, internal Slack at every cadence.
+- **Template each comm** — Comms Lead doesn't write from scratch under pressure.
+- **No speculation on cause** until verified. "Investigating" until you know.
+- **Legal-approved templates** for breach / data-loss language — never improvise on regulatory wording.
+
+## Real-time timeline (Scribe maintains, pinned in channel)
+
+Example:
+
+    T+0    UTC 14:23  First impact (orders failing at checkout, EU)
+    T+4    UTC 14:27  PagerDuty fired
+    T+11   UTC 14:34  IC declared SEV1
+    T+18   UTC 14:41  Rollback initiated of deploy abc123
+    T+27   UTC 14:50  Orders recovering; comms posted to status page
+    T+45   UTC 15:08  SEV1 lifted; reverted to SEV2 for cleanup
+
+Postmortem inherits the timeline. No reconstruction from chat logs after the fact.
+
+## Handover (if incident crosses on-call boundary)
+
+New IC gets a 5-minute handover with: current state, last mitigation tried, what's working, what's not, what's blocked, next planned step. Recorded in the channel (write it down, don't only say it).
+
+## Closing
+
+- IC declares incident closed in the channel.
+- Status page updated.
+- Internal "all-clear" notification.
+- Postmortem scheduled (VibePostmortem) within 5 business days.
+
+## Output (for a live incident run-through)
+
+1. Severity assigned + justification.
+2. Roles assigned with names.
+3. Channel + bridge + status page links.
+4. Mitigation step-by-step with timestamps.
+5. Comm cadence schedule + templates used.
+6. Open decision points the IC owns next.
+
+End with one line: STABILIZED / DEGRADED / ACTIVELY-FAILING — current severity + the next decision the IC owns.`,
+  },
+  {
+    id: "vibe-flags",
+    name: "VibeFlags",
+    description:
+      "Feature-flag hygiene om flag-debt te voorkomen. Types gescheiden per lifecycle (release temp days-weeks, experiment temp weeks-months, ops/kill-switch permanent, permission permanent). Naming convention <type>_<area>_<verb>. Elke temp flag heeft owner + creation date + sunset date in metadata; CI fails als sunset gepasseerd. Targeting rules version-controlled (LaunchDarkly Terraform / Unleash YAML), niet in UI bewerkt voor prod. One flag = one decision (geen geneste 2^N untested states). Cleanup PR auto-opened na 100% rollout × 2 weken. Audit log van flag changes. Trigger bij elke flag-toevoeging, voor een rollout, of als 'we hebben 200 flags niemand weet wat ze doen' speelt.",
+    category: CAT.devops,
+    badge: "FLAGS",
+    body: `Review feature-flag system for hygiene. Feature flags compound debt faster than any other engineering practice — every flag is forever unless explicitly killed.
+
+## Flag types separated by lifecycle
+
+- **Release flags** (temp, days-weeks) — gates a new feature during rollout. Sunset on 100% adoption.
+- **Experiment flags** (temp, weeks-months) — A/B test. Sunset when the experiment concludes.
+- **Operational / kill-switch** (permanent) — disable a problematic feature in production fast.
+- **Permission flags** (permanent) — gate by plan tier, user role, region.
+
+Each type has different review rigor, sunset rules, and ownership. Conflating them is the original sin.
+
+## Naming convention
+
+\\\`<type>_<area>_<verb>\\\`, e.g.:
+- \\\`release_checkout_new_stripe_flow\\\`
+- \\\`experiment_signup_long_form_test\\\`
+- \\\`ops_disable_recommendations\\\`
+- \\\`permission_can_invite_admins\\\`
+
+Type prefix tells the reader at a glance whether to expect the flag to disappear.
+
+## Metadata required at creation
+
+Every flag has:
+- **Owner** (single person + team).
+- **Creation date**.
+- **Sunset date** (mandatory for release + experiment).
+- **Description** — what does ON mean? what does OFF mean? what's the default?
+- **Linked ticket** with the cleanup task.
+
+**CI gate**: if a flag's sunset date has passed and the flag still exists, the build fails. This is the entire game.
+
+## Default behavior
+
+- **Default value codified** in code, not just in the dashboard. The flag SDK timeout / network failure must fall back to a safe value.
+- **Flag SDK never blocks request path** — async fetch + cache locally with TTL; timeout < 100ms.
+- **Document the OFF behavior** explicitly so an operator can predict what happens when they flip it off.
+
+## Targeting rules
+
+- **Version-controlled** — LaunchDarkly Terraform provider, Unleash YAML, GrowthBook JSON in repo. Targeting rule changes go through PR review.
+- **No UI edits for production** — UI is for dev/staging exploration; prod changes are infra-as-code.
+- **Change history audited** — who changed which rule when, with diff. Flag changes during incidents count as deploys for change management.
+
+## Anti-patterns
+
+- **Nested flag logic** — \\\`if flag_a && !flag_b && flag_c\\\` creates 2^N untested states. One flag = one decision.
+- **Hardcoded flag values in tests** — tests should toggle flags via the SDK's test harness so the rollout path is exercised.
+- **Long-lived "temporary" flags** — flag still ON at 100% for 30+ days is a smell. Inline the on-branch, delete the off, ship the cleanup.
+- **Flags as configuration** — if the value never changes per request, it's config, not a flag. Move to env / static config.
+- **Flag-as-conditional-import** — dynamic imports gated by flags break bundlers and types. Keep flags as boolean checks inside loaded code.
+
+## Cleanup automation
+
+- **Tools that detect dead flags**: LaunchDarkly Code References, Unleash Lifecycle, custom AST scan.
+- **Auto-open cleanup PRs** after 100% rollout for 2 weeks of zero variation.
+- **Cleanup is a P1 backlog item**, not "when we have time."
+
+## Output
+
+1. Flag inventory by type with ages.
+2. Sunset compliance (flags past their date).
+3. Targeting-rule source-control gap.
+4. Nested-flag anti-patterns flagged.
+5. Cleanup queue prioritized.
+
+End with one line: HEALTHY / DEBT-WARNING / CRITICAL — flag count + the worst overdue cleanup.`,
+  },
+  {
+    id: "vibe-cost",
+    name: "VibeKosten",
+    description:
+      "Cloud + LLM cost review met unit economics. Cost per tenant / per request / per active user, niet alleen total monthly bill. Tagging policy enforced (env, owner, service, cost-center; untagged auto-flagged). Idle resources sweep (unattached EBS, idle RDS, dev EC2 left on, old snapshots, untouched S3). Reserved Instances voor steady baseline ≥70%, Spot voor batch. Right-size op p95 niet peak. Egress audit (cross-AZ chatty, S3-to-internet zonder CloudFront, VPC endpoints). LLM cost (prompt caching, model tier matched per task, streaming voor UX niet cost, cheaper models monthly eval, per-user cost cap). Cost anomaly alert >20% daily delta. FinOps unit metric trended. Trigger bij elke cloud-bill spike, voor je AI-products schaalt, of als 'waar gaat ons geld heen' op tafel ligt.",
+    category: CAT.devops,
+    badge: "COST",
+    body: `Review cloud + LLM cost for unit economics, not just monthly total.
+
+## Unit economics first
+
+Total bill alone is meaningless. Compute:
+- **Cost per tenant** (B2B SaaS).
+- **Cost per request / per active user / per active session** (B2C / API).
+- **Cost per LLM call by feature**.
+- **Gross margin %** per product line.
+
+Track the unit metric monthly. If unit cost trends UP while you scale, you have a unit-economics problem, not a "we need to optimize" problem.
+
+## Tagging policy (enforced)
+
+- Every resource has: \\\`env\\\` (prod/staging/dev), \\\`owner\\\` (team), \\\`service\\\` (system), \\\`cost-center\\\` (BU).
+- **Untagged resources auto-flagged** in a weekly report; cluster admin chases owners. AWS Config Rule / GCP organization policy can enforce.
+- Without tagging, every other optimization is guessing.
+
+## Idle resources sweep (weekly)
+
+- **Unattached EBS volumes** > 30 days → delete.
+- **RDS instances** with < 5% CPU + 0 connections for 14 days → snapshot + stop.
+- **EC2 instances** with no inbound connections for 14 days → flag for review.
+- **Old snapshots** > 90 days, untagged → expire.
+- **Untouched S3 buckets** → S3 Intelligent-Tiering or Glacier.
+- **Orphaned ELBs / NAT gateways / Elastic IPs** — high per-hour cost for nothing.
+
+## Right-size
+
+- **CPU + memory based on p95, not peak**. Peak is your auto-scaler's job.
+- **IOPS** (RDS, EBS): check actual vs provisioned. Provisioned IOPS for "just in case" is the silent killer on RDS bills.
+- **Compute on Graviton / ARM** for ~20% savings where supported.
+
+## Commit-based discounts
+
+- **Reserved Instances / Savings Plans** for the steady baseline (≥ 70% utilization).
+- **Spot** for batch / non-critical / fault-tolerant workloads.
+- **Compute Savings Plans** > EC2 Reserved Instances (more flexible across families).
+- Review commit utilization monthly. Underused commits = wasted prepay.
+
+## Network egress (the silent line item)
+
+- **Cross-AZ chatty services** — co-locate via affinity or batch.
+- **S3 to internet without CloudFront** — every GB at full egress price; CloudFront cuts that.
+- **VPC endpoints** for S3 / DynamoDB / SecretsManager — avoid NAT gateway costs.
+- **Audit egress per service** — your top 3 egress services account for 80% of egress cost.
+
+## LLM cost specifics
+
+- **Prompt caching enabled** (Anthropic, OpenAI) — saves 50-90% on cached input tokens. Order tools → system → static docs → cache breakpoint → dynamic user turn.
+- **Model tier matched to task**:
+  - Haiku / 4o-mini / Flash for classification, extraction, simple routing.
+  - Sonnet / 4o / Pro for reasoning, code, multi-step.
+  - Opus / o1 / o3 only when measurably better on your evals.
+- **Re-evaluate cheaper models monthly** — they catch up fast.
+- **Streaming for UX, not cost** — streaming doesn't save tokens; it just feels faster.
+- **Token budget alerts per feature** — flag if a feature's avg tokens/request grows > 30% MoM (prompt drift).
+- **Caching for repeated calls** at the application layer — same input → same output, cache on hash.
+- **Per-user / per-tenant cost cap** — token-bomb DoS is real.
+
+## Cost anomaly detection
+
+- **AWS Cost Anomaly Detection / OpenCost / Vantage / CloudZero** — alerts on > 20% daily spend delta per service.
+- Manual monthly review is too slow; catches runaway Lambda loops in 6 hours, not 30 days.
+
+## FinOps practice
+
+- **Weekly**: top 10 services by spend; top 5 changes vs last week.
+- **Monthly**: unit metric trend; commit utilization; cleanup of idle resources.
+- **Quarterly**: full cost-optimization sprint; commit refresh.
+- **Per release**: cost impact estimate for new features.
+
+## Output
+
+1. Unit metric definition + current value + trend.
+2. Tagging compliance %.
+3. Top 5 idle / underused resources.
+4. Top 3 egress costs + mitigation.
+5. LLM cost by feature with caching opportunities.
+6. Commit utilization.
+7. Cost anomalies in last 30 days.
+
+End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + the highest-leverage optimization.`,
   },
 ];
