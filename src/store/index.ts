@@ -5,7 +5,7 @@ import type { MosaicNode } from "react-mosaic-component";
 import type { Pane, PaneId, PersistedState, Skill, Workspace } from "../types";
 import { DEFAULT_SKILLS } from "../lib/skills";
 
-const SKILLS_VERSION = 3;
+const SKILLS_VERSION = 6;
 
 const WORKSPACE_COLORS = [
   "#60a5fa",
