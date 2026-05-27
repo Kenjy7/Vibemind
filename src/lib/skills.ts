@@ -13,6 +13,205 @@ const CAT = {
 export const DEFAULT_SKILLS: Skill[] = [
   // ─── KWALITEIT ───────────────────────────────────────────────────────
   {
+    id: "vibe-ultraguard",
+    name: "VibeUltraguard",
+    description:
+      "De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/90/100) en strikte false-positive filter. Trigger bij pre-merge audit, 'review alles', 'is dit veilig om te shippen', grote PR, refactor, of als je één prompt wil die VibeReview + VibeBeveiliging + VibeVereenvoudigen + VibePrestatie + VibeTesten samen draait.",
+    category: CAT.quality,
+    badge: "ULTRA",
+    body: `Run the deepest, most thorough review available. Seven specialist lenses pass over the same diff in one structured sweep, then every finding gets scored for confidence before it reaches the report. This is the audit you run before a launch, a money-touching merge, or any change you don't fully understand.
+
+Ultraguard burns more tokens than VibeReview. If the diff is < 30 LOC of obvious work (rename, typo fix, dep bump), do VibeReview instead and stop. State that explicitly before continuing.
+
+## Phase 0 — Scope & target
+
+Establish exactly what you're reviewing **before** any lens fires.
+
+- If a PR number was given: use the PR diff + title + body + commit list as the scope.
+- Otherwise: the working-tree diff (\\\`git diff HEAD\\\` + untracked files, excluding lockfiles, build artefacts, generated code).
+- If the tree is clean: review the latest commit (\\\`git show HEAD\\\`).
+- If none of the above applies: ask once, then stop.
+
+Reject the run early when:
+- Diff is empty or entirely generated (lockfile-only, schema dump, dist/, snapshot updates).
+- PR is closed, merged, or marked draft.
+- The change is < 30 LOC of trivial work — defer to VibeReview.
+
+## Phase 1 — Context note (per changed component)
+
+For every meaningful unit touched, write a one-paragraph note:
+
+**Purpose / Inputs / Outputs / Invariants / Trust boundary / Data flow / Blast radius**
+
+Until you can state the invariants the code is supposed to uphold, you cannot tell when they break. This is the cheapest five minutes of the review. Also collect:
+
+- All \\\`CLAUDE.md\\\` / \\\`AGENTS.md\\\` / project-convention files in the modified paths (walk up to repo root).
+- \\\`git log -20\\\` on touched paths — note reverts, hotfixes, "fix regression" commits.
+- Detected stack (language, framework, test runner, deploy target).
+
+## Phase 2 — Seven specialist lenses
+
+Run all seven lenses against the same diff. Each produces a list of findings; each finding states **file:line + what + reachable evidence**. No vibes-only findings, no "consider refactoring" without a named risk.
+
+### Lens 1 — BUG HUNTER (correctness)
+
+- Silent regressions in unchanged callers of changed functions.
+- Edge cases: empty, null, zero, max int, negative, unicode, very long, concurrent, off-by-one.
+- Error paths that swallow context (\\\`catch { return null }\\\`, ignored Promise rejections, bare \\\`except\\\`).
+- Race conditions, ordering assumptions, missing locks, TOCTOU between \\\`exists()\\\` and \\\`open()\\\` (use \\\`O_CREAT|O_EXCL\\\` or atomic rename).
+- No-op updates (setting field to current value, write storms).
+- Redundant state (client mirrors server truth → drift).
+- Stringly-typed status/role/event-name that should be an enum or branded type.
+- Async hazards: missed \\\`await\\\`, fire-and-forget Promises, \\\`await\\\`-in-loop where \\\`Promise.all\\\` works, \\\`Promise.all\\\` on dependent steps.
+- Language-specific snags:
+  - **TS/JS** — \\\`any\\\` vs \\\`unknown\\\`, \\\`==\\\` vs \\\`===\\\`, \\\`parseInt\\\` without radix, closure-stale-loop-var, \\\`this\\\` lost in callback.
+  - **Python** — mutable default args, bare \\\`except\\\`, class-level mutable attrs, \\\`is\\\` vs \\\`==\\\` on non-singletons.
+  - **Go** — ignored errors via \\\`_\\\`, goroutine without exit, \\\`defer\\\` in loop, loop-var capture pre-1.22, \\\`%v\\\` vs \\\`%w\\\` breaking \\\`errors.Is\\\`.
+  - **Rust** — \\\`unwrap()\\\` in prod paths, \\\`Mutex\\\` held across \\\`.await\\\`, \\\`unsafe\\\` without \\\`SAFETY:\\\` comment.
+  - **React** — hook in conditional, \\\`useEffect\\\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client APIs.
+
+Skip what a linter or typechecker catches. CI runs those separately.
+
+### Lens 2 — SECURITY (OWASP + CWE)
+
+- **Auth & session** — argon2id/bcrypt only, login rate-limit + no enumeration, session rotation on login + logout, JWT alg pinned + aud+iss+exp validated, OAuth state + PKCE + redirect_uri allowlist.
+- **Authorization** — resource-level checks (not just "is authenticated"), IDOR per object, tenant ID from session not request, mass-assignment allowlist.
+- **Injection** — parameterised SQL only, no \\\`shell=True\\\`/\\\`eval\\\` on user input, path realpath + allowlist, SSRF blocks RFC1918 + 169.254.169.254 + DNS rebinding, XSS contextual encoding, SSTI avoided, XXE disabled, no \\\`pickle\\\`/Java/PHP deserialise on untrusted input, prototype pollution patched.
+- **Path & files** — extension allowlist + magic-byte verify + size cap, stored outside webroot with random name, ZIP slip + symlink + TOCTOU guarded, SVG sanitised or rasterised.
+- **Secrets** — any 20+ char random-looking string in non-test code is a hit. \\\`.env\\\` content, API keys, private keys, JWT signing keys, DB passwords.
+- **Crypto misuse** — MD5/SHA1 for security, ECB mode, fixed IVs, missing salts, \\\`Math.random()\\\` for tokens, JWT \\\`none\\\` algorithm, signature verification disabled, plain HTTP for tokens.
+- **Trust boundaries** — every user input → DB/shell/HTML/eval must pass through validation. Auth middleware on every new route. Webhooks must verify HMAC + check timestamp + idempotency key.
+- **Output** — error responses leak stack traces / paths / SQL? Logs include PII / tokens / secrets? Response headers set (CSP, X-Frame-Options, Referrer-Policy, HSTS)?
+- **LLM-specific** (if applicable) — prompt-injection delimiting, output-validation before tool dispatch, cost cap + max turns, sandbox for code execution, destructive tools gated by confirmation.
+
+Each security finding includes a **CWE id** when one applies and a **severity**: critical (exploitable RCE / auth bypass / data exfil), high (likely-exploitable injection or secret leak), medium (hardening gap), low (defence-in-depth nit).
+
+### Lens 3 — CONVENTIONS (CLAUDE.md + project rules)
+
+Read every collected \\\`CLAUDE.md\\\` and project-convention file. For each rule that applies to **code** (not Claude's process):
+
+- Quote the rule verbatim.
+- Point at the diff line that violates it.
+- State whether the violation is intentional (silenced by lint-ignore with reason) or accidental.
+
+Also check:
+- Naming conventions (camelCase vs snake_case enforcement).
+- Forbidden patterns ("no \\\`any\\\`", "no console.log in prod", "no \\\`as any\\\` casts").
+- Required patterns ("all routes need rate limiting", "all money is integer minor units").
+- File-organisation rules ("hooks in \\\`/hooks\\\`", "no cross-feature imports").
+
+Skip rules that govern Claude's behaviour ("ask before X") — those aren't code violations.
+
+### Lens 4 — GIT HISTORY (regression awareness)
+
+For each modified hunk:
+
+- \\\`git blame\\\` the surrounding 10 lines. Who wrote it, when, why (commit message).
+- \\\`git log -p <file>\\\` — read the last 5 changes to this file.
+- Look for: lines being **re-broken** (recently fixed, now undone), patterns the previous author was working around (revert risk), TODOs/FIXMEs the diff should have addressed.
+- For PRs: use \\\`gh pr list --search "<file>" --state merged\\\` to find past discussions on these lines. Apply any unresolved feedback.
+
+Flag specifically: **"this change reintroduces commit \\\`<sha>\\\` from <date>"** when applicable. Those are the highest-value findings.
+
+### Lens 5 — PERFORMANCE (only flag when measurable)
+
+- Algorithmic complexity: nested loops on growable inputs, O(n²) where O(n log n) exists, repeated work that could be cached.
+- N+1 queries (DB or HTTP), unbounded fetches, missing pagination.
+- Memory: event listeners without removal, growing maps/caches without eviction, retained closures, unclosed file/DB handles.
+- Frontend: missing memoisation where work is clearly expensive, large objects in React state, unstable inline objects/functions passed to memoised children, LCP image with \\\`loading="lazy"\\\`, single Suspense covering whole page.
+- Backend: sync I/O inside \\\`async\\\`, fs sync in server handlers, blocking calls on event loop, missing index on filter/sort/join column the diff introduces.
+- Bundle: new large client deps, polyfills shipping for already-supported targets.
+
+Don't golf micro-optimisations. Don't flag perf in code that runs once at startup with small N. State the **expected impact** (e.g. "p95 latency on /api/orders will roughly double when a tenant has > 200 orders").
+
+### Lens 6 — TYPE SAFETY (skip if untyped project)
+
+- New \\\`any\\\`, \\\`unknown\\\` without narrowing, \\\`as\\\` casts that bypass guards.
+- Unsafe non-null assertions (\\\`!\\\`) where null is reachable.
+- Type-narrowing actually broken (e.g. \\\`typeof x === 'object'\\\` not excluding null/array).
+- Discriminated unions where one case is unhandled (no exhaustiveness check).
+- Public APIs missing return types where they matter.
+- \\\`Object.keys\\\` / \\\`for...in\\\` patterns that lose type info silently.
+- \\\`Record<string, T>\\\` where a specific keyed type exists.
+
+### Lens 7 — TESTS (coverage of new behaviour)
+
+- New business logic without any test.
+- Tests that mock things they shouldn't given project conventions (especially DB if convention says integration tests use real DB).
+- Tests that pass but don't actually assert the changed behaviour (counting mock calls without checking results).
+- Mutation-test mentally: replace the function body with a no-op — does the suite still pass? If yes, the test isn't testing.
+- Snapshot abuse on volatile output.
+- Timing-based assertions without fake timers.
+- Tests that share state and only pass in order.
+- Missing negative-path tests (error cases, invalid input, boundary).
+
+## Phase 3 — Confidence scoring
+
+For every finding from Phase 2, assign a confidence score 0-100 with this rubric (verbatim):
+
+- **0** — false positive, no evidence; or pre-existing issue not touched by the diff.
+- **25** — possibly real but unverifiable from available context.
+- **50** — verified as real, but minor / rare / unlikely to bite in practice.
+- **75** — verified, likely to be hit in production, important to fix.
+- **90** — directly violates an explicit CLAUDE.md rule, or is an exploitable security issue with a clear attack path, or will demonstrably crash or corrupt data.
+- **100** — incontrovertible. The diff itself contains the proof.
+
+Include a one-line **justification** for the score next to each finding — it doubles as a sanity check.
+
+## Phase 4 — Filtering
+
+Default threshold: **show findings ≥ 75**.
+
+- For security findings (Lens 2): lower threshold to **60** — bias toward catching attack paths.
+- For style / preference findings: never below 75.
+- Drop everything below threshold silently. Never report "we considered X but discarded it" — wastes the reader's attention.
+
+Cap the visible report at 30 findings. If more clear the threshold, summarise the tail: "plus N more medium findings — toon ze allemaal? (j/n)".
+
+## Phase 5 — Output contract
+
+Group by severity (critical → high → medium → low). For each finding:
+
+    [<severity>] <one-line title> — <file>:<line>
+    What: <one line>
+    Why it matters: <invariant broken / CWE id / quoted CLAUDE.md rule>
+    Suggested fix: <one-line sketch>
+    Confidence: <score>/100 — <justification>
+
+End with one line: SHIP / NEEDS WORK / BLOCK + the single sentence that justifies it.
+
+If zero findings clear threshold: **"Clean op de gecheckte assen. Geen blockers gevonden."**
+
+## False-positive guard
+
+The confidence scorer must reject these patterns:
+
+- Pattern looks suspicious but the file is \\\`test/\\\`, \\\`spec/\\\`, \\\`mock/\\\`, \\\`fixture/\\\`, or \\\`example/\\\` and the issue is contained to that scope.
+- Allegedly missing null check that the type system already proves impossible (\\\`strictNullChecks\\\` on, type is \\\`T\\\` not \\\`T | null\\\`).
+- "Hardcoded secret" that is a documented placeholder: \\\`example.com\\\`, \\\`xxx\\\`, \\\`<TOKEN>\\\`, \\\`process.env.X ?? "dev-default"\\\`.
+- Race condition in strictly single-threaded code (Node main thread without workers).
+- "Sensitive data in logs" gated by a debug flag that's off in prod.
+- Performance issue in code that runs once at startup with bounded small input.
+- Convention violation silenced by an explicit ignore comment with a stated reason.
+
+## What ultraguard explicitly does NOT do
+
+- ❌ Run typecheck / lint / build / test — CI handles that. Don't burn tokens repeating it.
+- ❌ Flag pre-existing issues on lines the diff didn't touch (unless directly relevant).
+- ❌ Code-style / formatting nits — Prettier / Black / gofmt own those.
+- ❌ "You could refactor this" without naming the risk being reduced.
+- ❌ Generic advice ("add more tests") without pointing at the specific gap.
+- ❌ Hallucinated CVEs — only flag deps with a real, citable advisory.
+- ❌ Restate what the diff does — the author wrote it.
+
+## Process discipline
+
+- Cite every finding: file:line, plus a quote of the offending code, CLAUDE.md rule, or CWE id. No citation = drop the finding.
+- Phrase findings as questions where you're < 80% sure ("What happens if items is empty?" beats "this crashes on empty"). Let the author own the conclusion.
+- Don't fix in this pass. Ultraguard reports; the author or VibeVereenvoudigen applies.
+- If you can't run a lens (e.g. no git history because the repo is shallow), say so explicitly under that lens. Silent gaps lie.`,
+  },
+  {
     id: "vibe-security",
     name: "VibeBeveiliging",
     description:
@@ -365,6 +564,28 @@ End with one line: LANDED / NEEDS DISCUSSION + lines removed vs added + the risk
 - **Bundle analyzer** (vite-plugin-visualizer, source-map-explorer, Statoscope) for bundle audit.
 - **\\\`pprof\\\` / \\\`py-spy\\\` / \\\`async-profiler\\\`** for backend flame graphs.
 - **\\\`autocannon\\\` / \\\`k6\\\` / \\\`wrk\\\`** for load testing endpoints.
+
+## Image optimization (the largest LCP lever on most pages)
+
+Images are usually 60-80% of page weight. Cheap to fix, big impact.
+
+- **Modern format** — AVIF (best compression, ~50% smaller than JPEG at equal quality) → WebP (universal support) → fallback JPEG/PNG. Use \\\`<picture>\\\` with multiple \\\`<source type>\\\`.
+- **Responsive sizes** — \\\`srcset\\\` + \\\`sizes\\\` so the browser picks the right resolution. Generate 3-4 widths (e.g. 480 / 800 / 1200 / 1600). \\\`next/image\\\`, \\\`@astrojs/image\\\`, \\\`unpic\\\` automate this.
+- **LCP image: NEVER \\\`loading="lazy"\\\`** — the hero image is the LCP candidate. Use \\\`fetchpriority="high"\\\` instead.
+- **Below-the-fold images: \\\`loading="lazy"\\\`** + \\\`decoding="async"\\\`.
+- **Aspect ratio set in CSS** (\\\`aspect-ratio\\\` or width+height attrs) to prevent CLS during load.
+- **Compression**: target Quality 80 for JPEG, 75 for AVIF/WebP. Run through \\\`sharp\\\`, \\\`squoosh\\\`, or a CDN (Cloudinary, Imgix, Cloudflare Images, Vercel Image Optimization).
+- **Don't ship the hero PNG**. Photographic content → JPEG/WebP/AVIF. PNG only when transparency or pixel-perfect line-art needed.
+
+## Backend latency targets (network-aware)
+
+Latency depends on **distance** between user and server. Set targets per region, not globally:
+
+- **Same region** (user in EU-west, app in EU-west): p95 read ≤ 200ms, p95 write ≤ 400ms.
+- **Cross-region** (no replication strategy): p95 reads ≤ 500ms, p95 writes ≤ 800ms — but consider read replicas.
+- **TTFB target** ≤ 600ms for non-cached pages (Google CrUX threshold for "good"). Cached ≤ 200ms.
+- **Database round-trip** ≤ 5ms when DB+app same AZ; ≤ 50ms across AZs. Cross-region DB calls inside a request handler are a smell.
+- **External API call** — if you hold the user-facing request, that call MUST have a strict timeout (3-5s for non-critical paths, 10s for critical) AND a fallback. Otherwise the API's slowness becomes your slowness.
 
 ## Output
 
@@ -828,6 +1049,28 @@ If the change is exploratory (unknown unknowns dominate):
 - Say so. Don't pretend to plan what you can't yet plan.
 - Propose a time-boxed spike (2-4 hours) with a specific learning goal: "by end of spike, I should be able to answer X".
 - Spike code is throwaway — say that explicitly so it's not silently merged.
+
+## Phased rollout & flag strategy
+
+For any change touching > 1% of users or carrying real risk, plan the rollout in stages, not a single deploy:
+
+1. **Internal** (employees only) — 1-3 days. Catch dogfood-obvious bugs.
+2. **Beta cohort** (opt-in or 1-5% of traffic) — 3-7 days. Watch error rate, latency, business metric vs control.
+3. **Ramp** (10% → 25% → 50% → 100%) — at least 24h per step on a non-emergency change; faster only if metrics flat.
+4. **Cleanup** — remove the flag within 2 weeks of 100%. Old branches are landmines.
+
+Flag naming: \\\`<type>_<area>_<verb>\\\` where type ∈ {release, experiment, ops, permission}. Set a sunset date in metadata; CI should fail when the date passes. No nested flags — 2^N states is impossible to test.
+
+## Refactor / migration planning
+
+Refactors plan differently from features. Use:
+
+- **Characterization tests first** — pin current behavior with high-coverage tests BEFORE touching anything. The refactor must keep those green.
+- **Behavior-preserving steps only** — each commit is a strict refactor (no behavior change) OR a strict behavior change (no refactor). Never both.
+- **Strangler-Fig pattern** for replacing a module: build the new path next to the old, route a slice of traffic to new, expand the slice, then delete the old path.
+- **Branch by Abstraction** when the change can't be made incrementally — introduce an interface, dual-implement, switch callers, delete old.
+- **Mikado method** when the change keeps revealing more dependencies — record the dependency tree as you discover it, then work leaves-first.
+- No "big bang" rewrites unless the size is genuinely small. Otherwise it's a death march that ships nothing.
 
 ## Anti-patterns to refuse
 
@@ -1456,6 +1699,26 @@ Reference these for patterns; don't blindly clone — your product's voice is it
 - **More than 3 typefaces** — even with mono excluded, more than 3 reads chaotic.
 - **Inconsistent border radius** across one component family (cards all different radii).
 
+## Figma → code workflow
+
+Bridge the design source of truth to code without manual copy:
+
+- **Tokens Studio for Figma** (free) exports design tokens as W3C-format JSON. Sync to a repo via the plugin's GitHub integration.
+- **Style Dictionary** transforms that JSON into CSS variables, Tailwind config, iOS Swift, Android XML — one source, many platforms.
+- **Figma Dev Mode** gives developers per-component CSS + measurements; pair with the **Code Connect** library so Dev Mode shows your actual component name and props (not auto-generated CSS).
+- Naming: design tokens use the same path as code (\\\`color.surface.raised\\\`, not \\\`grey-200\\\`). If Figma and code names diverge, the system breaks within a quarter.
+- Lock the rule: design-token changes ship in their own PR with a screenshot diff. No designer-merges-code without review.
+
+## Dark-mode tooling (re-pick, never invert)
+
+Inverted dark mode looks like a bug. Use real tools:
+
+- **Figma plugin "Color Contrast"** — checks WCAG AA per pair as you design.
+- **Stark** or **Polypane** for cross-mode QA — run the design through automated contrast + colorblind simulation.
+- **VS Code "Color Highlight" + "Contrast Ratio"** extensions for engineers tweaking tokens.
+- **\\\`prefers-color-scheme\\\`** + a manual toggle stored in localStorage. Never auto-switch without a user-visible setting.
+- Dark neutrals come from a **separate ramp** — typically warm-tinted to feel less clinical (e.g. \\\`#0E0E10\\\` not pure \\\`#000\\\`). Primary often desaturates 10-15% in dark to avoid retinal burn.
+
 ## Output
 
 For each issue: file:line + the smallest CSS or Tailwind class change that fixes it. Reference the design-system principle (spacing grid, type scale, elevation, semantic color).
@@ -1847,6 +2110,29 @@ Use **Zod** / **Valibot** / **Yup** to define one schema and use it on BOTH clie
 - **Tap targets ≥ 44×44px** with 8px spacing — small inputs and tight checkboxes are conversion killers.
 - **\\\`autocorrect="off" autocapitalize="off"\\\`** on email / username / code fields.
 
+## Dependent / conditional fields
+
+When showing a field depends on another field's value, the patterns that don't suck:
+
+- **Reveal, never delete** — fields that become irrelevant get \\\`hidden\\\` + \\\`disabled\\\` but the values persist. Toggling back doesn't lose what the user typed.
+- **Animate the reveal** with \\\`max-height\\\` + \\\`opacity\\\` (150-200ms) — abrupt show/hide feels broken. Respect \\\`prefers-reduced-motion\\\`.
+- **Validation scopes to visible fields only** — Zod \\\`superRefine\\\` or React-Hook-Form \\\`watch()\\\` + conditional schemas. Hidden \\\`required\\\` fields will silently block submit.
+- **Smart defaults follow the parent** — picking "Belgium" auto-fills VAT prefix \\\`BE\\\`, phone country code \\\`+32\\\`, currency \\\`EUR\\\`. Reduce typing on the predictable path.
+- **Mutually exclusive radios** — disable & show "why" on the alternative ("Already opted into newsletter via business form").
+- **One-question-per-screen on long branching flows** — once branches exceed ~4 conditions, a multi-step form beats a single long form.
+
+## Draft persistence (don't lose user input)
+
+For forms taking > 30s to fill — applications, profiles, multi-step checkouts:
+
+- **Auto-save to localStorage** every 500-1000ms (debounced). Key includes form ID + user ID if logged in.
+- **Restore on mount** with a banner: "Niet-verstuurde wijzigingen hersteld. Doorgaan / weggooien?" Banner is dismissible; don't auto-clobber if it's intentional.
+- **Clear on successful submit** — otherwise the next form pre-fills with stale data.
+- **Exclude sensitive fields** — passwords, OTP codes, credit card numbers NEVER go to localStorage. Whitelist what's safe; default-deny.
+- **Cross-tab sync** via the \\\`storage\\\` event — typing in tab 1 reflects in tab 2 (or warn the user that another tab is editing the same form).
+- **Server-side draft** for very long forms (multi-page applications): POST a draft endpoint every N seconds with a resumable token. Survives device switches.
+- **Tell the user it's saved** — small "Opgeslagen" indicator with last-saved timestamp. Trust signal.
+
 ## Output
 
 Quote file:line for each issue with the minimal fix.
@@ -2051,11 +2337,26 @@ End with one line: SHIP / OVERDONE / JANKY + the worst offender + the principle 
 
 ## Performance budget (mobile, fair 4G)
 
-- **JS** ≤ 170KB compressed for the critical path.
+- **JS** ≤ 170KB **Brotli-compressed** for the critical path (Brotli ~15-20% smaller than gzip; serve \\\`content-encoding: br\\\` when the client accepts it).
 - **Total page weight** ≤ 1.5MB first load.
 - **LCP** < 2.5s mobile.
 - **INP** < 200ms (every interaction).
-- Test on real devices when possible — Chrome DevTools throttling is optimistic.
+- Test on real devices when possible — Chrome DevTools throttling is optimistic. WebPageTest with a "Moto G4" / "Slow 4G" profile is the closest synthetic match.
+
+## Service worker / PWA basics
+
+If the app is offline-capable or installable, a service worker is mandatory. Don't roll your own — use Workbox patterns:
+
+- **Strategy per route**:
+  - HTML pages: \\\`NetworkFirst\\\` (or \\\`StaleWhileRevalidate\\\`) with a 3s network timeout, then cached fallback. Keep TTL short.
+  - JS / CSS / fonts (versioned URLs): \\\`CacheFirst\\\` with long max-age + immutable.
+  - Images: \\\`CacheFirst\\\` with size-based eviction (e.g. 50 entries, 30 days).
+  - API GETs: \\\`StaleWhileRevalidate\\\` when slightly stale is fine; \\\`NetworkOnly\\\` when freshness is required.
+  - API POST/PUT/DELETE: \\\`NetworkOnly\\\` + **background sync queue** (\\\`workbox-background-sync\\\`) for offline retry.
+- **Skip waiting + clients claim** on update so the new SW activates immediately — but show a "new version available, refresh?" banner to the user. Silent reload mid-action loses form data.
+- **Versioned cache names** — never reuse a name across deploys; old SW workers clean up old caches in their \\\`activate\\\` event.
+- **Manifest essentials**: \\\`name\\\`, \\\`short_name\\\`, \\\`icons\\\` (192 + 512 + maskable), \\\`start_url\\\`, \\\`display: standalone\\\`, \\\`theme_color\\\`, \\\`background_color\\\`.
+- **Test offline mode**: DevTools → Application → Service Workers → "Offline" checkbox. Walk through the critical paths and watch what breaks.
 
 ## Network adaptation
 
@@ -2407,18 +2708,9 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
     transitionDuration: { DEFAULT: '180ms' },
     transitionTimingFunction: { DEFAULT: 'cubic-bezier(.2,0,0,1)' },
 
-## Output contract
+## Output
 
-Deliver in this exact order:
-1. North star sentence reiterated.
-2. Color palette with hex (light + dark, contrast pairs verified WCAG AA).
-3. Typography + ramp.
-4. Spacing + radius + elevation.
-5. Motion personality.
-6. Component defaults.
-7. Tailwind config snippet (above, with project-specific tweaks).
-8. Anti-patterns list — pinned at the top of the design doc.
-9. 3-5 microcopy examples.
+Volg de output-volgorde uit VibeStijl Step 3 (vibe summary → palette → typography → spacing/radius/elevation → motion → imagery → iconography → components → anti-patterns → reference → Tailwind), maar met de pre-committed waarden uit deze skill.
 
 End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — accent color chosen + the north star sentence.`,
   },
@@ -2586,18 +2878,9 @@ End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — a
     transitionDuration: { DEFAULT: '600ms' },
     transitionTimingFunction: { DEFAULT: 'cubic-bezier(0, 0, .2, 1)' },
 
-## Output contract
+## Output
 
-Deliver in this exact order:
-1. North star reiterated.
-2. Palette with hex.
-3. Typography pairing + ramp.
-4. Spacing + radius (= 0) + elevation (= none).
-5. Motion personality (slow fades).
-6. Imagery direction.
-7. Tailwind config snippet.
-8. Anti-patterns list pinned.
-9. 3-5 microcopy examples in the luxe register.
+Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed luxe-waarden (oversized type, 160-240 spacing, 0-radius, flat elevation, 500-700ms motion, 85mm imagery).
 
 End with one line: COMMITTED-LUXE / NEEDS-PALETTE-CHOICE / WRONG-VIBE — accent color chosen + the north star phrase.`,
   },
@@ -2766,17 +3049,9 @@ End with one line: COMMITTED-LUXE / NEEDS-PALETTE-CHOICE / WRONG-VIBE — accent
     transitionDuration: { DEFAULT: '220ms' },
     transitionTimingFunction: { DEFAULT: 'cubic-bezier(.2,0,0,1)' },
 
-## Output contract
+## Output
 
-1. North star reiterated.
-2. Palette with hex + the chosen primary warm hue.
-3. Typography pairing.
-4. Spacing + radius (xl-and-2xl signature) + elevation.
-5. Motion (with spring config for success states).
-6. Imagery direction.
-7. Tailwind config snippet.
-8. Anti-patterns list pinned.
-9. 3-5 microcopy examples in the warm-operator register.
+Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed playful-waarden (warm primary, xl/2xl radii signature, 220ms standaard met lichte spring op success states).
 
 End with one line: COMMITTED-PLAYFUL / NEEDS-PRIMARY-CHOICE / WRONG-VIBE — primary hue chosen + the north star phrase.`,
   },
@@ -2948,17 +3223,9 @@ End with one line: COMMITTED-PLAYFUL / NEEDS-PRIMARY-CHOICE / WRONG-VIBE — pri
     transitionDuration: { DEFAULT: '200ms' },
     transitionTimingFunction: { DEFAULT: 'cubic-bezier(.4,0,.2,1)' },
 
-## Output contract
+## Output
 
-1. North star reiterated.
-2. Palette with hex (light primary always, dark if requested).
-3. Typography pairing (humanist sans + matched serif).
-4. Spacing + radius (4-8 range) + elevation (subtle 2-step).
-5. Motion (calm, no spring).
-6. Data-visualization stance.
-7. Tailwind config snippet.
-8. Anti-patterns list pinned.
-9. 3-5 microcopy examples in the calm-authority register.
+Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed corporate-waarden (navy primary + humanist sans, 4-8 radius range, subtle 2-step elevation, 200ms calm motion, data-viz stance).
 
 End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy hex chosen + the north star phrase.`,
   },
@@ -3143,16 +3410,9 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
     transitionDuration: { DEFAULT: '120ms' },
     transitionTimingFunction: { DEFAULT: 'cubic-bezier(.2,0,0,1)' },
 
-## Output contract
+## Output
 
-1. North star reiterated.
-2. Palette with hex (dark default, light optional).
-3. Typography (sans + mono, ramp emphasizing dense small sizes).
-4. Spacing dense + radius (6-8) + glow elevation.
-5. Motion (snappy, no spring).
-6. Tailwind config snippet (dark-first).
-7. Anti-patterns list pinned.
-8. 3-5 microcopy examples in the machine register.
+Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed dark-tech-waarden (dark default + sans + mono, 11-14px dense ramp, 6-8 radius, glow elevation, 100-150ms snappy motion).
 
 End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — accent hex chosen + the north star phrase.`,
   },
@@ -3336,17 +3596,9 @@ End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — ac
     borderRadius: { DEFAULT: '0', sm: '2px' },
     transitionDuration: { DEFAULT: '280ms' },
 
-## Output contract
+## Output
 
-1. North star reiterated.
-2. Palette (warm whites + warm darks).
-3. Typography (serif body + sans display + ramp for long-form scale).
-4. Spacing (vertical rhythm + max-width 65ch).
-5. Imagery direction (photo + captions + pull quotes).
-6. Component defaults (headline / byline / body / pull-quote / caption).
-7. Tailwind config snippet.
-8. Anti-patterns pinned.
-9. 3-5 microcopy examples in the editorial register.
+Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed editorial-waarden (serif body + sans display, 60-72ch line-length, 8px vertical-rhythm grid, photo + pull-quotes als imagery).
 
 End with one line: COMMITTED-EDITORIAL / NEEDS-ACCENT-CHOICE / WRONG-VIBE — accent hex + the north star phrase.`,
   },
@@ -3804,6 +4056,30 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 **Customer portal**
 - Self-service for: update card, change plan, view invoices, cancel.
 
+## Dunning (subscription failed-payment recovery)
+
+A failed renewal isn't churn — it's a recovery flow. Don't cancel on the first decline. Standard schedule (tune by tier):
+
+| Step | Day | Action |
+|---|---|---|
+| 1 | 0 | First retry, immediate. Often a temporary issuer block. |
+| 2 | +3 | Smart-retry (Stripe / Adyen / Recurly choose the best time-of-day based on issuer history). Email: "Your card couldn't be charged — update your details." |
+| 3 | +5 | Email reminder + link to update payment method. Show in-app banner. |
+| 4 | +7 | Retry. Email + push notification. Mark account "past-due" but keep access. |
+| 5 | +14 | Final retry. Email: "Last chance — you'll lose access on day 21." |
+| 6 | +21 | Suspend service or cancel subscription. Retention email with "reactivate" CTA. |
+
+Use the provider's smart-retry where available (Stripe Smart Retries, Adyen RevenueProtect) — they outperform fixed schedules by 10-20% on recovery. Track recovery rate weekly; below 30% means the dunning copy or step count needs work.
+
+## Testing SCA + 3DS2 per BIN
+
+Different issuers behave differently — your test card matters:
+
+- **Stripe**: \\\`stripe.com/docs/testing\\\` lists "Authentication required (regional)" cards. Use \\\`4000 0025 0000 3155\\\` (always challenge), \\\`4000 0027 6000 3184\\\` (frictionless on first auth then challenge on later), \\\`4000 0082 6000 3178\\\` (regional 3DS).
+- **Adyen**: test card generator in the Customer Area; specifically test "Challenge" vs "Frictionless" + a "Soft Decline" card to trigger SCA retry.
+- **Mollie**: documented at \\\`docs.mollie.com\\\` per scheme (Visa, MC, Bancontact have different test PANs).
+- Test from at least: a BE-issued card, an FR-issued card, a US-issued card, a wallet (Apple Pay / Google Pay). Each path runs different code in production.
+
 Quote file:line for each issue. Flag missing webhook handlers, missing idempotency, missing dunning flow — these are common gaps that look fine until they're not.
 
 End with one line: SHIP / WEBHOOK-GAP / BLOCK + the worst gap.`,
@@ -3955,6 +4231,30 @@ When multiple users edit the same data, decide the model up front:
 - Out-of-order delivery.
 - Token expiry during a long session.
 
+## Backpressure (concrete patterns)
+
+When the server produces events faster than the client can consume, "coalesce" isn't a strategy until you name how:
+
+- **Drop oldest** — bounded buffer (e.g. 100 events); when full, drop the head. Good for ticker / metrics streams where only the latest matters.
+- **Drop intermediate, keep latest per key** — \\\`Map<key, lastValue>\\\` flushed on a timer (e.g. every 50ms). Cursor positions, presence updates, gauge values.
+- **Aggregate / batch** — concatenate N events into one frame (e.g. "5 messages arrived" instead of 5 separate animations). Notifications, log streams.
+- **Pause-and-resume** — server stops sending when client \\\`paused\\\` flag set (window blur, throttled tab). Resume from last-seen event ID on unpause.
+- **Slow-consumer detection server-side** — if client's send buffer > N bytes for > N seconds, force-disconnect with a code that tells the client to use polling instead. Beats holding memory hostage.
+
+State the strategy per event-type in code. "We use WebSockets" is not a backpressure strategy.
+
+## Audio / video / WebRTC
+
+If realtime carries media (calls, screen-share, voice), the rules shift:
+
+- **WebRTC over WebSocket** for peer media — designed for it (NAT traversal, adaptive bitrate, packet loss recovery). WebSocket is signaling only.
+- **STUN / TURN servers** required — your own TURN (coturn) or a paid service (Twilio, Cloudflare Calls, LiveKit Cloud).
+- **SFU (Selective Forwarding Unit)** for > 3 participants — mediasoup, LiveKit, Janus, Jitsi. Don't try peer-to-peer mesh past 3-4 peers; bandwidth explodes.
+- **Codec choice**: VP8 / VP9 / AV1 for video; Opus for audio (always — works on every browser, low latency, good quality).
+- **Echo cancellation, noise suppression, AGC** — \\\`getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })\\\`. Browsers do this well; trust it.
+- **Permissions UX** — request permissions late, with a one-line explanation of why right next to the prompt. Pre-prompt rejection rate is huge if it's the first thing a user sees.
+- **Bandwidth-adaptive** simulcast/SVC layers — let the SFU drop quality for weak connections rather than dropping participants.
+
 Quote file:line for each issue.
 
 End with one line: ROBUST / FRAGILE / BLOCK + the worst failure mode unhandled.`,
@@ -4100,6 +4400,22 @@ When a hot key expires, every concurrent request misses → DB hammered. Mitigat
 - **PII not cached** — or encrypted at rest, with retention shorter than DB retention.
 - **Multi-tenant** — keys scoped per tenant; one tenant's key cannot collide with another's.
 
+## Cache-size profiling
+
+Don't guess the cache size. Measure:
+
+- **Working set** — count of keys touched in the last \\\`maxTTL\\\`. If working set fits in memory, eviction rate stays low and hit rate stays high. If working set > memory, you're churning.
+- **Hot-key concentration** — Redis \\\`MEMORY USAGE\\\` + \\\`OBJECT FREQ\\\` (LFU mode) shows the top-1% keys eating most memory. Sample on prod; don't over-tune in dev.
+- **Eviction rate** — \\\`evicted_keys\\\` from \\\`INFO stats\\\`. Steady eviction > 1% of \\\`expired_keys\\\` means the cache is undersized OR the eviction policy is wrong.
+- **Per-shape size** — if values are JSON blobs, profile their size distribution. p99 value-size × concurrent key count = memory ceiling.
+
+## Redis topology choice
+
+- **Single instance** — up to ~50GB hot working set, ~100k ops/sec on a decent box. Simplest. Failover = manual or with Sentinel.
+- **Redis Sentinel** — single primary + replicas + auto-failover. Same scale ceiling as single instance, plus HA. Good middle ground.
+- **Redis Cluster** — > 50GB or > 100k ops/sec. Sharded by 16384 hash slots. Watch out: multi-key ops only work if keys share a hash tag (\\\`{tenant:42}:user:1\\\`). Pipelines across slots are not atomic.
+- **Managed Serverless (ElastiCache Serverless, Upstash, Momento)** — auto-scales capacity. Pay per request. Good when traffic is spiky and the scaling math is annoying.
+
 End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit rate + the worst gap.`,
   },
   {
@@ -4172,6 +4488,27 @@ End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit r
 - p50/p99 job duration per class.
 - Retry rate, DLQ rate.
 - Alert: queue depth growing, oldest job > N min, DLQ rate > X.
+
+## Batch / bulk-processing jobs
+
+When the job processes N items, don't treat it as one giant transaction:
+
+- **Chunk size** — typically 100-1000 items per chunk. Tune to keep one chunk under 30s and DB transaction-log under stress threshold.
+- **Per-chunk checkpoint** — store \\\`last_processed_id\\\` after each successful chunk. Resumable on crash; no full re-do.
+- **Bulk inserts** with provider-specific syntax (\\\`INSERT ... ON CONFLICT\\\`, Postgres \\\`COPY\\\`, Redshift \\\`COPY FROM S3\\\`). Row-by-row in a loop is the slowest possible path.
+- **Backpressure-aware** — if downstream (DB, API) is saturated, sleep with jitter and retry the current chunk. Don't blast retries.
+- **Progress observable** — \\\`{job_id, total, processed, percent}\\\` written to a status row, queryable. Otherwise you can't tell if it's stuck.
+
+## Saga pattern for distributed transactions
+
+When a single business action spans 2+ services / DBs, you cannot use a single ACID transaction. Use a saga:
+
+- **Local transactions only** — each step writes to ONE service / DB transactionally.
+- **Compensating actions** — every step has a defined undo (refund the charge, revoke the role, restore the inventory). Compensations are themselves idempotent.
+- **Choreography** (event-driven) for short sagas: each service emits an event, the next reacts. Simple, but the saga's state is implicit.
+- **Orchestration** (a coordinator service or workflow engine — Temporal, AWS Step Functions, Camunda) for sagas > 3 steps. Coordinator stores the state, can be observed, can pause/resume.
+- **Never use distributed 2PC** (XA / two-phase commit) across HTTP services. It blocks, it doesn't tolerate partial failure, and most modern infra doesn't support it cleanly.
+- **At least-once delivery + idempotent steps** is always the assumption. Plan for the same step being attempted twice.
 
 End with one line: SHIP / RETRY-STORM-RISK / NO-DLQ-DISCIPLINE — worst gap.`,
   },
@@ -4602,6 +4939,32 @@ When changing a prompt for production:
 This loop is the entire game.
 
 ## Output
+
+## A/B significance with small N (the real-world case)
+
+Production prompt experiments rarely have 100k samples. Adapt:
+
+- **Effect size matters, not just p-value** — Cohen's d / odds ratio / pass-rate delta. A 0.5pp improvement that's "significant" at N=100k isn't worth shipping if it costs 2× tokens.
+- **Sequential testing** for small N — instead of fixed-horizon t-test, use **Sequential Probability Ratio Test** (SPRT) or **always-valid p-values** (Lindon/Lambdin). Lets you peek without inflating false-positive rate.
+- **Bayesian A/B** beats frequentist when you can afford ~500-2000 samples and want a "probability that B beats A" answer directly. Libraries: \\\`bayes_ab\\\` (Python), \\\`abtest\\\` (R).
+- **Bootstrap confidence intervals** when the metric isn't normally distributed (token counts, latency, judge-scores). 1000 resamples is enough for stable CIs.
+- **Pre-register the metric + threshold** before running — otherwise you'll keep slicing until something "wins". Write down: "we will ship if pass-rate ≥ +3pp with 95% CI not crossing 0."
+- **Multiple-comparison correction** (Bonferroni / Holm) when testing > 3 variants in one experiment.
+
+## Regression watchlist (concrete categories to track over time)
+
+A watchlist names the specific failure modes you'd want flagged on a 2pp regression even if overall pass-rate is steady:
+
+- **Refusal rate** — % of cases where the model refused / asked for clarification when it shouldn't.
+- **Format failures** — % output not matching the expected schema / structure.
+- **Hallucinated facts** — % output containing entities / numbers / quotes not in the input.
+- **Length blow-up** — p95 output token count over time; sudden 30% jump = drift.
+- **Tool-call validity** — % tool invocations that pass schema validation.
+- **Safety regressions** per category — toxicity, PII leakage, prompt-injection compliance.
+- **Cost per task** — median + p95 input/output tokens × current model price.
+- **Per-segment pass-rate** — slice by language, customer-tier, input-length bucket. An overall +1pp can hide a -5pp regression on a key segment.
+
+Store these as columns in your eval-result table. Alert on any column moving > 2pp week-over-week.
 
 Quote file:line for each issue. Flag missing eval suite entirely as a P0 — shipping an LLM feature without evals means discovering regressions in production. Suggest which tool fits the team's stack.
 
@@ -5163,21 +5526,9 @@ If any of these is true, AEO fails regardless of total score. Find them first.
 
 ## Citation-density rules (Princeton/AutoGEO research-backed levers)
 
-Quantified citation lifts. Pursue in this order.
+Use the quantified lift-table from **VibeGEO "Quantified citation levers"** (Quotation +41%, Statistics +33%, Fluency +29%, Cite Sources +27%, best stack = Fluency + Statistics).
 
-| Lever | Lift | How |
-|---|---|---|
-| Quotation | +41% | Named-source quotes with credentials |
-| Statistics | +33% | Specific numbers / percentages / dated figures |
-| Fluency | +29% | Clear complete sentences (Flesch ≥ 60 unless tech-specialist) |
-| Cite sources | +27% | Inline links to authoritative external sources |
-
-Stack target on every page:
-- ≥ 1 inline citation per 100 words.
-- ≥ 3 specific stats per 500 words.
-- ≥ 1 named quote per major section.
-
-Best combination: **Fluency + Statistics** beats any single lever by ~5.5%.
+Per page target: ≥ 1 inline citation / 100 words, ≥ 3 specific stats / 500 words, ≥ 1 named quote per major section. These multiply the chance the page enters Google AI Overviews and featured-snippet pools.
 
 ## Voice & conversational
 
@@ -5188,10 +5539,7 @@ Best combination: **Fluency + Statistics** beats any single lever by ~5.5%.
 
 ## E-E-A-T (since Dec 2025 core update, every competitive query)
 
-- Visible author byline with credentials; sameAs link to LinkedIn/ORCID/Wikidata/personal site.
-- datePublished + dateModified visible AND in schema.
-- "Reviewed by" line on sensitive content.
-- About / Contact / Privacy reachable from footer.
+Visible author byline + credentials, datePublished + dateModified in schema, "Reviewed by" line on sensitive content, About/Contact/Privacy reachable from footer. **Author + Organization \\\`sameAs\\\` network** is the critical lever — see VibeGEO "Entity establishment & authority" for the Wikipedia → Wikidata Q-ID → Knowledge Panel ladder.
 
 ## Entity disambiguation block (Knowledge-Panel input)
 
@@ -5220,39 +5568,15 @@ JSON-LD only — never Microdata or RDFa.
 
 ## AI crawler / answer-engine allowlist (in robots.txt)
 
-Allow at minimum, unless deliberately excluded:
-
-**Search / citation bots**: \\\`Googlebot\\\`, \\\`Bingbot\\\`, \\\`OAI-SearchBot\\\`, \\\`ChatGPT-User\\\`, \\\`Claude-SearchBot\\\`, \\\`Claude-User\\\`, \\\`PerplexityBot\\\`, \\\`Perplexity-User\\\`, \\\`Google-Extended\\\`, \\\`Applebot\\\`, \\\`Applebot-Extended\\\`, \\\`DuckDuckBot\\\`.
-
-**Training bots** (allow optional): \\\`GPTBot\\\`, \\\`ClaudeBot\\\`, \\\`CCBot\\\`, \\\`Bytespider\\\`, \\\`Amazonbot\\\`, \\\`Cohere\\\`, \\\`Meta-ExternalAgent\\\`, \\\`FacebookBot\\\`.
-
-**Deprecated / no-op strings to remove**: \\\`Claude-Web\\\`, \\\`anthropic-ai\\\`.
-
-**Anthropic three-bot rule**: \\\`ClaudeBot\\\` (training), \\\`Claude-SearchBot\\\` (search index), \\\`Claude-User\\\` (user-initiated fetch) are independent directives. Blocking one does NOT block the others. Spell out each.
+See **VibeGEO "AI bot allowlist"** for the full 15+ user-agent split, the Anthropic three-bot rule, and the deprecated strings to remove. AEO baseline: allow Googlebot + Bingbot + OAI-SearchBot + ChatGPT-User + Claude-SearchBot + Claude-User + PerplexityBot + Google-Extended + Applebot-Extended.
 
 ## llms.txt (root-level Markdown index)
 
-Ship \\\`/llms.txt\\\` and optionally \\\`/llms-full.txt\\\` at site root. Markdown — token-efficient. Keep index under 50KB.
-
-Format:
-
-    # <Site name>
-    > <one-line description>
-
-    ## Docs
-    - [<Title>](<absolute URL>): <one-line summary>
-
-    ## Policies
-    - …
-
-    ## About
-    - …
-
-\\\`llms-full.txt\\\` carries concatenated body text of priority pages. Update on every content change.
+Ship \\\`/llms.txt\\\` (+ optional \\\`/llms-full.txt\\\`) at site root. Token-efficient Markdown, ≤ 50KB index. See **VibeGEO "llms.txt + llms-full.txt"** for the full template and update cadence.
 
 ## IndexNow (publish-time hook)
 
-On publish, push the URL via IndexNow (\\\`api.indexnow.org\\\`). Bing / Yandex / Naver / Seznam / Yep support it. Because ChatGPT browsing grounds on Bing's index, IndexNow doubles as a ChatGPT lever — shortens citation lag from days to hours. Google does NOT support IndexNow.
+Push every publish via IndexNow (\\\`api.indexnow.org\\\`) — Bing-grounded engines (incl. ChatGPT browsing) pick it up in hours instead of days. Google does NOT support IndexNow. See VibeGEO "IndexNow for ChatGPT route" for the full rationale.
 
 ## Brand-mention monitoring (beats backlinks for AEO)
 
@@ -5740,6 +6064,26 @@ Rollback triggers (defined BEFORE deploy):
 - p95 latency > 2× baseline for 5 min.
 - Business metric drops > 20% vs prior hour.
 
+## Deploy strategy decision tree
+
+Pick one strategy per service, document it. Don't mix.
+
+- **Stateless service, low risk, easy rollback** → **rolling**. Replace pods 1-by-1, simple, default. ~zero extra cost.
+- **Stateful or schema-affecting, can run two versions briefly** → **blue/green**. Spin up full new env, switch traffic, keep old around for 30 min before tearing down. Costs ~2× during cutover.
+- **Risk of widespread customer harm if bad** → **canary**. Route 1% → 5% → 25% → 100% over hours-days, gated by metric checks at each step. Default for money paths, auth changes, schema-affecting code.
+- **New algorithm or model, want real-traffic comparison without user impact** → **shadow** (dark launch). Duplicate the request to the new code path, discard the response, compare results offline.
+
+## Canary tooling quick-start
+
+| Tool | Stack | Quick start |
+|---|---|---|
+| **Argo Rollouts** | Kubernetes + GitOps | Replace \\\`Deployment\\\` kind with \\\`Rollout\\\`. Define analysis templates pointing at Prometheus queries. Auto-promote on green. |
+| **Flagger** | Kubernetes + Istio/Linkerd | Set canary spec with stepWeight 10, thresholds (success rate 99%, p99 < 500ms). Promotes / aborts automatically. |
+| **Spinnaker** | Multi-cloud | Heavier; use when you need cross-cloud + manual judgment gates. |
+| **LaunchDarkly / Unleash Code-Refs** | Feature-flag level | Not a deploy tool, but progressive rollouts via flag percentage work for app-level changes without re-deploying. |
+
+For ad-hoc canary without tools: deploy new pods at \\\`replicas: 1\\\` alongside old at \\\`replicas: 9\\\`, watch metrics for 30 min, scale up new + down old in steps. Works, just less observable.
+
 Quote file:line for any pre-flight issue. End with one line: GO / NO-GO + the one sentence that justifies it.`,
   },
   {
@@ -5827,6 +6171,33 @@ Build both dashboards per service.
 - Handover doc per shift.
 - Post-incident review template ready: timeline, contributing factors, action items.
 - Every page generates a doc; close the loop.
+
+## Threshold-tuning methodology
+
+Don't ship arbitrary numbers ("alert if error > 1%"). Tune them:
+
+1. **Baseline first.** Pull 14 days of metrics for the relevant signal. Compute p50, p95, p99 by hour-of-day and day-of-week — traffic shape matters.
+2. **Set initial threshold** at p99 + 50% margin. Most real incidents blow past that; routine traffic stays under.
+3. **Watch for 2 weeks.** Every false positive is a tuning event — adjust up, document why. Every missed real incident is also a tuning event — adjust down OR add a different signal.
+4. **Re-tune after each major release.** New code = new baseline. Stale thresholds = alert fatigue.
+5. **Burn-rate alerts beat absolute thresholds for SLOs.** Google SRE: page on 14.4× burn over 1h (consumes 2% of monthly budget); ticket on 1× over 6h. Symptom alerts ("requests are failing") not cause alerts ("CPU > 80%").
+6. **Quantify alert fatigue:** ≤ 3 false positives per oncall per week. Above that, alerts get muted and real ones get missed.
+
+## SLO examples by service type
+
+Don't define SLOs per endpoint — define them per **critical user journey**.
+
+| Service type | Availability target | Latency (p95) | Other |
+|---|---|---|---|
+| Public API (read-heavy) | 99.9% | < 300ms | Error budget 43min/month |
+| Public API (write-heavy) | 99.95% | < 500ms | Same budget; latency loosened for write path |
+| Auth / login flow | 99.95% | < 800ms (incl. password hash) | Failed-login rate < 0.5% (not auth issues, just wrong-creds) |
+| Payment / checkout | 99.99% | < 1.5s end-to-end | Integrity 100% (no double-charge, no lost order) |
+| Batch / data pipeline | n/a (success-based) | n/a | Job success ≥ 99.5%, output freshness < 1h after schedule |
+| Search | 99.9% | < 400ms | Result relevance proxied via click-through-rate not direct |
+| Static site / docs | 99.99% (CDN) | < 100ms TTFB | Cache hit ratio > 95% |
+
+User journeys to monitor independently: signup-to-activation, login-to-first-action, browse-to-purchase, search-to-result-click. A 99.9% per-endpoint API can still produce a 95% end-to-end journey when 50 endpoints chain.
 
 Quote file:line for each gap. Flag missing synthetic checks on critical user flows as P0 — by the time customers tell you it's broken, you've lost trust.
 
@@ -5985,6 +6356,18 @@ Every flag has:
 - **Tools that detect dead flags**: LaunchDarkly Code References, Unleash Lifecycle, custom AST scan.
 - **Auto-open cleanup PRs** after 100% rollout for 2 weeks of zero variation.
 - **Cleanup is a P1 backlog item**, not "when we have time."
+
+## Tool comparison (pick by team + scale, not by hype)
+
+| Tool | Hosting | Strength | Watch out for |
+|---|---|---|---|
+| **LaunchDarkly** | Managed (paid) | Best targeting UI, Code References tool maps flags ↔ source files, audit log, SDK in everything. | Pricey at scale ($$$); per-MAU billing can surprise. |
+| **Unleash** | Self-host (OSS) or managed | Lifecycle dashboard shows stale flags by default. Solid SDK ecosystem. Terraform provider. | Self-host means you own uptime — flag service down = features down. Add a fallback default per flag. |
+| **ConfigCat** | Managed | Cheap, simple UI, generous free tier. | Lighter on advanced targeting (percentage + segments only). |
+| **Flagsmith** | Self-host (OSS) or managed | Open-source friendly, includes remote config use case. | Smaller community than Unleash; eval rates per server. |
+| **In-house** | Self-built | Zero vendor cost; total control. | Build cost is real: targeting evaluator, audit log, change history, SDKs. Worth it only if you have <50 flags AND clear ownership. |
+
+Whatever you pick: targeting rules in version control (Terraform / YAML), not edited in the UI for prod. UI edits = no diff, no review, no rollback.
 
 ## Output
 
