@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Session, User } from "@supabase/supabase-js";
 
 import { appendApiKey, supabase } from "../lib/supabase";
+import { acceptInvite, takeInviteToken } from "../lib/invite";
 import type { TeamMembership } from "../lib/types";
 
 export type AuthStatus =
@@ -53,6 +54,18 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       return;
     }
     set({ session: data.session, user: data.session.user });
+
+    // If we just came back from an OAuth callback initiated from /join,
+    // accept the stashed invite token before loading teams so the new team
+    // appears in the dropdown right away.
+    const pendingToken = takeInviteToken();
+    if (pendingToken) {
+      const res = await acceptInvite(pendingToken);
+      if (!res.ok) {
+        console.warn("[auth] accept_invite failed:", res.error);
+      }
+    }
+
     await loadTeams(set, get);
 
     supabase.auth.onAuthStateChange((event, session) => {

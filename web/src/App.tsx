@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "./store/auth";
 import { useTasksStore } from "./store/tasks";
 import { AuthCallback } from "./components/AuthCallback";
+import { InviteModal } from "./components/InviteModal";
+import { JoinPage } from "./components/JoinPage";
 import { Kanban } from "./components/Kanban";
 import { LoginScreen } from "./components/LoginScreen";
 import { NewWorkspaceModal } from "./components/NewWorkspaceModal";
@@ -12,6 +14,9 @@ export function App() {
   const path = window.location.pathname;
   if (path.startsWith("/auth/callback")) {
     return <AuthCallback />;
+  }
+  if (path.startsWith("/join")) {
+    return <JoinPage />;
   }
   return <AppShell />;
 }
@@ -28,6 +33,7 @@ function AppShell() {
 
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [newWsOpen, setNewWsOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     bootstrap().catch((err) => console.error("auth bootstrap failed", err));
@@ -69,6 +75,7 @@ function AppShell() {
         workspaceId={workspaceId}
         setWorkspaceId={setWorkspaceId}
         onNewWorkspace={() => setNewWsOpen(true)}
+        onInvite={() => setInviteOpen(true)}
       />
       <main className="flex-1 overflow-hidden">
         {error && (
@@ -107,6 +114,7 @@ function AppShell() {
           onCreated={(id) => setWorkspaceId(id)}
         />
       )}
+      {inviteOpen && <InviteModal onClose={() => setInviteOpen(false)} />}
     </div>
   );
 }
