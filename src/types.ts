@@ -18,6 +18,8 @@ export interface Pane {
   command: string;
   ptyId: string | null;
   exited: boolean;
+  // Bumped to force the PTY to respawn (used by the resume button). Not persisted.
+  respawnNonce: number;
 }
 
 export interface Skill {
@@ -27,6 +29,19 @@ export interface Skill {
   body: string;
   category: string;
   badge?: string;
+}
+
+export type TaskStatus = "todo" | "doing" | "review" | "done";
+
+export interface Task {
+  id: string;
+  workspaceId: string;
+  title: string;
+  body: string;
+  status: TaskStatus;
+  assignedPaneId: string | null;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface PersistedState {

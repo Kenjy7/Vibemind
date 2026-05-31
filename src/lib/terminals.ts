@@ -1,5 +1,6 @@
 import { Terminal, type ITerminalOptions } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import "@xterm/xterm/css/xterm.css";
@@ -52,10 +53,13 @@ interface TerminalHandle {
   host: HTMLDivElement;
   term: Terminal;
   fit: FitAddon;
+  search: SearchAddon;
   ptyId: string | null;
   exited: boolean;
   opened: boolean;
   unlistens: UnlistenFn[];
+  lastDataAt: number;
+  everHadData: boolean;
 }
 
 const handles = new Map<string, TerminalHandle>();
@@ -92,16 +96,21 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
 
     const term = new Terminal(TERM_OPTIONS);
     const fit = new FitAddon();
+    const search = new SearchAddon();
     term.loadAddon(fit);
+    term.loadAddon(search);
 
     const handle: TerminalHandle = {
       host,
       term,
       fit,
+      search,
       ptyId: null,
       exited: false,
       opened: false,
       unlistens: [],
+      lastDataAt: Date.now(),
+      everHadData: false,
     };
     handles.set(opts.paneId, handle);
 
@@ -115,6 +124,8 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
     opts.onPtyId?.(ptyId);
 
     const u1 = await onPtyData(ptyId, (chunk) => {
+      handle.lastDataAt = Date.now();
+      handle.everHadData = true;
       term.write(chunk);
     });
     const u2 = await onPtyExit(ptyId, () => {
@@ -229,6 +240,116 @@ export function injectInput(paneId: string, data: string) {
   }
 }
 
+// Wrap the body in bracketed paste mode so REPLs (Claude Code, python, node)
+// treat it as a single paste rather than firing on each \n. We deliberately
+// do NOT append \r — the user reviews and submits.
+export function injectSkill(paneId: string, body: string): boolean {
+  const handle = handles.get(paneId);
+  if (!handle?.ptyId) return false;
+  const PASTE_START = "\x1b[200~";
+  const PASTE_END = "\x1b[201~";
+  const normalized = body.replace(/\r?\n/g, "\n");
+  writePty(handle.ptyId, `${PASTE_START}${normalized}${PASTE_END}`).catch(
+    (err) => console.error("injectSkill failed", err)
+  );
+  return true;
+}
+
+export function focusTerminal(paneId: string) {
+  const handle = handles.get(paneId);
+  handle?.term.focus();
+}
+
+// Find the next / previous occurrence of `query` in the pane's scrollback.
+// Highlight is handled by the xterm SearchAddon.
+export function searchPane(
+  paneId: string,
+  query: string,
+  direction: "next" | "prev"
+): boolean {
+  const handle = handles.get(paneId);
+  if (!handle || !query) return false;
+  const opts = { regex: false, wholeWord: false, caseSensitive: false };
+  return direction === "next"
+    ? handle.search.findNext(query, opts)
+    : handle.search.findPrevious(query, opts);
+}
+
+export function clearSearch(paneId: string) {
+  const handle = handles.get(paneId);
+  handle?.search.clearDecorations();
+}
+
+// Snapshot the rendered text from the xterm buffer (no ANSI escapes), suitable
+// for piping to MCP read_pane_output. Returns null if the pane isn't ready.
+export function dumpPaneText(paneId: string): string | null {
+  const handle = handles.get(paneId);
+  if (!handle || !handle.opened) return null;
+  const buf = handle.term.buffer.active;
+  const lines: string[] = [];
+  for (let i = 0; i < buf.length; i++) {
+    const line = buf.getLine(i);
+    if (line) lines.push(line.translateToString(true));
+  }
+  // Trim trailing blank lines to keep the dump compact.
+  while (lines.length > 0 && lines[lines.length - 1].trim() === "") {
+    lines.pop();
+  }
+  return lines.join("\n");
+}
+
 export function listLivePaneIds(): string[] {
   return Array.from(handles.keys());
+}
+
+// ---- Idle detection ----
+// "Idle" = the PTY has produced output at least once and then nothing for
+// IDLE_MS. That's the most reliable signal that the process is waiting on the
+// user (prompt sitting there, Claude finished a turn, etc.).
+
+const IDLE_MS = 3000;
+const POLL_MS = 500;
+
+type IdleListener = (idle: ReadonlySet<string>) => void;
+const idleListeners = new Set<IdleListener>();
+let idleSet = new Set<string>();
+let pollHandle: number | null = null;
+
+function computeIdle(): Set<string> {
+  const now = Date.now();
+  const next = new Set<string>();
+  for (const [paneId, handle] of handles) {
+    if (handle.exited) continue;
+    if (!handle.everHadData) continue;
+    if (now - handle.lastDataAt >= IDLE_MS) next.add(paneId);
+  }
+  return next;
+}
+
+function setsEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const x of a) if (!b.has(x)) return false;
+  return true;
+}
+
+function poll() {
+  const next = computeIdle();
+  if (setsEqual(next, idleSet)) return;
+  idleSet = next;
+  for (const fn of idleListeners) fn(idleSet);
+}
+
+export function subscribeIdle(fn: IdleListener): () => void {
+  idleListeners.add(fn);
+  fn(idleSet);
+  if (pollHandle === null) {
+    pollHandle = window.setInterval(poll, POLL_MS);
+  }
+  return () => {
+    idleListeners.delete(fn);
+    if (idleListeners.size === 0 && pollHandle !== null) {
+      window.clearInterval(pollHandle);
+      pollHandle = null;
+    }
+  };
 }

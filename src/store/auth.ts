@@ -1,0 +1,207 @@
+import { create } from "zustand";
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import type { Session, User } from "@supabase/supabase-js";
+
+import { appendApiKey, supabase } from "../lib/supabase";
+
+export type AuthStatus =
+  | "loading"
+  | "signed-out"
+  | "signed-in"
+  | "signing-in"
+  | "error";
+
+export interface TeamMembership {
+  id: string;
+  name: string;
+  role: string;
+}
+
+interface AuthState {
+  status: AuthStatus;
+  user: User | null;
+  session: Session | null;
+  teams: TeamMembership[];
+  currentTeamId: string | null;
+  errorMessage: string | null;
+}
+
+interface AuthActions {
+  bootstrap: () => Promise<void>;
+  signInWithGitHub: () => Promise<void>;
+  signOut: () => Promise<void>;
+  setCurrentTeam: (teamId: string) => void;
+}
+
+export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
+  status: "loading",
+  user: null,
+  session: null,
+  teams: [],
+  currentTeamId: null,
+  errorMessage: null,
+
+  bootstrap: async () => {
+    if (!supabase) {
+      set({
+        status: "error",
+        errorMessage:
+          "Supabase niet geconfigureerd — vul .env in en herstart de app",
+      });
+      return;
+    }
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      set({ status: "error", errorMessage: error.message });
+      return;
+    }
+    if (!data.session) {
+      set({ status: "signed-out" });
+      return;
+    }
+    set({ session: data.session, user: data.session.user });
+    await loadTeams(set, get);
+
+    // Subscribe to auth state changes (token refresh, signOut from elsewhere)
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || !session) {
+        set({
+          status: "signed-out",
+          user: null,
+          session: null,
+          teams: [],
+          currentTeamId: null,
+        });
+        return;
+      }
+      set({ session, user: session.user });
+    });
+  },
+
+  signInWithGitHub: async () => {
+    if (!supabase) return;
+    set({ status: "signing-in", errorMessage: null });
+
+    let unlistens: UnlistenFn[] = [];
+    const cleanup = () => {
+      for (const u of unlistens) u();
+      unlistens = [];
+    };
+
+    try {
+      const port: number = await invoke("start_oauth_listener");
+
+      const codePromise = new Promise<string>((resolve, reject) => {
+        listen<string>("oauth:code", (e) => resolve(e.payload))
+          .then((u) => unlistens.push(u));
+        listen<string>("oauth:error", (e) =>
+          reject(new Error(e.payload || "oauth error"))
+        ).then((u) => unlistens.push(u));
+        listen("oauth:timeout", () =>
+          reject(new Error("OAuth login is afgelopen voor je klaar was"))
+        ).then((u) => unlistens.push(u));
+      });
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "github",
+        options: {
+          redirectTo: `http://localhost:${port}/auth/callback`,
+          skipBrowserRedirect: true,
+        },
+      });
+      if (error || !data.url) {
+        throw error ?? new Error("Geen OAuth-URL ontvangen van Supabase");
+      }
+
+      // Inject apikey param — required by /auth/v1/authorize when the project
+      // uses the new sb_publishable_ key format.
+      const oauthUrl = appendApiKey(data.url);
+      console.log("[auth] opening OAuth URL");
+      await openUrl(oauthUrl);
+
+      const code = await codePromise;
+      const { data: exchanged, error: exchErr } =
+        await supabase.auth.exchangeCodeForSession(code);
+      if (exchErr || !exchanged.session) {
+        throw exchErr ?? new Error("Geen sessie na code-exchange");
+      }
+
+      set({
+        user: exchanged.user,
+        session: exchanged.session,
+      });
+      await loadTeams(set, get);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("signInWithGitHub failed", err);
+      set({ status: "error", errorMessage: msg });
+    } finally {
+      cleanup();
+    }
+  },
+
+  signOut: async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    set({
+      status: "signed-out",
+      user: null,
+      session: null,
+      teams: [],
+      currentTeamId: null,
+      errorMessage: null,
+    });
+  },
+
+  setCurrentTeam: (teamId) => set({ currentTeamId: teamId }),
+}));
+
+async function loadTeams(
+  set: (partial: Partial<AuthState>) => void,
+  get: () => AuthState & AuthActions
+) {
+  if (!supabase) return;
+
+  // Two simple queries instead of an embedded join — avoids PostgREST
+  // schema-cache issues with relationship hints.
+  const { data: memberships, error: mErr } = await supabase
+    .from("team_members")
+    .select("team_id, role")
+    .order("joined_at", { ascending: true });
+  if (mErr) {
+    set({ status: "error", errorMessage: mErr.message });
+    return;
+  }
+  type Member = { team_id: string; role: string };
+  const members = (memberships as Member[] | null) ?? [];
+  if (members.length === 0) {
+    set({ status: "signed-in", teams: [], currentTeamId: null });
+    return;
+  }
+
+  const teamIds = members.map((m) => m.team_id);
+  const { data: teamsData, error: tErr } = await supabase
+    .from("teams")
+    .select("id, name")
+    .in("id", teamIds);
+  if (tErr) {
+    set({ status: "error", errorMessage: tErr.message });
+    return;
+  }
+  type Team = { id: string; name: string };
+  const teamRows = (teamsData as Team[] | null) ?? [];
+  const teamById = new Map(teamRows.map((t) => [t.id, t]));
+
+  const teams: TeamMembership[] = members
+    .map((m) => {
+      const t = teamById.get(m.team_id);
+      if (!t) return null;
+      return { id: t.id, name: t.name, role: m.role };
+    })
+    .filter((t): t is TeamMembership => t !== null);
+
+  const current = get().currentTeamId ?? teams[0]?.id ?? null;
+  set({ status: "signed-in", teams, currentTeamId: current });
+}

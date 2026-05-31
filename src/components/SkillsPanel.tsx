@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 
 import { useStore } from "../store";
-import { saveNow } from "../store/persist";
 import type { Skill } from "../types";
 import { SkillEditor } from "./SkillEditor";
+import { useConfirm } from "./ConfirmModal";
 
 interface SkillCardProps {
   skill: Skill;
@@ -13,9 +13,11 @@ interface SkillCardProps {
 
 function SkillCard({ skill, onEdit }: SkillCardProps) {
   const removeSkill = useStore((s) => s.removeSkill);
+  const confirm = useConfirm();
+  const [deleting, setDeleting] = useState(false);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `skill:${skill.id}`,
-    data: { skill },
+    data: { kind: "skill", skill },
   });
   const style = transform
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
@@ -53,11 +55,21 @@ function SkillCard({ skill, onEdit }: SkillCardProps) {
           type="button"
           className="skill__action skill__action--danger"
           title="Delete skill"
-          onClick={(e) => {
+          disabled={deleting}
+          onClick={async (e) => {
             stop(e);
-            if (!confirm(`Delete skill "${skill.name}"?`)) return;
-            removeSkill(skill.id);
-            saveNow().catch((err) => console.error("save after delete failed", err));
+            const ok = await confirm({
+              title: "Delete skill",
+              message: `Delete "${skill.name}"? This cannot be undone.`,
+              confirmLabel: "Delete",
+              destructive: true,
+            });
+            if (!ok) return;
+            setDeleting(true);
+            removeSkill(skill.id).catch((err) => {
+              console.error("delete skill failed", err);
+              setDeleting(false);
+            });
           }}
         >
           delete
@@ -72,6 +84,7 @@ type EditorState = { kind: "new" } | { kind: "edit"; skill: Skill } | null;
 export function SkillsPanel() {
   const skills = useStore((s) => s.skills);
   const resetSkillsToDefault = useStore((s) => s.resetSkillsToDefault);
+  const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<EditorState>(null);
 
@@ -138,16 +151,18 @@ export function SkillsPanel() {
         <button
           type="button"
           className="btn btn--ghost btn--small"
-          onClick={() => {
-            if (
-              !confirm(
-                "Reset all skills to defaults? Your custom skills will be removed."
-              )
-            ) {
-              return;
-            }
-            resetSkillsToDefault();
-            saveNow().catch((err) => console.error("save after reset failed", err));
+          onClick={async () => {
+            const ok = await confirm({
+              title: "Reset skills",
+              message:
+                "Reset all skills to defaults? Your custom skills will be removed.",
+              confirmLabel: "Reset",
+              destructive: true,
+            });
+            if (!ok) return;
+            resetSkillsToDefault().catch((err) =>
+              console.error("reset skills failed", err)
+            );
           }}
         >
           Reset to defaults

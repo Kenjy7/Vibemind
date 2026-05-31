@@ -1,0 +1,10 @@
+{
+  "name": "Vibemind Tasks",
+  "short_name": "Vibemind",
+  "description": "Shared kanban for your Vibemind team.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06080c",
+  "theme_color": "#06080c",
+  "icons": []
+}

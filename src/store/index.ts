@@ -2,10 +2,20 @@ import { create } from "zustand";
 import { nanoid } from "nanoid";
 import type { MosaicNode } from "react-mosaic-component";
 
-import type { Pane, PaneId, PersistedState, Skill, Workspace } from "../types";
-import { DEFAULT_SKILLS } from "../lib/skills";
+import type {
+  Pane,
+  PaneId,
+  PersistedState,
+  Skill,
+  Task,
+  TaskStatus,
+  Workspace,
+} from "../types";
+import { clearSkills, deleteSkill, saveSkill } from "../lib/skillsApi";
+import { listTasks, saveTasks } from "../lib/tasksApi";
+import { destroyTerminal, injectSkill } from "../lib/terminals";
 
-const SKILLS_VERSION = 6;
+export const SKILLS_VERSION = 6;
 
 const WORKSPACE_COLORS = [
   "#60a5fa",
@@ -21,12 +31,30 @@ interface StoreState {
   workspaces: Workspace[];
   panes: Pane[];
   skills: Skill[];
+  tasks: Task[];
   activeWorkspaceId: string | null;
+  focusedPaneId: PaneId | null;
+  idlePaneIds: Set<PaneId>;
+  taskDrawerOpen: boolean;
+  // taskId -> paneId for assignments we've already injected. Lets refresh
+  // detect MCP-driven assignments without re-injecting our own drag drops.
+  injectedTaskAssignments: Map<string, PaneId>;
+  searchActivePaneId: PaneId | null;
   hydrated: boolean;
 }
 
 interface StoreActions {
-  hydrate: (state: PersistedState | null) => void;
+  hydrate: (state: PersistedState | null, skills: Skill[], tasks: Task[]) => void;
+  setSkills: (skills: Skill[]) => void;
+  addTask: (workspaceId: string, title: string, body: string) => Promise<Task>;
+  updateTask: (id: string, patch: Partial<Omit<Task, "id" | "createdAt">>) => Promise<void>;
+  removeTask: (id: string) => Promise<void>;
+  setTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
+  assignTaskToPane: (taskId: string, paneId: string) => Promise<void>;
+  setTaskDrawerOpen: (open: boolean) => void;
+  refreshTasksFromDisk: () => Promise<void>;
+  markTaskInjected: (taskId: string, paneId: PaneId) => void;
+  setSearchActivePane: (id: PaneId | null) => void;
   setActiveWorkspace: (id: string | null) => void;
   addWorkspace: (name: string, cwd: string) => Workspace;
   removeWorkspace: (id: string) => void;
@@ -36,11 +64,15 @@ interface StoreActions {
   setPaneCommand: (id: PaneId, command: string) => void;
   setPanePty: (id: PaneId, ptyId: string | null) => void;
   setPaneExited: (id: PaneId, exited: boolean) => void;
+  respawnPane: (id: PaneId, command: string) => void;
   setLayout: (workspaceId: string, layout: MosaicNode<PaneId> | null) => void;
-  addSkill: (skill: Omit<Skill, "id">) => Skill;
-  updateSkill: (id: string, patch: Partial<Skill>) => void;
-  removeSkill: (id: string) => void;
-  resetSkillsToDefault: () => void;
+  setFocusedPane: (id: PaneId | null) => void;
+  focusNextPane: (direction: 1 | -1) => void;
+  setIdlePaneIds: (ids: ReadonlySet<PaneId>) => void;
+  addSkill: (skill: Omit<Skill, "id">) => Promise<Skill>;
+  updateSkill: (id: string, patch: Partial<Skill>) => Promise<void>;
+  removeSkill: (id: string) => Promise<void>;
+  resetSkillsToDefault: () => Promise<void>;
   snapshot: () => PersistedState;
 }
 
@@ -55,41 +87,57 @@ function pickColor(existing: Workspace[]): string {
 export const useStore = create<Store>((set, get) => ({
   workspaces: [],
   panes: [],
-  skills: DEFAULT_SKILLS,
+  skills: [],
+  tasks: [],
   activeWorkspaceId: null,
+  focusedPaneId: null,
+  idlePaneIds: new Set(),
+  taskDrawerOpen: false,
+  injectedTaskAssignments: new Map(),
+  searchActivePaneId: null,
   hydrated: false,
 
-  hydrate: (state) => {
-    if (!state) {
-      set({ hydrated: true });
-      return;
+  hydrate: (state, skills, tasks) => {
+    // Mark currently-doing assignments as "already injected" so we don't
+    // re-inject them at boot when refreshes fire.
+    const injected = new Map<string, PaneId>();
+    for (const t of tasks) {
+      if (t.status === "doing" && t.assignedPaneId) {
+        injected.set(t.id, t.assignedPaneId);
+      }
     }
-    const persistedSkills = state.skills ?? [];
-    const persistedIds = new Set(persistedSkills.map((s) => s.id));
-    let skillsCurrent: Skill[];
-    if (state.skillsVersion !== SKILLS_VERSION) {
-      // Version bump: re-seed full defaults but preserve user-created (ids not in defaults).
-      const defaultIds = new Set(DEFAULT_SKILLS.map((s) => s.id));
-      const userAdded = persistedSkills.filter((s) => !defaultIds.has(s.id));
-      skillsCurrent = [...DEFAULT_SKILLS, ...userAdded];
-    } else {
-      // Same version: keep persisted skills (so UI edits win), but merge in any
-      // brand-new default skills that didn't exist last time.
-      const newDefaults = DEFAULT_SKILLS.filter((s) => !persistedIds.has(s.id));
-      skillsCurrent = persistedSkills.length
-        ? [...persistedSkills, ...newDefaults]
-        : DEFAULT_SKILLS;
+    if (!state) {
+      set({
+        skills,
+        tasks,
+        injectedTaskAssignments: injected,
+        hydrated: true,
+      });
+      return;
     }
     set({
       workspaces: state.workspaces ?? [],
-      panes: (state.panes ?? []).map((p) => ({ ...p, ptyId: null, exited: false })),
-      skills: skillsCurrent,
+      panes: (state.panes ?? []).map((p) => ({
+        ...p,
+        ptyId: null,
+        exited: false,
+        respawnNonce: 0,
+      })),
+      skills,
+      tasks,
+      injectedTaskAssignments: injected,
       activeWorkspaceId: state.activeWorkspaceId ?? null,
       hydrated: true,
     });
   },
 
-  setActiveWorkspace: (id) => set({ activeWorkspaceId: id }),
+  setSkills: (skills) => set({ skills }),
+
+  setActiveWorkspace: (id) => {
+    const s = get();
+    const firstPane = id ? s.panes.find((p) => p.workspaceId === id) : null;
+    set({ activeWorkspaceId: id, focusedPaneId: firstPane?.id ?? null });
+  },
 
   addWorkspace: (name, cwd) => {
     const ws: Workspace = {
@@ -115,10 +163,17 @@ export const useStore = create<Store>((set, get) => ({
         s.activeWorkspaceId === id
           ? remainingWorkspaces[0]?.id ?? null
           : s.activeWorkspaceId;
+      const focusedStillExists = remainingPanes.some(
+        (p) => p.id === s.focusedPaneId
+      );
+      const nextFocus = focusedStillExists
+        ? s.focusedPaneId
+        : remainingPanes.find((p) => p.workspaceId === next)?.id ?? null;
       return {
         workspaces: remainingWorkspaces,
         panes: remainingPanes,
         activeWorkspaceId: next,
+        focusedPaneId: nextFocus,
       };
     });
   },
@@ -137,6 +192,7 @@ export const useStore = create<Store>((set, get) => ({
       command: opts.command ?? "claude",
       ptyId: null,
       exited: false,
+      respawnNonce: 0,
     };
     set((s) => {
       const workspaces = s.workspaces.map((w) => {
@@ -147,6 +203,7 @@ export const useStore = create<Store>((set, get) => ({
       return {
         workspaces,
         panes: [...s.panes, pane],
+        focusedPaneId: id,
       };
     });
     return pane;
@@ -156,14 +213,25 @@ export const useStore = create<Store>((set, get) => ({
     set((s) => {
       const pane = s.panes.find((p) => p.id === id);
       if (!pane) return s;
+      const ws = s.workspaces.find((w) => w.id === pane.workspaceId);
+      const siblingIds = ws ? ws.paneIds.filter((pid) => pid !== id) : [];
+      const removedIdx = ws ? ws.paneIds.indexOf(id) : -1;
+      const nextFocus =
+        s.focusedPaneId === id
+          ? siblingIds[Math.min(removedIdx, siblingIds.length - 1)] ?? null
+          : s.focusedPaneId;
       const workspaces = s.workspaces.map((w) => {
         if (w.id !== pane.workspaceId) return w;
-        const paneIds = w.paneIds.filter((pid) => pid !== id);
-        return { ...w, paneIds, layout: buildGridLayout(paneIds) };
+        return {
+          ...w,
+          paneIds: siblingIds,
+          layout: buildGridLayout(siblingIds),
+        };
       });
       return {
         workspaces,
         panes: s.panes.filter((p) => p.id !== id),
+        focusedPaneId: nextFocus,
       };
     });
   },
@@ -183,33 +251,156 @@ export const useStore = create<Store>((set, get) => ({
       panes: s.panes.map((p) => (p.id === id ? { ...p, exited } : p)),
     })),
 
+  respawnPane: (id, command) => {
+    destroyTerminal(id);
+    set((s) => ({
+      panes: s.panes.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              command,
+              ptyId: null,
+              exited: false,
+              respawnNonce: p.respawnNonce + 1,
+            }
+          : p
+      ),
+    }));
+  },
+
   setLayout: (workspaceId, layout) =>
     set((s) => ({
       workspaces: s.workspaces.map((w) => (w.id === workspaceId ? { ...w, layout } : w)),
     })),
 
-  addSkill: (skill) => {
+  setFocusedPane: (id) => set({ focusedPaneId: id }),
+
+  setIdlePaneIds: (ids) => set({ idlePaneIds: new Set(ids) }),
+
+  focusNextPane: (direction) => {
+    const s = get();
+    const ws = s.workspaces.find((w) => w.id === s.activeWorkspaceId);
+    if (!ws || ws.paneIds.length === 0) return;
+    const currentIdx = s.focusedPaneId
+      ? ws.paneIds.indexOf(s.focusedPaneId)
+      : -1;
+    const nextIdx =
+      currentIdx === -1
+        ? 0
+        : (currentIdx + direction + ws.paneIds.length) % ws.paneIds.length;
+    set({ focusedPaneId: ws.paneIds[nextIdx] });
+  },
+
+  addSkill: async (skill) => {
     const created: Skill = { id: nanoid(8), ...skill };
+    await saveSkill(created);
     set((s) => ({ skills: [...s.skills, created] }));
     return created;
   },
 
-  updateSkill: (id, patch) =>
+  updateSkill: async (id, patch) => {
+    const current = get().skills.find((sk) => sk.id === id);
+    if (!current) return;
+    const next: Skill = { ...current, ...patch, id: current.id };
+    await saveSkill(next);
     set((s) => ({
-      skills: s.skills.map((sk) => (sk.id === id ? { ...sk, ...patch } : sk)),
-    })),
+      skills: s.skills.map((sk) => (sk.id === id ? next : sk)),
+    }));
+  },
 
-  removeSkill: (id) =>
-    set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) })),
+  removeSkill: async (id) => {
+    await deleteSkill(id);
+    set((s) => ({ skills: s.skills.filter((sk) => sk.id !== id) }));
+  },
 
-  resetSkillsToDefault: () => set({ skills: DEFAULT_SKILLS }),
+  resetSkillsToDefault: async () => {
+    const { DEFAULT_SKILLS } = await import("../lib/skills");
+    await clearSkills();
+    for (const skill of DEFAULT_SKILLS) {
+      await saveSkill(skill);
+    }
+    set({ skills: DEFAULT_SKILLS });
+  },
+
+  addTask: async (workspaceId, title, body) => {
+    const now = Date.now();
+    const task: Task = {
+      id: nanoid(8),
+      workspaceId,
+      title,
+      body,
+      status: "todo",
+      assignedPaneId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    set((s) => ({ tasks: [...s.tasks, task] }));
+    await saveTasks(get().tasks);
+    return task;
+  },
+
+  updateTask: async (id, patch) => {
+    set((s) => ({
+      tasks: s.tasks.map((t) =>
+        t.id === id ? { ...t, ...patch, id: t.id, updatedAt: Date.now() } : t
+      ),
+    }));
+    await saveTasks(get().tasks);
+  },
+
+  removeTask: async (id) => {
+    set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
+    await saveTasks(get().tasks);
+  },
+
+  setTaskStatus: async (id, status) => {
+    await get().updateTask(id, { status });
+  },
+
+  assignTaskToPane: async (taskId, paneId) => {
+    await get().updateTask(taskId, { assignedPaneId: paneId, status: "doing" });
+  },
+
+  setTaskDrawerOpen: (open) => set({ taskDrawerOpen: open }),
+
+  refreshTasksFromDisk: async () => {
+    try {
+      const tasks = await listTasks();
+      // Detect MCP-driven (taskId, paneId) assignments we haven't injected yet.
+      const map = new Map(get().injectedTaskAssignments);
+      const toInject: { paneId: PaneId; body: string }[] = [];
+      for (const t of tasks) {
+        if (t.status === "doing" && t.assignedPaneId) {
+          if (map.get(t.id) !== t.assignedPaneId) {
+            toInject.push({ paneId: t.assignedPaneId, body: t.body });
+            map.set(t.id, t.assignedPaneId);
+          }
+        }
+      }
+      set({ tasks, injectedTaskAssignments: map });
+      for (const { paneId, body } of toInject) {
+        injectSkill(paneId, body);
+      }
+    } catch (err) {
+      console.error("refreshTasksFromDisk failed", err);
+    }
+  },
+
+  markTaskInjected: (taskId, paneId) =>
+    set((s) => {
+      const m = new Map(s.injectedTaskAssignments);
+      m.set(taskId, paneId);
+      return { injectedTaskAssignments: m };
+    }),
+
+  setSearchActivePane: (id) => set({ searchActivePaneId: id }),
 
   snapshot: () => {
     const s = get();
     return {
       workspaces: s.workspaces,
       panes: s.panes.map((p) => ({ ...p, ptyId: null, exited: false })),
-      skills: s.skills,
+      skills: [],
       activeWorkspaceId: s.activeWorkspaceId,
       version: 1,
       skillsVersion: SKILLS_VERSION,

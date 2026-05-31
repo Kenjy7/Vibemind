@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   DndContext,
   MouseSensor,
@@ -6,24 +6,60 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { Sidebar } from "./components/Sidebar";
+import { ConfirmProvider } from "./components/ConfirmModal";
+import { LoginScreen } from "./components/LoginScreen";
 import { PaneGrid } from "./components/PaneGrid";
 import { SkillsPanel } from "./components/SkillsPanel";
+import { SkillPicker } from "./components/SkillPicker";
+import { TaskDrawer } from "./components/TaskDrawer";
 import { TopBar } from "./components/TopBar";
+import { VoiceOverlay } from "./components/VoiceOverlay";
 import { useStore } from "./store";
-import { loadPersisted, startAutosave } from "./store/persist";
-import { destroyTerminal, injectInput } from "./lib/terminals";
-import type { Skill } from "./types";
+import { useAuthStore } from "./store/auth";
+import { startSync, stopSync } from "./store/sync";
+import {
+  bootstrapSkills,
+  bootstrapTasks,
+  loadPersisted,
+  startAutosave,
+} from "./store/persist";
+import { destroyTerminal, injectSkill, subscribeIdle } from "./lib/terminals";
+import { clearPaneBuffer } from "./lib/paneBuffer";
+import { notifyPaneReady } from "./lib/notify";
+import type { Skill, Task, TaskStatus } from "./types";
 
 export default function App() {
   const hydrated = useStore((s) => s.hydrated);
+  const authStatus = useAuthStore((s) => s.status);
+  const bootstrapAuth = useAuthStore((s) => s.bootstrap);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+
+  useEffect(() => {
+    bootstrapAuth().catch((err) =>
+      console.error("auth bootstrap failed", err)
+    );
+  }, [bootstrapAuth]);
+
+  // Start cloud sync once signed-in; stop on sign-out.
+  useEffect(() => {
+    if (authStatus !== "signed-in") return;
+    startSync().catch((err) => console.error("startSync failed", err));
+    return () => stopSync();
+  }, [authStatus]);
 
   useEffect(() => {
     let unsubscribeAutosave: (() => void) | null = null;
     (async () => {
       const initial = await loadPersisted();
-      useStore.getState().hydrate(initial);
+      const [skills, tasks] = await Promise.all([
+        bootstrapSkills(initial),
+        bootstrapTasks(),
+      ]);
+      useStore.getState().hydrate(initial, skills, tasks);
       unsubscribeAutosave = startAutosave();
     })();
 
@@ -32,15 +68,122 @@ export default function App() {
       const prevIds = new Set(prev.panes.map((p) => p.id));
       const currentIds = new Set(state.panes.map((p) => p.id));
       for (const id of prevIds) {
-        if (!currentIds.has(id)) destroyTerminal(id);
+        if (!currentIds.has(id)) {
+          destroyTerminal(id);
+          clearPaneBuffer(id).catch(() => undefined);
+        }
+      }
+    });
+
+    let unlistenTasks: UnlistenFn | null = null;
+    (async () => {
+      unlistenTasks = await listen("tasks:changed", () => {
+        useStore.getState().refreshTasksFromDisk();
+      });
+    })();
+
+    const unsubscribeIdle = subscribeIdle((ids) => {
+      const state = useStore.getState();
+      const prev = state.idlePaneIds;
+      const newlyIdle: string[] = [];
+      for (const id of ids) {
+        if (!prev.has(id)) newlyIdle.push(id);
+      }
+      state.setIdlePaneIds(ids);
+      // Only notify when the user is in another app — they can already see
+      // the ready badge when Vibemind has focus.
+      if (newlyIdle.length === 0 || document.hasFocus()) return;
+      for (const paneId of newlyIdle) {
+        const pane = state.panes.find((p) => p.id === paneId);
+        if (!pane) continue;
+        const ws = state.workspaces.find((w) => w.id === pane.workspaceId);
+        if (!ws) continue;
+        notifyPaneReady(ws.name, pane.title, paneId).catch((err) =>
+          console.error("notifyPaneReady failed", err)
+        );
       }
     });
 
     return () => {
       if (unsubscribeAutosave) unsubscribeAutosave();
       unsubscribeTerminals();
+      unsubscribeIdle();
+      if (unlistenTasks) unlistenTasks();
     };
   }, []);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      // Don't hijack shortcuts while another modal (e.g. SkillEditor) owns input.
+      const otherModalOpen =
+        !pickerOpen && !voiceOpen && document.querySelector(".modal") !== null;
+      if (otherModalOpen) return;
+
+      const state = useStore.getState();
+      const wsId = state.activeWorkspaceId;
+
+      if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPickerOpen((open) => !open);
+        return;
+      }
+      if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        setVoiceOpen((open) => !open);
+        return;
+      }
+      if (pickerOpen || voiceOpen) return;
+
+      if (e.key === "j" || e.key === "J") {
+        e.preventDefault();
+        state.setTaskDrawerOpen(!state.taskDrawerOpen);
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        if (!state.focusedPaneId) return;
+        e.preventDefault();
+        state.setSearchActivePane(
+          state.searchActivePaneId === state.focusedPaneId
+            ? null
+            : state.focusedPaneId
+        );
+        return;
+      }
+
+      if (e.key === "t" || e.key === "T") {
+        e.preventDefault();
+        if (!wsId) return;
+        if (e.shiftKey) {
+          state.addPane(wsId, { command: "", title: "shell" });
+        } else {
+          state.addPane(wsId, { command: "claude" });
+        }
+        return;
+      }
+      if (e.key === "w" || e.key === "W") {
+        e.preventDefault();
+        if (state.focusedPaneId) state.removePane(state.focusedPaneId);
+        return;
+      }
+      if (e.key === "[" || e.key === "]") {
+        e.preventDefault();
+        state.focusNextPane(e.key === "]" ? 1 : -1);
+        return;
+      }
+      if (/^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        const ws = state.workspaces[idx];
+        if (ws) {
+          e.preventDefault();
+          state.setActiveWorkspace(ws.id);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickerOpen, voiceOpen]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } })
@@ -50,31 +193,64 @@ export default function App() {
     const { active, over } = event;
     if (!over) return;
     const overId = String(over.id);
-    if (!overId.startsWith("pane:")) return;
-    const paneId = overId.slice("pane:".length);
-    const skill = (active.data.current as { skill?: Skill } | undefined)?.skill;
-    if (!skill) return;
-    // Wrap in bracketed paste mode so REPLs (Claude Code, python, node) treat
-    // the whole skill body as a single paste rather than firing on each \n.
-    // We deliberately do NOT append \r — the user reviews and submits.
-    const PASTE_START = "\x1b[200~";
-    const PASTE_END = "\x1b[201~";
-    const body = skill.body.replace(/\r?\n/g, "\n");
-    injectInput(paneId, `${PASTE_START}${body}${PASTE_END}`);
+    const data = active.data.current as
+      | { kind?: "skill"; skill?: Skill }
+      | { kind?: "task"; task?: Task }
+      | undefined;
+
+    if (overId.startsWith("pane:")) {
+      const paneId = overId.slice("pane:".length);
+      if (data?.kind === "task" && "task" in data && data.task) {
+        injectSkill(paneId, data.task.body);
+        // Mark before the save+watcher round-trip so refreshTasksFromDisk
+        // doesn't treat our own drop as a new MCP assignment.
+        useStore.getState().markTaskInjected(data.task.id, paneId);
+        useStore.getState().assignTaskToPane(data.task.id, paneId);
+        return;
+      }
+      if (data?.kind === "skill" && "skill" in data && data.skill) {
+        injectSkill(paneId, data.skill.body);
+        return;
+      }
+      // Backwards compat: legacy skill drag without kind field.
+      const skill = (active.data.current as { skill?: Skill } | undefined)
+        ?.skill;
+      if (skill) injectSkill(paneId, skill.body);
+      return;
+    }
+
+    if (overId.startsWith("task-col:")) {
+      const status = overId.slice("task-col:".length) as TaskStatus;
+      if (data?.kind === "task" && "task" in data && data.task) {
+        useStore.getState().setTaskStatus(data.task.id, status);
+      }
+    }
   }
 
-  return (
-    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-      <div className={`app ${hydrated ? "" : "app--loading"}`}>
-        <TopBar />
-        <div className="app__body">
-          <Sidebar />
-          <main className="app__main">
-            <PaneGrid />
-          </main>
-          <SkillsPanel />
+  let inner: ReactNode;
+  if (authStatus === "loading") {
+    inner = <div className="app app--loading" />;
+  } else if (authStatus !== "signed-in") {
+    inner = <LoginScreen />;
+  } else {
+    inner = (
+      <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+        <div className={`app ${hydrated ? "" : "app--loading"}`}>
+          <TopBar onOpenVoice={() => setVoiceOpen(true)} />
+          <div className="app__body">
+            <Sidebar />
+            <main className="app__main">
+              <PaneGrid />
+              <TaskDrawer />
+            </main>
+            <SkillsPanel />
+          </div>
+          {pickerOpen && <SkillPicker onClose={() => setPickerOpen(false)} />}
+          {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
         </div>
-      </div>
-    </DndContext>
-  );
+      </DndContext>
+    );
+  }
+
+  return <ConfirmProvider>{inner}</ConfirmProvider>;
 }

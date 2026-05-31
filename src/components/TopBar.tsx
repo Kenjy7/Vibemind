@@ -1,11 +1,24 @@
 import { useStore } from "../store";
 import { SavedIndicator } from "./SavedIndicator";
 
-export function TopBar() {
+interface Props {
+  onOpenVoice: () => void;
+}
+
+export function TopBar({ onOpenVoice }: Props) {
   const workspace = useStore((s) =>
     s.workspaces.find((w) => w.id === s.activeWorkspaceId)
   );
   const addPane = useStore((s) => s.addPane);
+  const idleCount = useStore((s) => s.idlePaneIds.size);
+  const taskDrawerOpen = useStore((s) => s.taskDrawerOpen);
+  const setTaskDrawerOpen = useStore((s) => s.setTaskDrawerOpen);
+  const tasksTodoCount = useStore((s) =>
+    s.tasks.filter(
+      (t) =>
+        t.workspaceId === s.activeWorkspaceId && t.status !== "done"
+    ).length
+  );
 
   return (
     <header className="topbar">
@@ -25,6 +38,33 @@ export function TopBar() {
         )}
       </div>
       <div className="topbar__right">
+        {idleCount > 0 && (
+          <span
+            className="topbar__ready"
+            title={`${idleCount} pane${idleCount > 1 ? "s" : ""} awaiting input`}
+          >
+            {idleCount} ready
+          </span>
+        )}
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          title="Voice input (Cmd+M)"
+          onClick={onOpenVoice}
+        >
+          🎙
+        </button>
+        <button
+          type="button"
+          className={`btn btn--ghost btn--small ${taskDrawerOpen ? "btn--active" : ""}`}
+          title="Tasks (Cmd+J)"
+          onClick={() => setTaskDrawerOpen(!taskDrawerOpen)}
+        >
+          Tasks
+          {tasksTodoCount > 0 && (
+            <span className="topbar__taskcount">{tasksTodoCount}</span>
+          )}
+        </button>
         <SavedIndicator />
         {workspace && (
           <>

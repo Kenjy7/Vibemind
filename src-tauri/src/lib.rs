@@ -1,10 +1,15 @@
 use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::fs;
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use notify_debouncer_mini::notify::{self, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_mini::{new_debouncer, DebouncedEvent, Debouncer};
 use parking_lot::Mutex;
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 struct PtySession {
@@ -28,6 +33,43 @@ fn user_shell() -> String {
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "/bin/zsh".to_string())
+}
+
+// Decode `pending` as UTF-8, returning whatever decodes cleanly. Trailing
+// incomplete multi-byte sequences are left in `pending` for the next call;
+// genuinely invalid bytes are replaced with U+FFFD and dropped. Without this,
+// a multi-byte character split across two PTY reads would surface as garbage
+// in the terminal (the lossy decoder replaces the partial bytes immediately).
+fn drain_utf8(pending: &mut Vec<u8>) -> String {
+    let mut out = String::new();
+    loop {
+        match std::str::from_utf8(pending) {
+            Ok(s) => {
+                out.push_str(s);
+                pending.clear();
+                return out;
+            }
+            Err(e) => {
+                let valid_up_to = e.valid_up_to();
+                if valid_up_to > 0 {
+                    let valid = std::str::from_utf8(&pending[..valid_up_to])
+                        .expect("valid_up_to is guaranteed valid by from_utf8 error");
+                    out.push_str(valid);
+                }
+                match e.error_len() {
+                    None => {
+                        // Incomplete trailing sequence — keep tail for next read.
+                        pending.drain(..valid_up_to);
+                        return out;
+                    }
+                    Some(invalid_len) => {
+                        out.push('\u{FFFD}');
+                        pending.drain(..valid_up_to + invalid_len);
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[tauri::command]
@@ -104,11 +146,16 @@ fn spawn_pty(
     let id_for_thread = id.clone();
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
+        let mut pending: Vec<u8> = Vec::with_capacity(8192);
         loop {
             match reader.read(&mut buf) {
                 Ok(0) => break,
                 Ok(n) => {
-                    let chunk = String::from_utf8_lossy(&buf[..n]).to_string();
+                    pending.extend_from_slice(&buf[..n]);
+                    let chunk = drain_utf8(&mut pending);
+                    if chunk.is_empty() {
+                        continue;
+                    }
                     if app_clone.emit(&data_event, chunk).is_err() {
                         break;
                     }
@@ -165,6 +212,98 @@ fn kill_pty(state: State<PtyState>, id: String) -> Result<(), String> {
     Ok(())
 }
 
+fn panes_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("app_config_dir: {e}"))?
+        .join("panes");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn sanitize_pane_filename(id: &str) -> String {
+    id.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(64)
+        .collect()
+}
+
+#[tauri::command]
+fn save_pane_buffer(app: AppHandle, pane_id: String, content: String) -> Result<(), String> {
+    let safe = sanitize_pane_filename(&pane_id);
+    if safe.is_empty() {
+        return Err("invalid pane id".into());
+    }
+    let dir = panes_dir(&app)?;
+    let path = dir.join(format!("{safe}.txt"));
+    let tmp = dir.join(format!(".{safe}.txt.tmp"));
+    fs::write(&tmp, content).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn clear_pane_buffer(app: AppHandle, pane_id: String) -> Result<(), String> {
+    let safe = sanitize_pane_filename(&pane_id);
+    if safe.is_empty() {
+        return Ok(());
+    }
+    let path = panes_dir(&app)?.join(format!("{safe}.txt"));
+    if path.exists() {
+        fs::remove_file(&path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn tasks_file(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("app_config_dir: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("tasks.json"))
+}
+
+// Acquire an exclusive lock on a sibling .lock file. Held until the returned
+// File is dropped. Shared with src/bin/vibemind-mcp.rs (intentionally
+// duplicated there to keep that binary dep-light from this lib).
+fn acquire_tasks_lock(dir: &std::path::Path) -> Result<std::fs::File, String> {
+    use fs2::FileExt;
+    let lock_path = dir.join("tasks.json.lock");
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&lock_path)
+        .map_err(|e| format!("open lock: {e}"))?;
+    file.lock_exclusive().map_err(|e| format!("flock: {e}"))?;
+    Ok(file)
+}
+
+#[tauri::command]
+fn load_tasks(app: AppHandle) -> Result<serde_json::Value, String> {
+    let path = tasks_file(&app)?;
+    if !path.exists() {
+        return Ok(serde_json::json!([]));
+    }
+    let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    Ok(v)
+}
+
+#[tauri::command]
+fn save_tasks(app: AppHandle, tasks: serde_json::Value) -> Result<(), String> {
+    let path = tasks_file(&app)?;
+    let dir = path.parent().ok_or_else(|| "no parent dir".to_string())?;
+    let _lock = acquire_tasks_lock(dir)?;
+    let raw = serde_json::to_string_pretty(&tasks).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, raw).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn state_file(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
@@ -189,8 +328,402 @@ fn load_state(app: AppHandle) -> Result<serde_json::Value, String> {
 fn save_state(app: AppHandle, state: serde_json::Value) -> Result<(), String> {
     let path = state_file(&app)?;
     let raw = serde_json::to_string_pretty(&state).map_err(|e| e.to_string())?;
-    std::fs::write(&path, raw).map_err(|e| e.to_string())?;
+    // Atomic write: serialize to a sibling tmp file then rename over the target.
+    // Without this, a crash mid-write would corrupt vibemind.json and we'd lose
+    // all workspaces/panes on next launch.
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, raw).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+// ---- Skills storage (one markdown file per skill in <config>/skills/) ----
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+struct SkillData {
+    id: String,
+    name: String,
+    description: String,
+    body: String,
+    category: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    badge: Option<String>,
+}
+
+fn skills_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("app_config_dir: {e}"))?
+        .join("skills");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn sanitize_filename(id: &str) -> String {
+    let cleaned: String = id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let truncated: String = cleaned.chars().take(80).collect();
+    if truncated.is_empty() {
+        "skill".to_string()
+    } else {
+        truncated
+    }
+}
+
+fn yaml_needs_quoting(v: &str) -> bool {
+    v.is_empty()
+        || v.contains('\n')
+        || v.contains(':')
+        || v.contains('#')
+        || v.starts_with(' ')
+        || v.ends_with(' ')
+        || v.starts_with('"')
+        || v.starts_with('\'')
+        || v.starts_with('-')
+}
+
+fn yaml_quote(v: &str) -> String {
+    if yaml_needs_quoting(v) {
+        let escaped = v
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        format!("\"{escaped}\"")
+    } else {
+        v.to_string()
+    }
+}
+
+fn yaml_unquote(v: &str) -> String {
+    let trimmed = v.trim();
+    if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
+        let inner = &trimmed[1..trimmed.len() - 1];
+        let mut out = String::with_capacity(inner.len());
+        let mut chars = inner.chars();
+        while let Some(c) = chars.next() {
+            if c == '\\' {
+                match chars.next() {
+                    Some('n') => out.push('\n'),
+                    Some('"') => out.push('"'),
+                    Some('\\') => out.push('\\'),
+                    Some(other) => out.push(other),
+                    None => break,
+                }
+            } else {
+                out.push(c);
+            }
+        }
+        out
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn serialize_skill(skill: &SkillData) -> String {
+    let mut out = String::new();
+    out.push_str("---\n");
+    out.push_str(&format!("name: {}\n", yaml_quote(&skill.name)));
+    out.push_str(&format!(
+        "description: {}\n",
+        yaml_quote(&skill.description)
+    ));
+    out.push_str(&format!("category: {}\n", yaml_quote(&skill.category)));
+    if let Some(badge) = &skill.badge {
+        if !badge.is_empty() {
+            out.push_str(&format!("badge: {}\n", yaml_quote(badge)));
+        }
+    }
+    out.push_str("---\n\n");
+    out.push_str(&skill.body);
+    if !skill.body.ends_with('\n') {
+        out.push('\n');
+    }
+    out
+}
+
+fn parse_skill_file(path: &Path) -> Result<SkillData, String> {
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let id = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| "invalid filename".to_string())?
+        .to_string();
+
+    let mut name = id.clone();
+    let mut description = String::new();
+    let mut category = "Custom".to_string();
+    let mut badge: Option<String> = None;
+    let body: String;
+
+    if let Some(after_open) = raw.strip_prefix("---\n") {
+        if let Some(end_idx) = after_open.find("\n---") {
+            let header = &after_open[..end_idx];
+            let rest = &after_open[end_idx + "\n---".len()..];
+            let rest = rest.strip_prefix('\n').unwrap_or(rest);
+            body = rest.trim_start_matches('\n').to_string();
+            for line in header.lines() {
+                if let Some((k, v)) = line.split_once(':') {
+                    let key = k.trim();
+                    let value = yaml_unquote(v);
+                    match key {
+                        "name" => name = value,
+                        "description" => description = value,
+                        "category" => category = value,
+                        "badge" => {
+                            if !value.is_empty() {
+                                badge = Some(value);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        } else {
+            body = raw;
+        }
+    } else {
+        body = raw;
+    }
+
+    Ok(SkillData {
+        id,
+        name,
+        description,
+        body,
+        category,
+        badge,
+    })
+}
+
+#[tauri::command]
+fn list_skills(app: AppHandle) -> Result<Vec<SkillData>, String> {
+    let dir = skills_dir(&app)?;
+    let mut skills = Vec::new();
+    let entries = match fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(_) => return Ok(skills),
+    };
+    for entry in entries {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(_) => continue,
+        };
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) != Some("md") {
+            continue;
+        }
+        match parse_skill_file(&path) {
+            Ok(s) => skills.push(s),
+            Err(e) => eprintln!("vibemind: skipping skill {:?}: {}", path, e),
+        }
+    }
+    Ok(skills)
+}
+
+#[tauri::command]
+fn save_skill(app: AppHandle, skill: SkillData) -> Result<(), String> {
+    let dir = skills_dir(&app)?;
+    let filename = sanitize_filename(&skill.id);
+    let path = dir.join(format!("{filename}.md"));
+    let tmp = dir.join(format!(".{filename}.md.tmp"));
+    let raw = serialize_skill(&skill);
+    fs::write(&tmp, raw).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn delete_skill(app: AppHandle, id: String) -> Result<(), String> {
+    let dir = skills_dir(&app)?;
+    let filename = sanitize_filename(&id);
+    let path = dir.join(format!("{filename}.md"));
+    if path.exists() {
+        fs::remove_file(&path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn clear_skills(app: AppHandle) -> Result<(), String> {
+    let dir = skills_dir(&app)?;
+    let entries = match fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(_) => return Ok(()),
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|s| s.to_str()) == Some("md") {
+            let _ = fs::remove_file(&path);
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// OAuth callback listener
+// ---------------------------------------------------------------------------
+// Supabase redirects the browser to http://localhost:47123/auth/callback after
+// a successful GitHub login (PKCE flow). We run a single-shot HTTP listener,
+// extract the `code` query param, emit it to the frontend, and respond with a
+// "you can close this tab" page.
+
+const OAUTH_PORT: u16 = 47123;
+const OAUTH_TIMEOUT_SECS: u64 = 180;
+
+#[tauri::command]
+fn start_oauth_listener(app: AppHandle) -> Result<u16, String> {
+    use tiny_http::{Response, Server};
+
+    let server = Server::http(format!("127.0.0.1:{OAUTH_PORT}"))
+        .map_err(|e| format!("could not bind oauth listener: {e}"))?;
+    let app_clone = app.clone();
+    std::thread::spawn(move || {
+        let deadline = std::time::Instant::now()
+            + std::time::Duration::from_secs(OAUTH_TIMEOUT_SECS);
+        loop {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() {
+                let _ = app_clone.emit("oauth:timeout", ());
+                break;
+            }
+            let request = match server.recv_timeout(remaining) {
+                Ok(Some(req)) => req,
+                Ok(None) => continue,
+                Err(_) => break,
+            };
+
+            let url = request.url().to_string();
+            let (code, error) = parse_callback_params(&url);
+
+            let body = if code.is_some() {
+                "<html><body style='font:14px system-ui;padding:32px;color:#333'>\
+                <h2>Vibemind login complete</h2>\
+                <p>You can close this tab and return to the app.</p>\
+                <script>window.close()</script>\
+                </body></html>"
+            } else {
+                "<html><body style='font:14px system-ui;padding:32px;color:#c00'>\
+                <h2>Vibemind login failed</h2>\
+                <p>No code returned. Try again from the app.</p>\
+                </body></html>"
+            };
+            let _ = request.respond(
+                Response::from_string(body)
+                    .with_header(
+                        "Content-Type: text/html; charset=utf-8"
+                            .parse::<tiny_http::Header>()
+                            .unwrap(),
+                    ),
+            );
+
+            if let Some(c) = code {
+                let _ = app_clone.emit("oauth:code", c);
+                break;
+            }
+            if let Some(e) = error {
+                let _ = app_clone.emit("oauth:error", e);
+                break;
+            }
+        }
+        // tiny_http drops the listener here
+        drop(server);
+    });
+
+    Ok(OAUTH_PORT)
+}
+
+fn parse_callback_params(url: &str) -> (Option<String>, Option<String>) {
+    // url is like "/auth/callback?code=...&state=..." or with error params.
+    let q = match url.split_once('?') {
+        Some((_, q)) => q,
+        None => return (None, None),
+    };
+    let mut code = None;
+    let mut error = None;
+    for pair in q.split('&') {
+        let mut kv = pair.splitn(2, '=');
+        let k = kv.next().unwrap_or("");
+        let v = kv.next().unwrap_or("");
+        let v = urlencoding_decode(v);
+        match k {
+            "code" => code = Some(v),
+            "error" | "error_description" => error = Some(v),
+            _ => {}
+        }
+    }
+    (code, error)
+}
+
+fn urlencoding_decode(s: &str) -> String {
+    // Tiny URL-decoder: handles %XX and '+' -> ' '. Good enough for OAuth params.
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                if let Ok(b) = u8::from_str_radix(hex, 16) {
+                    out.push(b);
+                    i += 3;
+                } else {
+                    out.push(bytes[i]);
+                    i += 1;
+                }
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+// Watch the app config dir for external mutations to tasks.json (e.g. from
+// vibemind-mcp). On any change, emit "tasks:changed" so the GUI can refresh
+// its in-memory store. The debouncer collapses bursts (a typical save fires
+// 2-3 fs events for the tmp-write + rename pair).
+fn start_tasks_watcher(
+    app: &AppHandle,
+) -> Result<Debouncer<RecommendedWatcher>, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("app_config_dir: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let app_for_cb = app.clone();
+    let mut debouncer = new_debouncer(
+        Duration::from_millis(200),
+        move |result: Result<Vec<DebouncedEvent>, notify::Error>| {
+            let events = match result {
+                Ok(e) => e,
+                Err(_) => return,
+            };
+            let touches_tasks = events.iter().any(|e| {
+                e.path.file_name() == Some(OsStr::new("tasks.json"))
+            });
+            if touches_tasks {
+                let _ = app_for_cb.emit("tasks:changed", ());
+            }
+        },
+    )
+    .map_err(|e| format!("new_debouncer: {e}"))?;
+
+    debouncer
+        .watcher()
+        .watch(&dir, RecursiveMode::NonRecursive)
+        .map_err(|e| format!("watch: {e}"))?;
+
+    Ok(debouncer)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -198,9 +731,36 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(PtyState::default())
+        .setup(|app| {
+            match start_tasks_watcher(&app.handle().clone()) {
+                Ok(debouncer) => {
+                    // Watcher's internal thread does the work; we just need to
+                    // keep the Debouncer alive for the app lifetime. Drop would
+                    // stop the watcher, so leak intentionally.
+                    std::mem::forget(debouncer);
+                }
+                Err(e) => eprintln!("vibemind: tasks watcher failed: {e}"),
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
-            spawn_pty, write_pty, resize_pty, kill_pty, load_state, save_state
+            spawn_pty,
+            write_pty,
+            resize_pty,
+            kill_pty,
+            load_state,
+            save_state,
+            list_skills,
+            save_skill,
+            delete_skill,
+            clear_skills,
+            load_tasks,
+            save_tasks,
+            save_pane_buffer,
+            clear_pane_buffer,
+            start_oauth_listener,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

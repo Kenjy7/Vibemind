@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { PersistedState } from "../types";
-import { useStore } from "./index";
+import type { PersistedState, Skill, Task } from "../types";
+import { useStore, SKILLS_VERSION } from "./index";
+import { listSkills, saveSkill } from "../lib/skillsApi";
+import { listTasks } from "../lib/tasksApi";
 
 export async function loadPersisted(): Promise<PersistedState | null> {
   try {
@@ -10,6 +12,59 @@ export async function loadPersisted(): Promise<PersistedState | null> {
   } catch (err) {
     console.error("loadPersisted failed", err);
     return null;
+  }
+}
+
+// Decide which skills the app should boot with: read disk, migrate from legacy
+// JSON if needed, and seed any defaults the user hasn't seen yet.
+export async function bootstrapSkills(
+  persisted: PersistedState | null
+): Promise<Skill[]> {
+  let disk = await listSkills();
+
+  // Legacy migration: previous versions stored skills inside vibemind.json.
+  // On the first launch with disk-backed skills, lift them onto disk so the
+  // user keeps all their custom skills and edits.
+  if (disk.length === 0 && persisted?.skills && persisted.skills.length > 0) {
+    for (const skill of persisted.skills) {
+      try {
+        await saveSkill(skill);
+      } catch (err) {
+        console.error("legacy skill migration failed", skill.id, err);
+      }
+    }
+    disk = await listSkills();
+  }
+
+  // Seed defaults when: (a) the version bumped, or (b) the disk is empty
+  // (covers first-ever launch and recovery if seeding/migration failed before).
+  const versionMismatch = persisted?.skillsVersion !== SKILLS_VERSION;
+  if (versionMismatch || disk.length === 0) {
+    const existingIds = new Set(disk.map((s) => s.id));
+    const { DEFAULT_SKILLS } = await import("../lib/skills");
+    let wroteAny = false;
+    for (const skill of DEFAULT_SKILLS) {
+      if (!existingIds.has(skill.id)) {
+        try {
+          await saveSkill(skill);
+          wroteAny = true;
+        } catch (err) {
+          console.error("default skill seed failed", skill.id, err);
+        }
+      }
+    }
+    if (wroteAny) disk = await listSkills();
+  }
+
+  return disk;
+}
+
+export async function bootstrapTasks(): Promise<Task[]> {
+  try {
+    return await listTasks();
+  } catch (err) {
+    console.error("bootstrapTasks failed", err);
+    return [];
   }
 }
 

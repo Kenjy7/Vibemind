@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useStore } from "../store";
-import { saveNow } from "../store/persist";
+import { useConfirm } from "./ConfirmModal";
 import type { Skill } from "../types";
 
 type Mode = { kind: "new" } | { kind: "edit"; skill: Skill };
@@ -24,6 +24,7 @@ export function SkillEditor({ mode, onClose }: Props) {
   const addSkill = useStore((s) => s.addSkill);
   const updateSkill = useStore((s) => s.updateSkill);
   const removeSkill = useStore((s) => s.removeSkill);
+  const confirm = useConfirm();
 
   const initial =
     mode.kind === "edit"
@@ -69,11 +70,10 @@ export function SkillEditor({ mode, onClose }: Props) {
     setSaving(true);
     try {
       if (mode.kind === "edit") {
-        updateSkill(mode.skill.id, payload);
+        await updateSkill(mode.skill.id, payload);
       } else {
-        addSkill(payload);
+        await addSkill(payload);
       }
-      await saveNow();
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -83,12 +83,17 @@ export function SkillEditor({ mode, onClose }: Props) {
 
   async function handleDelete() {
     if (mode.kind !== "edit" || saving) return;
-    if (!confirm(`Delete skill "${mode.skill.name}"?`)) return;
+    const ok = await confirm({
+      title: "Delete skill",
+      message: `Delete "${mode.skill.name}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setError(null);
     setSaving(true);
     try {
-      removeSkill(mode.skill.id);
-      await saveNow();
+      await removeSkill(mode.skill.id);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

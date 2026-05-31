@@ -2,14 +2,17 @@ import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 
 import { useStore } from "../store";
+import { useConfirm } from "./ConfirmModal";
 
 export function Sidebar() {
   const workspaces = useStore((s) => s.workspaces);
   const panes = useStore((s) => s.panes);
+  const idlePaneIds = useStore((s) => s.idlePaneIds);
   const activeWorkspaceId = useStore((s) => s.activeWorkspaceId);
   const setActiveWorkspace = useStore((s) => s.setActiveWorkspace);
   const addWorkspace = useStore((s) => s.addWorkspace);
   const removeWorkspace = useStore((s) => s.removeWorkspace);
+  const confirm = useConfirm();
 
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +54,9 @@ export function Sidebar() {
           </div>
         )}
         {workspaces.map((w) => {
-          const count = panes.filter((p) => p.workspaceId === w.id).length;
+          const wsPanes = panes.filter((p) => p.workspaceId === w.id);
+          const count = wsPanes.length;
+          const idleCount = wsPanes.filter((p) => idlePaneIds.has(p.id)).length;
           const active = w.id === activeWorkspaceId;
           return (
             <div
@@ -61,15 +66,24 @@ export function Sidebar() {
             >
               <span className="ws-row__dot" style={{ background: w.color }} />
               <span className="ws-row__name">{w.name}</span>
+              {idleCount > 0 && (
+                <span className="ws-row__ready" title={`${idleCount} pane${idleCount > 1 ? "s" : ""} awaiting input`}>
+                  {idleCount}
+                </span>
+              )}
               {count > 0 && <span className="ws-row__count">{count}</span>}
               <button
                 className="ws-row__close"
                 title="Remove workspace"
-                onClick={(e) => {
+                onClick={async (e) => {
                   e.stopPropagation();
-                  if (confirm(`Remove workspace "${w.name}"?`)) {
-                    removeWorkspace(w.id);
-                  }
+                  const ok = await confirm({
+                    title: "Remove workspace",
+                    message: `Remove "${w.name}"? Any panes in this workspace will be closed.`,
+                    confirmLabel: "Remove",
+                    destructive: true,
+                  });
+                  if (ok) removeWorkspace(w.id);
                 }}
               >
                 ×
