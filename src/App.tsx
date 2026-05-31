@@ -14,6 +14,7 @@ import { LoginScreen } from "./components/LoginScreen";
 import { PaneGrid } from "./components/PaneGrid";
 import { SkillsPanel } from "./components/SkillsPanel";
 import { SkillPicker } from "./components/SkillPicker";
+import { PresetEditor } from "./components/PresetEditor";
 import { TaskDrawer } from "./components/TaskDrawer";
 import { TopBar } from "./components/TopBar";
 import { VoiceOverlay } from "./components/VoiceOverlay";
@@ -21,6 +22,7 @@ import { useStore } from "./store";
 import { useAuthStore } from "./store/auth";
 import { startSync, stopSync } from "./store/sync";
 import {
+  bootstrapPresets,
   bootstrapSkills,
   bootstrapTasks,
   loadPersisted,
@@ -37,6 +39,7 @@ export default function App() {
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [presetEditorOpen, setPresetEditorOpen] = useState(false);
 
   useEffect(() => {
     bootstrapAuth().catch((err) =>
@@ -55,11 +58,12 @@ export default function App() {
     let unsubscribeAutosave: (() => void) | null = null;
     (async () => {
       const initial = await loadPersisted();
-      const [skills, tasks] = await Promise.all([
+      const [skills, tasks, presets] = await Promise.all([
         bootstrapSkills(initial),
         bootstrapTasks(),
+        bootstrapPresets(),
       ]);
-      useStore.getState().hydrate(initial, skills, tasks);
+      useStore.getState().hydrate(initial, skills, tasks, presets);
       unsubscribeAutosave = startAutosave();
     })();
 
@@ -236,7 +240,10 @@ export default function App() {
     inner = (
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
         <div className={`app ${hydrated ? "" : "app--loading"}`}>
-          <TopBar onOpenVoice={() => setVoiceOpen(true)} />
+          <TopBar
+          onOpenVoice={() => setVoiceOpen(true)}
+          onEditPresets={() => setPresetEditorOpen(true)}
+        />
           <div className="app__body">
             <Sidebar />
             <main className="app__main">
@@ -247,6 +254,9 @@ export default function App() {
           </div>
           {pickerOpen && <SkillPicker onClose={() => setPickerOpen(false)} />}
           {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
+          {presetEditorOpen && (
+            <PresetEditor onClose={() => setPresetEditorOpen(false)} />
+          )}
         </div>
       </DndContext>
     );

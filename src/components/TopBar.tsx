@@ -1,15 +1,16 @@
 import { useStore } from "../store";
 import { SavedIndicator } from "./SavedIndicator";
+import { SpawnMenu } from "./SpawnMenu";
 
 interface Props {
   onOpenVoice: () => void;
+  onEditPresets: () => void;
 }
 
-export function TopBar({ onOpenVoice }: Props) {
+export function TopBar({ onOpenVoice, onEditPresets }: Props) {
   const workspace = useStore((s) =>
     s.workspaces.find((w) => w.id === s.activeWorkspaceId)
   );
-  const addPane = useStore((s) => s.addPane);
   const idleCount = useStore((s) => s.idlePaneIds.size);
   const taskDrawerOpen = useStore((s) => s.taskDrawerOpen);
   const setTaskDrawerOpen = useStore((s) => s.setTaskDrawerOpen);
@@ -66,21 +67,11 @@ export function TopBar({ onOpenVoice }: Props) {
           )}
         </button>
         <SavedIndicator />
-        {workspace && (
-          <>
-            <button
-              className="btn btn--ghost"
-              onClick={() => addPane(workspace.id, { command: "", title: "shell" })}
-            >
-              + Shell
-            </button>
-            <button
-              className="btn btn--primary"
-              onClick={() => addPane(workspace.id, { command: "claude" })}
-            >
-              + Claude
-            </button>
-          </>
+        {workspace && workspace.cwd && (
+          <SpawnMenu
+            workspaceId={workspace.id}
+            onEditPresets={onEditPresets}
+          />
         )}
       </div>
     </header>

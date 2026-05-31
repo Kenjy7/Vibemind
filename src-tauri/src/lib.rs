@@ -281,6 +281,36 @@ fn acquire_tasks_lock(dir: &std::path::Path) -> Result<std::fs::File, String> {
     Ok(file)
 }
 
+fn presets_file(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("app_config_dir: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("presets.json"))
+}
+
+#[tauri::command]
+fn load_presets(app: AppHandle) -> Result<serde_json::Value, String> {
+    let path = presets_file(&app)?;
+    if !path.exists() {
+        return Ok(serde_json::json!([]));
+    }
+    let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    Ok(v)
+}
+
+#[tauri::command]
+fn save_presets(app: AppHandle, presets: serde_json::Value) -> Result<(), String> {
+    let path = presets_file(&app)?;
+    let raw = serde_json::to_string_pretty(&presets).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, raw).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn load_tasks(app: AppHandle) -> Result<serde_json::Value, String> {
     let path = tasks_file(&app)?;
@@ -758,6 +788,8 @@ pub fn run() {
             clear_skills,
             load_tasks,
             save_tasks,
+            load_presets,
+            save_presets,
             save_pane_buffer,
             clear_pane_buffer,
             start_oauth_listener,

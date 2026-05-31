@@ -22,6 +22,14 @@ export interface Pane {
   respawnNonce: number;
 }
 
+export interface PanePreset {
+  id: string;
+  label: string;
+  command: string;     // shell command (empty = plain shell)
+  color: string;       // hex
+  description?: string;
+}
+
 export interface Skill {
   id: string;
   name: string;

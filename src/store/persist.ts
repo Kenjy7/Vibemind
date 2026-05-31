@@ -1,8 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { PersistedState, Skill, Task } from "../types";
+import type { PanePreset, PersistedState, Skill, Task } from "../types";
 import { useStore, SKILLS_VERSION } from "./index";
 import { listSkills, saveSkill } from "../lib/skillsApi";
 import { listTasks } from "../lib/tasksApi";
+import { listPresets, savePresets } from "../lib/presetsApi";
 
 export async function loadPersisted(): Promise<PersistedState | null> {
   try {
@@ -65,6 +66,59 @@ export async function bootstrapTasks(): Promise<Task[]> {
   } catch (err) {
     console.error("bootstrapTasks failed", err);
     return [];
+  }
+}
+
+const DEFAULT_PRESETS: PanePreset[] = [
+  {
+    id: "claude",
+    label: "Claude",
+    command: "claude",
+    color: "#34d399",
+    description: "Anthropic Claude Code CLI",
+  },
+  {
+    id: "shell",
+    label: "Shell",
+    command: "",
+    color: "#60a5fa",
+    description: "Plain zsh terminal",
+  },
+  {
+    id: "aider-gpt4",
+    label: "Aider · GPT-4o",
+    command: "aider --model gpt-4o",
+    color: "#a78bfa",
+    description: "Aider met OpenAI GPT-4o (OPENAI_API_KEY env nodig)",
+  },
+  {
+    id: "aider-deepseek",
+    label: "Aider · DeepSeek",
+    command: "aider --model deepseek/deepseek-chat",
+    color: "#f472b6",
+    description: "Aider met DeepSeek (DEEPSEEK_API_KEY env nodig)",
+  },
+  {
+    id: "ollama-llama3",
+    label: "Ollama · Llama 3",
+    command: "ollama run llama3",
+    color: "#22d3ee",
+    description: "Lokale Ollama (geen API key)",
+  },
+];
+
+export async function bootstrapPresets(): Promise<PanePreset[]> {
+  try {
+    let presets = await listPresets();
+    if (presets.length === 0) {
+      // First run: seed defaults
+      await savePresets(DEFAULT_PRESETS);
+      presets = DEFAULT_PRESETS;
+    }
+    return presets;
+  } catch (err) {
+    console.error("bootstrapPresets failed", err);
+    return DEFAULT_PRESETS;
   }
 }
 

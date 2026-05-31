@@ -5,6 +5,7 @@ import type { MosaicNode } from "react-mosaic-component";
 import type {
   Pane,
   PaneId,
+  PanePreset,
   PersistedState,
   Skill,
   Task,
@@ -13,6 +14,7 @@ import type {
 } from "../types";
 import { clearSkills, deleteSkill, saveSkill } from "../lib/skillsApi";
 import { listTasks, saveTasks } from "../lib/tasksApi";
+import { savePresets } from "../lib/presetsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
 
 export const SKILLS_VERSION = 6;
@@ -32,6 +34,7 @@ interface StoreState {
   panes: Pane[];
   skills: Skill[];
   tasks: Task[];
+  presets: PanePreset[];
   activeWorkspaceId: string | null;
   focusedPaneId: PaneId | null;
   idlePaneIds: Set<PaneId>;
@@ -44,7 +47,15 @@ interface StoreState {
 }
 
 interface StoreActions {
-  hydrate: (state: PersistedState | null, skills: Skill[], tasks: Task[]) => void;
+  hydrate: (
+    state: PersistedState | null,
+    skills: Skill[],
+    tasks: Task[],
+    presets: PanePreset[]
+  ) => void;
+  addPreset: (preset: Omit<PanePreset, "id">) => Promise<PanePreset>;
+  updatePreset: (id: string, patch: Partial<Omit<PanePreset, "id">>) => Promise<void>;
+  removePreset: (id: string) => Promise<void>;
   setSkills: (skills: Skill[]) => void;
   addTask: (workspaceId: string, title: string, body: string) => Promise<Task>;
   updateTask: (id: string, patch: Partial<Omit<Task, "id" | "createdAt">>) => Promise<void>;
@@ -90,6 +101,7 @@ export const useStore = create<Store>((set, get) => ({
   panes: [],
   skills: [],
   tasks: [],
+  presets: [],
   activeWorkspaceId: null,
   focusedPaneId: null,
   idlePaneIds: new Set(),
@@ -98,7 +110,7 @@ export const useStore = create<Store>((set, get) => ({
   searchActivePaneId: null,
   hydrated: false,
 
-  hydrate: (state, skills, tasks) => {
+  hydrate: (state, skills, tasks, presets) => {
     // Mark currently-doing assignments as "already injected" so we don't
     // re-inject them at boot when refreshes fire.
     const injected = new Map<string, PaneId>();
@@ -111,6 +123,7 @@ export const useStore = create<Store>((set, get) => ({
       set({
         skills,
         tasks,
+        presets,
         injectedTaskAssignments: injected,
         hydrated: true,
       });
@@ -126,10 +139,32 @@ export const useStore = create<Store>((set, get) => ({
       })),
       skills,
       tasks,
+      presets,
       injectedTaskAssignments: injected,
       activeWorkspaceId: state.activeWorkspaceId ?? null,
       hydrated: true,
     });
+  },
+
+  addPreset: async (preset) => {
+    const created: PanePreset = { id: nanoid(8), ...preset };
+    set((s) => ({ presets: [...s.presets, created] }));
+    await savePresets(get().presets);
+    return created;
+  },
+
+  updatePreset: async (id, patch) => {
+    set((s) => ({
+      presets: s.presets.map((p) =>
+        p.id === id ? { ...p, ...patch, id: p.id } : p
+      ),
+    }));
+    await savePresets(get().presets);
+  },
+
+  removePreset: async (id) => {
+    set((s) => ({ presets: s.presets.filter((p) => p.id !== id) }));
+    await savePresets(get().presets);
   },
 
   setSkills: (skills) => set({ skills }),
