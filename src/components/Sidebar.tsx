@@ -12,6 +12,7 @@ export function Sidebar() {
   const setActiveWorkspace = useStore((s) => s.setActiveWorkspace);
   const addWorkspace = useStore((s) => s.addWorkspace);
   const removeWorkspace = useStore((s) => s.removeWorkspace);
+  const setWorkspaceCwd = useStore((s) => s.setWorkspaceCwd);
   const confirm = useConfirm();
 
   const [busy, setBusy] = useState(false);
@@ -58,14 +59,36 @@ export function Sidebar() {
           const count = wsPanes.length;
           const idleCount = wsPanes.filter((p) => idlePaneIds.has(p.id)).length;
           const active = w.id === activeWorkspaceId;
+          const unlinked = !w.cwd;
           return (
             <div
               key={w.id}
-              className={`ws-row ${active ? "ws-row--active" : ""}`}
+              className={`ws-row ${active ? "ws-row--active" : ""} ${
+                unlinked ? "ws-row--unlinked" : ""
+              }`}
               onClick={() => setActiveWorkspace(w.id)}
             >
               <span className="ws-row__dot" style={{ background: w.color }} />
               <span className="ws-row__name">{w.name}</span>
+              {unlinked && (
+                <button
+                  className="ws-row__link"
+                  title="Koppel een lokale folder aan deze workspace"
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    const selected = await open({
+                      directory: true,
+                      multiple: false,
+                      title: `Folder voor "${w.name}"`,
+                    });
+                    if (typeof selected === "string" && selected) {
+                      setWorkspaceCwd(w.id, selected);
+                    }
+                  }}
+                >
+                  📁
+                </button>
+              )}
               {idleCount > 0 && (
                 <span className="ws-row__ready" title={`${idleCount} pane${idleCount > 1 ? "s" : ""} awaiting input`}>
                   {idleCount}

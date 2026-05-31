@@ -4,9 +4,10 @@ import { useTasksStore } from "../store/tasks";
 interface Props {
   workspaceId: string | null;
   setWorkspaceId: (id: string) => void;
+  onNewWorkspace: () => void;
 }
 
-export function TopBar({ workspaceId, setWorkspaceId }: Props) {
+export function TopBar({ workspaceId, setWorkspaceId, onNewWorkspace }: Props) {
   const teams = useAuthStore((s) => s.teams);
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const signOut = useAuthStore((s) => s.signOut);
@@ -40,6 +41,14 @@ export function TopBar({ workspaceId, setWorkspaceId }: Props) {
           </select>
         </>
       )}
+      <button
+        type="button"
+        onClick={onNewWorkspace}
+        title="New workspace"
+        className="rounded-md border border-[var(--color-line)] px-2 py-1 text-xs text-[var(--color-text-muted)] hover:bg-white/5 hover:text-[var(--color-accent)]"
+      >
+        + New workspace
+      </button>
       <div className="flex-1" />
       <span className="text-xs text-[var(--color-text-muted)]">
         {user?.user_metadata?.user_name ?? user?.email ?? "?"}

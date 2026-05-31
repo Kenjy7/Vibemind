@@ -60,6 +60,7 @@ interface TasksState {
 interface TasksActions {
   loadFor: (teamId: string) => Promise<void>;
   stop: () => void;
+  createWorkspace: (teamId: string, name: string, color: string) => Promise<Workspace | null>;
   createTask: (workspaceId: string, title: string, body: string) => Promise<void>;
   updateTask: (id: string, patch: Partial<Pick<Task, "title" | "body" | "status" | "assignedPaneId">>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
@@ -129,6 +130,26 @@ export const useTasksStore = create<TasksState & TasksActions>((set, get) => ({
     const { channel } = get();
     channel?.unsubscribe();
     set({ channel: null, workspaces: [], tasks: [] });
+  },
+
+  createWorkspace: async (teamId, name, color) => {
+    if (!supabase) return null;
+    const id = nanoid(8);
+    markSelfPush(get().recentPushes, `ws:${id}`);
+    const { error } = await supabase.from("workspaces").insert({
+      id,
+      team_id: teamId,
+      name,
+      color,
+      cwd: null,
+    });
+    if (error) {
+      set({ error: error.message });
+      return null;
+    }
+    const ws: Workspace = { id, name, color, cwd: null };
+    set((s) => ({ workspaces: [...s.workspaces, ws] }));
+    return ws;
   },
 
   createTask: async (workspaceId, title, body) => {

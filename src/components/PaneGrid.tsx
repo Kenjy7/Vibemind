@@ -32,6 +32,21 @@ export function PaneGrid() {
   }
 
   if (!workspace.layout || panes.length === 0) {
+    if (!workspace.cwd) {
+      return (
+        <div className="grid-empty">
+          <h2>{workspace.name}</h2>
+          <p className="muted">
+            Geen lokale folder gekoppeld voor deze workspace.
+          </p>
+          <p className="muted">
+            Klik op het <strong>📁</strong> icoon naast de workspace-naam in de
+            sidebar om een folder te kiezen. Daarna kan je Claude-panes
+            spawnen.
+          </p>
+        </div>
+      );
+    }
     return (
       <div className="grid-empty">
         <h2>{workspace.name}</h2>

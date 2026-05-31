@@ -90,10 +90,13 @@ function serverToLocalWorkspace(
   s: ServerWorkspace,
   existing?: Workspace
 ): Workspace {
+  // cwd is intentionally NOT taken from the server — it's a per-machine path.
+  // Existing local cwd wins; new workspaces start with empty cwd until the
+  // user links a folder via the sidebar UI.
   return {
     id: s.id,
     name: s.name,
-    cwd: s.cwd ?? "",
+    cwd: existing?.cwd ?? "",
     color: s.color ?? "#60a5fa",
     layout: existing?.layout ?? null,
     paneIds: existing?.paneIds ?? [],
@@ -101,11 +104,12 @@ function serverToLocalWorkspace(
 }
 
 function localToServerWorkspace(w: Workspace, teamId: string) {
+  // cwd is intentionally NOT pushed — workspace.cwd is a local-only path
+  // and would overwrite teammates' paths via realtime.
   return {
     id: w.id,
     team_id: teamId,
     name: w.name,
-    cwd: w.cwd,
     color: w.color,
   };
 }
@@ -300,7 +304,8 @@ function pushTaskDiffs(prev: Task[], next: Task[]): void {
 }
 
 function wsFieldsChanged(a: Workspace, b: Workspace): boolean {
-  return a.name !== b.name || a.cwd !== b.cwd || a.color !== b.color;
+  // cwd intentionally excluded — local-only, never synced.
+  return a.name !== b.name || a.color !== b.color;
 }
 
 function pushWorkspaceDiffs(

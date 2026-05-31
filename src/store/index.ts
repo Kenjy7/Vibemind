@@ -59,6 +59,7 @@ interface StoreActions {
   addWorkspace: (name: string, cwd: string) => Workspace;
   removeWorkspace: (id: string) => void;
   renameWorkspace: (id: string, name: string) => void;
+  setWorkspaceCwd: (id: string, cwd: string) => void;
   addPane: (workspaceId: string, opts?: { command?: string; title?: string }) => Pane;
   removePane: (id: PaneId) => void;
   setPaneCommand: (id: PaneId, command: string) => void;
@@ -181,6 +182,11 @@ export const useStore = create<Store>((set, get) => ({
   renameWorkspace: (id, name) =>
     set((s) => ({
       workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, name } : w)),
+    })),
+
+  setWorkspaceCwd: (id, cwd) =>
+    set((s) => ({
+      workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, cwd } : w)),
     })),
 
   addPane: (workspaceId, opts = {}) => {

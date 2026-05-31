@@ -276,6 +276,23 @@ button {
   font-size: 11px;
   color: var(--text-dim);
 }
+.ws-row--unlinked .ws-row__name {
+  font-style: italic;
+  color: var(--text-muted);
+}
+.ws-row__link {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.ws-row__link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
 .ws-row__ready {
   background: rgba(245, 158, 11, 0.18);
   color: #fde68a;

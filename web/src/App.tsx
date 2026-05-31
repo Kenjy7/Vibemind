@@ -5,6 +5,7 @@ import { useTasksStore } from "./store/tasks";
 import { AuthCallback } from "./components/AuthCallback";
 import { Kanban } from "./components/Kanban";
 import { LoginScreen } from "./components/LoginScreen";
+import { NewWorkspaceModal } from "./components/NewWorkspaceModal";
 import { TopBar } from "./components/TopBar";
 
 export function App() {
@@ -26,6 +27,7 @@ function AppShell() {
   const stop = useTasksStore((s) => s.stop);
 
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [newWsOpen, setNewWsOpen] = useState(false);
 
   useEffect(() => {
     bootstrap().catch((err) => console.error("auth bootstrap failed", err));
@@ -63,7 +65,11 @@ function AppShell() {
 
   return (
     <div className="flex h-full flex-col">
-      <TopBar workspaceId={workspaceId} setWorkspaceId={setWorkspaceId} />
+      <TopBar
+        workspaceId={workspaceId}
+        setWorkspaceId={setWorkspaceId}
+        onNewWorkspace={() => setNewWsOpen(true)}
+      />
       <main className="flex-1 overflow-hidden">
         {error && (
           <div className="border-b border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-2 text-xs text-[#fca5a5]">
@@ -75,14 +81,32 @@ function AppShell() {
             Loading workspaces…
           </div>
         ) : workspaces.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-sm text-[var(--color-text-muted)]">
-            Geen workspaces in dit team. Maak er een aan vanuit Vibemind
-            desktop, of vraag een teamlid om er een toe te voegen.
+          <div className="flex h-full items-center justify-center">
+            <div className="max-w-md text-center">
+              <h2 className="text-lg font-semibold">No workspaces yet</h2>
+              <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+                Create your first workspace om taken te organiseren. Op
+                desktop koppel je daarna een lokale folder.
+              </p>
+              <button
+                type="button"
+                onClick={() => setNewWsOpen(true)}
+                className="mt-4 rounded-md bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[#0a0e14]"
+              >
+                + Create workspace
+              </button>
+            </div>
           </div>
         ) : workspaceId ? (
           <Kanban workspaceId={workspaceId} />
         ) : null}
       </main>
+      {newWsOpen && (
+        <NewWorkspaceModal
+          onClose={() => setNewWsOpen(false)}
+          onCreated={(id) => setWorkspaceId(id)}
+        />
+      )}
     </div>
   );
 }
