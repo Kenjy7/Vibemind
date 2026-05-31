@@ -1,92 +1,102 @@
-// Thin wrapper around the browser SpeechRecognition API. On Tauri/macOS this
-// uses Apple's on-device speech recognition via WKWebView.
-//
-// The API isn't in the TS DOM lib, so we use a few `any`s deliberately.
+// Voice-to-text via MediaRecorder + OpenAI Whisper.
+// API key (OPENAI_API_KEY) stays in the shell env; only Rust touches it.
+
+import { invoke } from "@tauri-apps/api/core";
 
 export interface VoiceSession {
-  stop: () => void;
+  // Stop recording and return the transcribed text. May reject with an error.
+  stop: () => Promise<string>;
+  // Abandon the recording without transcribing.
   abort: () => void;
 }
 
-export interface VoiceCallbacks {
-  onInterim?: (text: string) => void;
-  onFinal?: (text: string) => void;
-  onError?: (message: string) => void;
-  onEnd?: () => void;
-}
-
 export function isVoiceSupported(): boolean {
-  const w = window as unknown as {
-    SpeechRecognition?: unknown;
-    webkitSpeechRecognition?: unknown;
-  };
-  return !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+  return (
+    typeof navigator !== "undefined" &&
+    !!navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === "function" &&
+    typeof MediaRecorder !== "undefined"
+  );
 }
 
-export function startVoice(
-  cb: VoiceCallbacks,
-  lang?: string
-): VoiceSession | null {
-  const w = window as unknown as {
-    SpeechRecognition?: new () => any;
-    webkitSpeechRecognition?: new () => any;
-  };
-  const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
-  if (!SR) {
-    cb.onError?.("Speech recognition not available in this build");
-    return null;
+function pickMimeType(): string {
+  // Prefer compact formats Whisper accepts.
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ];
+  for (const c of candidates) {
+    if (MediaRecorder.isTypeSupported(c)) return c;
+  }
+  return "";
+}
+
+export async function startVoiceRecording(): Promise<VoiceSession> {
+  if (!isVoiceSupported()) {
+    throw new Error("MediaRecorder/getUserMedia niet beschikbaar in deze webview");
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const rec: any = new SR();
-  rec.lang = lang ?? navigator.language ?? "en-US";
-  rec.continuous = true;
-  rec.interimResults = true;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const mimeType = pickMimeType();
+  const recorder = mimeType
+    ? new MediaRecorder(stream, { mimeType })
+    : new MediaRecorder(stream);
+  const chunks: Blob[] = [];
 
-  let finalText = "";
+  recorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0) chunks.push(e.data);
+  };
 
-  rec.onresult = (event: any) => {
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const result = event.results[i];
-      const chunk = result[0].transcript;
-      if (result.isFinal) finalText += chunk;
-      else interim += chunk;
+  recorder.start();
+
+  function cleanup() {
+    for (const t of stream.getTracks()) {
+      try {
+        t.stop();
+      } catch {
+        // ignored
+      }
     }
-    cb.onInterim?.((finalText + interim).trimStart());
-  };
-
-  rec.onerror = (e: any) => {
-    cb.onError?.(String(e.error ?? e.message ?? "voice error"));
-  };
-
-  rec.onend = () => {
-    const text = finalText.trim();
-    if (text) cb.onFinal?.(text);
-    cb.onEnd?.();
-  };
-
-  try {
-    rec.start();
-  } catch (err) {
-    cb.onError?.(err instanceof Error ? err.message : String(err));
-    return null;
   }
 
   return {
-    stop: () => {
-      try {
-        rec.stop();
-      } catch {
-        // already stopped
-      }
-    },
+    stop: () =>
+      new Promise<string>((resolve, reject) => {
+        if (recorder.state === "inactive") {
+          cleanup();
+          reject(new Error("Recorder was niet actief"));
+          return;
+        }
+        recorder.onstop = async () => {
+          cleanup();
+          const blob = new Blob(chunks, { type: recorder.mimeType });
+          if (blob.size === 0) {
+            reject(new Error("Geen audio opgenomen"));
+            return;
+          }
+          try {
+            const buffer = await blob.arrayBuffer();
+            const bytes = Array.from(new Uint8Array(buffer));
+            const text = await invoke<string>("transcribe_audio", {
+              audio: bytes,
+              mimeType: recorder.mimeType || "audio/webm",
+            });
+            resolve(text.trim());
+          } catch (err) {
+            reject(err instanceof Error ? err : new Error(String(err)));
+          }
+        };
+        recorder.stop();
+      }),
     abort: () => {
       try {
-        rec.abort();
+        if (recorder.state !== "inactive") recorder.stop();
       } catch {
-        // already aborted
+        // ignored
       }
+      cleanup();
     },
   };
 }

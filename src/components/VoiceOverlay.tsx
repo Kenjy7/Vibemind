@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useStore } from "../store";
 import { injectSkill } from "../lib/terminals";
-import { isVoiceSupported, startVoice, type VoiceSession } from "../lib/voice";
+import {
+  isVoiceSupported,
+  startVoiceRecording,
+  type VoiceSession,
+} from "../lib/voice";
+
+type Phase = "idle" | "recording" | "transcribing" | "error";
 
 interface Props {
   onClose: () => void;
@@ -10,9 +16,8 @@ interface Props {
 
 export function VoiceOverlay({ onClose }: Props) {
   const focusedPaneId = useStore((s) => s.focusedPaneId);
-  const [transcript, setTranscript] = useState("");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [listening, setListening] = useState(false);
   const sessionRef = useRef<VoiceSession | null>(null);
 
   const cancel = useCallback(() => {
@@ -21,36 +26,65 @@ export function VoiceOverlay({ onClose }: Props) {
     onClose();
   }, [onClose]);
 
-  const submit = useCallback(() => {
-    const text = transcript.trim();
-    sessionRef.current?.stop();
-    sessionRef.current = null;
-    if (text && focusedPaneId) {
-      injectSkill(focusedPaneId, text);
+  const submit = useCallback(async () => {
+    const session = sessionRef.current;
+    if (!session) return;
+    setPhase("transcribing");
+    try {
+      const text = await session.stop();
+      sessionRef.current = null;
+      if (text && focusedPaneId) {
+        injectSkill(focusedPaneId, text);
+      }
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg);
+      setPhase("error");
     }
-    onClose();
-  }, [transcript, focusedPaneId, onClose]);
+  }, [focusedPaneId, onClose]);
 
   useEffect(() => {
     if (!isVoiceSupported()) {
-      setError("Voice input is not available on this platform");
+      setError("MediaRecorder niet beschikbaar in deze webview.");
+      setPhase("error");
       return;
     }
-    const session = startVoice({
-      onInterim: (text) => setTranscript(text),
-      onError: (msg) => {
-        setError(msg);
-        setListening(false);
-      },
-      onEnd: () => setListening(false),
-    });
-    if (!session) return;
-    sessionRef.current = session;
-    setListening(true);
+    if (!focusedPaneId) {
+      setError("Geen pane geselecteerd — klik eerst op een pane.");
+      setPhase("error");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const session = await startVoiceRecording();
+        if (cancelled) {
+          session.abort();
+          return;
+        }
+        sessionRef.current = session;
+        setPhase("recording");
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        // Common reason on macOS first run: mic permission was just denied
+        if (msg.includes("not allowed") || msg.includes("denied")) {
+          setError(
+            "Microfoon-toegang geweigerd. Geef Vibemind permissie via Systeeminstellingen → Privacy & beveiliging → Microfoon."
+          );
+        } else {
+          setError(msg);
+        }
+        setPhase("error");
+      }
+    })();
     return () => {
-      session.abort();
+      cancelled = true;
+      sessionRef.current?.abort();
+      sessionRef.current = null;
     };
-  }, []);
+  }, [focusedPaneId]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -59,39 +93,39 @@ export function VoiceOverlay({ onClose }: Props) {
         cancel();
         return;
       }
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && phase === "recording") {
         e.preventDefault();
-        submit();
+        void submit();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cancel, submit]);
+  }, [cancel, submit, phase]);
 
   return (
     <div className="modal-backdrop" onClick={cancel}>
-      <div
-        className="modal modal--voice"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="modal modal--voice" onClick={(e) => e.stopPropagation()}>
         <div className="voice">
-          <div className={`voice__mic ${listening ? "voice__mic--live" : ""}`}>
-            🎙
+          <div
+            className={`voice__mic ${
+              phase === "recording" ? "voice__mic--live" : ""
+            }`}
+          >
+            {phase === "transcribing" ? "⏳" : "🎙"}
           </div>
           <div className="voice__hint">
-            {!focusedPaneId
-              ? "No pane focused — click one first"
-              : listening
-              ? "Listening — Enter to inject, Esc to cancel"
-              : "Stopped"}
+            {phase === "idle" && "Mic openen…"}
+            {phase === "recording" && "Spreken… Enter om te transcriberen, Esc om af te breken"}
+            {phase === "transcribing" && "Versturen naar Whisper…"}
+            {phase === "error" && "Er ging iets mis"}
           </div>
-          <div className="voice__transcript">
-            {transcript ? (
-              transcript
-            ) : (
-              <span className="voice__placeholder">Say something…</span>
-            )}
-          </div>
+          {phase === "recording" && (
+            <div className="voice__transcript">
+              <span className="voice__placeholder">
+                Spreek je prompt uit. Whisper zet het straks om naar tekst.
+              </span>
+            </div>
+          )}
           {error && <div className="modal__error">{error}</div>}
           <div className="voice__footer">
             <button
@@ -99,16 +133,17 @@ export function VoiceOverlay({ onClose }: Props) {
               className="btn btn--ghost"
               onClick={cancel}
             >
-              Cancel
+              {phase === "error" ? "Close" : "Cancel"}
             </button>
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={submit}
-              disabled={!focusedPaneId || !transcript.trim()}
-            >
-              Inject
-            </button>
+            {phase === "recording" && (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void submit()}
+              >
+                Transcribe & inject
+              </button>
+            )}
           </div>
         </div>
       </div>

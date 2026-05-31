@@ -593,6 +593,65 @@ fn clear_skills(app: AppHandle) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// Whisper transcription (OpenAI API)
+// ---------------------------------------------------------------------------
+// Frontend records audio with MediaRecorder, ships raw bytes here, we POST to
+// the Whisper endpoint with the OPENAI_API_KEY from the shell env. Key never
+// touches the renderer process.
+
+#[tauri::command]
+async fn transcribe_audio(audio: Vec<u8>, mime_type: String) -> Result<String, String> {
+    let api_key = std::env::var("OPENAI_API_KEY").map_err(|_| {
+        "OPENAI_API_KEY niet gevonden in env — zet 'm in je ~/.zshrc"
+            .to_string()
+    })?;
+
+    let extension = match mime_type.as_str() {
+        s if s.starts_with("audio/webm") => "webm",
+        s if s.starts_with("audio/mp4") => "mp4",
+        s if s.starts_with("audio/mpeg") => "mp3",
+        s if s.starts_with("audio/wav") => "wav",
+        s if s.starts_with("audio/ogg") => "ogg",
+        _ => "webm",
+    };
+    let filename = format!("audio.{extension}");
+
+    let part = reqwest::multipart::Part::bytes(audio)
+        .file_name(filename)
+        .mime_str(&mime_type)
+        .map_err(|e| format!("multipart mime: {e}"))?;
+
+    let form = reqwest::multipart::Form::new()
+        .part("file", part)
+        .text("model", "whisper-1");
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .post("https://api.openai.com/v1/audio/transcriptions")
+        .bearer_auth(api_key)
+        .multipart(form)
+        .send()
+        .await
+        .map_err(|e| format!("Whisper request faalde: {e}"))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("Whisper API {status}: {body}"));
+    }
+
+    #[derive(serde::Deserialize)]
+    struct WhisperResp {
+        text: String,
+    }
+    let parsed: WhisperResp = resp
+        .json()
+        .await
+        .map_err(|e| format!("kon Whisper response niet parsen: {e}"))?;
+    Ok(parsed.text)
+}
+
+// ---------------------------------------------------------------------------
 // OAuth callback listener
 // ---------------------------------------------------------------------------
 // Supabase redirects the browser to http://localhost:47123/auth/callback after
@@ -790,6 +849,7 @@ pub fn run() {
             save_tasks,
             load_presets,
             save_presets,
+            transcribe_audio,
             save_pane_buffer,
             clear_pane_buffer,
             start_oauth_listener,
