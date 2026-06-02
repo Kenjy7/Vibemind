@@ -20,18 +20,30 @@ export function isVoiceSupported(): boolean {
 }
 
 function pickMimeType(): string {
-  // Prefer compact formats Whisper accepts.
+  // WebKit (Tauri's macOS webview) returns broken/empty audio for
+  // audio/webm in many builds — Whisper then hallucinates "You" / "Thanks"
+  // for the silent or undecodable audio. Try mp4 first; it's the format
+  // WebKit's MediaRecorder ships best.
   const candidates = [
+    "audio/mp4",
+    "audio/mp4;codecs=mp4a.40.2",
     "audio/webm;codecs=opus",
     "audio/webm",
-    "audio/mp4",
     "audio/ogg;codecs=opus",
   ];
   for (const c of candidates) {
-    if (MediaRecorder.isTypeSupported(c)) return c;
+    if (MediaRecorder.isTypeSupported(c)) {
+      console.log("[voice] using mime type:", c);
+      return c;
+    }
   }
+  console.warn("[voice] no preferred mime type supported, falling back to default");
   return "";
 }
+
+// Below this, Whisper almost certainly received only a container header and
+// will hallucinate a one-word transcript. Surface a clear error instead.
+const MIN_AUDIO_BYTES = 4000;
 
 export async function startVoiceRecording(): Promise<VoiceSession> {
   if (!isVoiceSupported()) {
@@ -46,10 +58,14 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
   const chunks: Blob[] = [];
 
   recorder.ondataavailable = (e) => {
+    console.log("[voice] chunk", e.data?.size ?? 0, "bytes");
     if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
-  recorder.start();
+  // Ask MediaRecorder for a chunk every 500ms — exposes a silent mic
+  // sooner and avoids browser-specific bugs where the whole recording is
+  // dropped if stop() arrives before any internal flush.
+  recorder.start(500);
 
   function cleanup() {
     for (const t of stream.getTracks()) {
@@ -72,8 +88,19 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
         recorder.onstop = async () => {
           cleanup();
           const blob = new Blob(chunks, { type: recorder.mimeType });
-          if (blob.size === 0) {
-            reject(new Error("Geen audio opgenomen"));
+          console.log(
+            "[voice] total bytes:",
+            blob.size,
+            "across",
+            chunks.length,
+            "chunks"
+          );
+          if (blob.size < MIN_AUDIO_BYTES) {
+            reject(
+              new Error(
+                `Audio is leeg of te kort (${blob.size} bytes). Microfoon staat mogelijk uit of is gemuted — check Systeeminstellingen → Privacy → Microfoon → Vibemind.`
+              )
+            );
             return;
           }
           try {
@@ -81,9 +108,32 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
             const bytes = Array.from(new Uint8Array(buffer));
             const text = await invoke<string>("transcribe_audio", {
               audio: bytes,
-              mimeType: recorder.mimeType || "audio/webm",
+              mimeType: recorder.mimeType || "audio/mp4",
             });
-            resolve(text.trim());
+            const trimmed = text.trim();
+            // Whisper's typical silence-hallucinations. Don't inject these.
+            const hallucinations = new Set([
+              "You",
+              "you",
+              "Bye",
+              "Bye.",
+              "Thanks",
+              "Thanks.",
+              "Thank you.",
+              "Thank you",
+              "Bye-bye.",
+              "Bye-bye",
+              ".",
+            ]);
+            if (hallucinations.has(trimmed)) {
+              reject(
+                new Error(
+                  `Whisper kreeg geen verstaanbare audio (kreeg "${trimmed}" terug). Spreek duidelijker en wat langer — minimum 1-2 seconden.`
+                )
+              );
+              return;
+            }
+            resolve(trimmed);
           } catch (err) {
             reject(err instanceof Error ? err : new Error(String(err)));
           }
