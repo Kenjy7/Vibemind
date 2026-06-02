@@ -602,7 +602,9 @@ fn clear_skills(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn transcribe_audio(audio: Vec<u8>, mime_type: String) -> Result<String, String> {
     let api_key = std::env::var("OPENAI_API_KEY").map_err(|_| {
-        "OPENAI_API_KEY niet gevonden in env — zet 'm in je ~/.zshrc"
+        "OPENAI_API_KEY niet gevonden. Maak een bestand `secrets.env` aan in \
+         `~/Library/Application Support/be.jukecoding.vibemind/` met daarin \
+         `OPENAI_API_KEY=sk-...` en herstart Vibemind."
             .to_string()
     })?;
 
@@ -815,15 +817,27 @@ fn start_tasks_watcher(
     Ok(debouncer)
 }
 
-// Load .env from the project root or src-tauri/. Vite reads .env for the
-// renderer; this mirrors that for the Rust side so OPENAI_API_KEY etc. work
-// without having to be in the user's shell rc.
+// Load .env from the project root or src-tauri/ (works during `tauri dev`).
+// Bundled .app builds don't start from the project dir, so we also load from
+// the per-user secrets file at <app_config>/secrets.env once the AppHandle
+// is available (see load_secrets_env below).
 fn load_dotenv() {
-    // Try cwd first (src-tauri in `tauri dev`), then the project root.
     if dotenvy::dotenv().is_ok() {
         return;
     }
     let _ = dotenvy::from_filename("../.env");
+}
+
+fn load_secrets_env(app: &AppHandle) {
+    let dir = match app.path().app_config_dir() {
+        Ok(d) => d,
+        Err(_) => return,
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("secrets.env");
+    if path.exists() {
+        let _ = dotenvy::from_path(&path);
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -835,7 +849,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(PtyState::default())
         .setup(|app| {
-            match start_tasks_watcher(&app.handle().clone()) {
+            let handle = app.handle().clone();
+            load_secrets_env(&handle);
+            match start_tasks_watcher(&handle) {
                 Ok(debouncer) => {
                     // Watcher's internal thread does the work; we just need to
                     // keep the Debouncer alive for the app lifetime. Drop would
