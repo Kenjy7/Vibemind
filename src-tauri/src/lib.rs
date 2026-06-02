@@ -815,8 +815,20 @@ fn start_tasks_watcher(
     Ok(debouncer)
 }
 
+// Load .env from the project root or src-tauri/. Vite reads .env for the
+// renderer; this mirrors that for the Rust side so OPENAI_API_KEY etc. work
+// without having to be in the user's shell rc.
+fn load_dotenv() {
+    // Try cwd first (src-tauri in `tauri dev`), then the project root.
+    if dotenvy::dotenv().is_ok() {
+        return;
+    }
+    let _ = dotenvy::from_filename("../.env");
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    load_dotenv();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
