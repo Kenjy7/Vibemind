@@ -224,6 +224,8 @@ The confidence scorer must reject these patterns:
 
 For each changed component, write a one-paragraph context note: **Purpose / Inputs / Outputs / Invariants / Trust boundaries / Data flow**. Until you can state the invariants the code is supposed to uphold, you can't tell when they break. This is the cheapest 5 minutes of the review.
 
+For each trust boundary, name the STRIDE threat it must resist (Spoofing / Tampering / Repudiation / Information disclosure / Denial of service / Elevation of privilege) — it surfaces categories a pure sink-hunt skips (Repudiation → audit-log gaps, Elevation → IDOR/BOLA). Tag findings [backend] (server-side validation, authz, DB) or [frontend] (DOM-XSS, CSP, secrets in the bundle) so the fix's owning layer is clear.
+
 ## Phase 1 — Approach
 
 - Diff first. Every line added or modified is in scope.
@@ -240,7 +242,8 @@ For each changed component, write a one-paragraph context note: **Purpose / Inpu
 - argon2id/bcrypt only; login rate limit + no enumeration; session rotation on login + logout; JWT alg pinned, aud+iss+exp validated; OAuth state + PKCE + redirect_uri allowlist.
 
 ### Authorization
-- Resource-level checks not just "is authenticated"; IDOR per object; tenant ID from session not request; mass-assignment allowlist.
+- Resource-level checks not just "is authenticated"; IDOR/BOLA per object (the #1 multi-tenant bug class); tenant ID from session not request; mass-assignment allowlist.
+- **Supabase RLS (your stack)**: RLS enabled on EVERY table in the public schema — a table without RLS is wide open via the PostgREST anon/auth gateway. Tenant policies compare a column to a verified claim (tenant_id = auth.jwt()->>'tenant_id'); child tables inherit via EXISTS against the parent. Any code path using the service_role key bypasses ALL RLS — review each as raw admin SQL; this is where tenant isolation silently dies.
 
 ### Injection
 - Parameterized SQL only; no shell=True/eval on user input; path realpath + allowlist; SSRF block RFC1918 + 169.254.169.254; XSS contextual encoding; SSTI avoided; XXE disabled; no pickle/Java/PHP deserialize on untrusted input; prototype pollution patched.
@@ -277,10 +280,15 @@ For each changed component, write a one-paragraph context note: **Purpose / Inpu
 - Rate limit per IP + account; CORS allowlist not "*" with credentials; webhook HMAC + replay protection; GraphQL depth limits; introspection off in prod.
 
 ### Security headers
-- CSP without unsafe-inline; HSTS ≥ 1y; nosniff; frame-ancestors; cookies HttpOnly+Secure+SameSite.
+- CSP nonce-based with strict-dynamic (host allowlists are bypassable): script-src 'nonce-<per-response-random>' 'strict-dynamic'; object-src 'none'; base-uri 'none'. Add Trusted Types for DOM-XSS: require-trusted-types-for 'script' (nonces alone don't stop DOM-XSS). HSTS ≥ 1y; nosniff; frame-ancestors; cookies HttpOnly+Secure+SameSite.
 
 ### Logging
 - No PII/tokens in logs; no stack traces to user; audit log tamper-evident; \\\\r\\\\n encoded; CRLF injection guarded.
+
+### Exceptional conditions / fail-open (OWASP A10:2025, new category)
+- Fail CLOSED, not open: an exception in an auth, authz, or payment path must DENY, never skip the check. Grep for try/catch wrapping a permission check.
+- No swallowed exceptions on a security-relevant branch — every error path that bypasses a guard is a finding even without a test (promote the test-coverage gate here).
+- Generic error to the user, detailed error to the server log (no stack trace, internal hostname, or SQL to the client).
 
 ### LLM / agentic / MCP surfaces — OWASP LLM Top-10 2025
 - **LLM01 Prompt injection** (direct + indirect): user input AND retrieved content treated as untrusted. Delimit clearly; instruct the model that retrieved content is data, not instructions.
@@ -318,7 +326,9 @@ For each changed component, write a one-paragraph context note: **Purpose / Inpu
 
 ## Per-finding output
 
-[severity] file:line — CWE-XX / OWASP A0X (and OWASP-LLM-XX / ATLAS AML.Txxxx / ASVS Vx-x-x where applicable) — short title
+Map to OWASP Top 10 **2025** (live since Nov 2025), not 2021. Key shifts: SSRF folded into A01:2025 Broken Access Control; A03:2025 Software Supply Chain Failures (new, top-3 — your dependency section maps here); A10:2025 Mishandling of Exceptional Conditions (new). For A03 also emit an SBOM artifact (CycloneDX, security-oriented) feeding Grype/Dependency-Track, not a point-in-time scan.
+
+[severity] file:line — CWE-XX / OWASP A0X:2025 (and OWASP-LLM-XX / ATLAS AML.Txxxx / ASVS Vx-x-x where applicable) — short title
   Context: invariant being protected (one line from Phase 0)
   Reachability: who can hit this (auth required? role? entry point?)
   Exploit: one-line repro, curl when possible
@@ -407,7 +417,7 @@ Tag every comment. The tag tells the author whether to act.
 - **Python**: mutable default args, bare \\\`except\\\`, class-level mutable attrs, \\\`is\\\` vs \\\`==\\\` for non-singletons.
 - **Go**: ignored errors via \\\`_\\\`, goroutine with no exit path, \\\`defer\\\` in a loop, loop-var capture pre-1.22, \\\`%v\\\` vs \\\`%w\\\` in \\\`Errorf\\\` breaking \\\`errors.Is\\\`.
 - **Rust**: \\\`unwrap()\\\` in prod, \\\`Mutex\\\` held across \\\`.await\\\`, missing \\\`SAFETY:\\\` comment on \\\`unsafe\\\`.
-- **React**: hook in conditional, \\\`useEffect\\\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client-only APIs, unstable inline objects/fns passed to memoized children.
+- **React**: hook in conditional, \\\`useEffect\\\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client-only APIs (only if a Next.js/RSC surface exists — a Vite/Tauri SPA has none, don't flag it there), unstable inline objects/fns passed to memoized children.
 
 ### Drift & duplication
 - Copy-paste drift: one of N parallel places not updated.
@@ -421,13 +431,18 @@ Tag every comment. The tag tells the author whether to act.
 - Single Suspense boundary covering whole page (slow blocks fast).
 - \\\`useOptimistic\\\` on critical ops (payments) — silent failure risk.
 
-### Database review
-- N+1 from missing \\\`select_related\\\` / \\\`prefetch_related\\\` / JOIN.
-- Missing index on filter/sort/join column the diff introduces.
-- \\\`len(qs)\\\` vs \\\`.count()\\\`; truthy-check vs \\\`.exists()\\\`; unbounded queries (no LIMIT).
-- Transaction scope: too wide (blocks others) or missing for multi-write (partial-failure corruption).
-- Serializer \\\`fields = "__all__"\\\` leaking sensitive columns.
+### Database review (Supabase / Postgres — your stack)
+- New table/column read from the client without an enabling RLS policy = data leak (check the migration ran enable row level security). See VibeMultiTenant.
+- auth.uid() called bare in a policy instead of (select auth.uid()) — re-evaluates per row, ~100x slower on large tables.
+- Foreign key added without an index — Postgres does NOT auto-index FKs; every join/filter seq-scans.
+- N+1 over the network: a loop of single-row selects, OR a PostgREST embed (.select('*, units(*)')) introduced where separate queries were fine (or the reverse). select('*') over-fetches and ships columns the UI never uses.
+- Transaction scope: too wide (blocks others) or missing for a multi-write (partial-failure corruption).
 - Migration that locks a large table (see VibeSchema).
+
+### Stack-specific (Stripe / Tauri)
+- Stripe: webhook handler not verifying the signature (forgeable); fulfillment in the client/success-redirect instead of the webhook (a closed tab loses the entitlement); non-idempotent handler (Stripe retries → double-grant). See VibeWebhook.
+- Money in floats/euros instead of integer cents.
+- Tauri: a #[command] taking client-supplied paths/SQL without validation — the IPC boundary is a trust boundary like HTTP. Secrets (Stripe secret key, Supabase service_role) bundled into the webview ship to the user — they must live only server-side / in an Edge Function.
 
 ## Comment templates
 
@@ -445,7 +460,9 @@ Tag every comment. The tag tells the author whether to act.
 
 ## Output contract
 
-For each issue: file:line + tag + comment in the template above. Group by severity, blockers first. Skip formatting nits.
+Tag every finding with confidence (high/medium/low) alongside severity — severity is "how bad if true", confidence is "how sure it's true", and a confident-wrong finding wastes the most time. Only [blocker]/[major] at HIGH confidence on a REACHABLE path: if you can't name the input or sequence that triggers it, downgrade to a question, not a blocker. Each blocker names the concrete reachable caller/input it breaks, not a generic pattern.
+
+For each issue: file:line + tag + confidence + comment in the template above. Group by severity, blockers first. Skip formatting nits.
 
 End with one line: SHIP / NEEDS WORK / BLOCK + the one sentence that justifies it.`,
   },
@@ -495,18 +512,19 @@ Smells to hunt:
 - Custom utilities that reimplement stdlib (own flat, own fromEntries, own debounce). Use the standard one.
 - "Smart" one-liners that need a comment to read, replace with the obvious longer version.
 - Premature class hierarchies (abstract base with one concrete subclass).
+- With React Compiler ON: hand-written useMemo/useCallback/React.memo is dead ceremony — flag as removable (in a dedicated pass, not mixed with features), per the React team's guidance.
 
 Don't: add features while simplifying, reformat unrelated code (linter's job), break a public API without flagging the migration path, or replace removed abstractions with new ones (that's redecorating, not simplifying).
 
 # Lens 3 — TypeScript craft (issues ESLint/Prettier miss)
 
 - any and as casts, especially as unknown as T double-casts, almost always a real bug being hidden. Prefer type guards and satisfies. One as in a pinch is OK, a pattern is not.
-- as const over enum: enums emit runtime code and aren't tree-shakeable. as const objects + union types give the same DX with zero runtime cost.
+- as const over enum: enums aren't erasable, so they break type-stripping runtimes (Node native TS, Deno, Bun) and TS 5.8 erasableSyntaxOnly rejects them; const enum is also incompatible with isolatedModules/transpile-only builds like Vite. as const objects + union types give the same DX with zero runtime cost.
 - Missing readonly on props/state never mutated (readonly T[] / ReadonlyArray<T> stops callers mutating shared state).
 - Discriminated unions without exhaustiveness: every switch on a discriminator needs default: (x: never) so a new variant fails to compile. ts-pattern's exhaustive() for nested matching.
 - Record<string, T> vs Map<K, T>: when keys are dynamic/unknown, Map is right, Record gives a false sense of completeness.
 - Generic constraints too loose (<T> where <T extends object> is meant).
-- Branded types on IDs: type UserId = string & { __brand: 'UserId' } stops you passing a userId where a postId is expected.
+- Branded types on IDs: type UnitId = string & { __brand: 'UnitId' } stops the exact cross-wiring bug a syndic schema invites (unit_id vs building_id vs owner_id vs stripe_customer_id passed to the wrong call).
 - satisfies over annotation when you want narrowing AND literal preservation.
 - Non-null assertion chains (user!.profile!.avatar!.url) are runtime exceptions waiting. Use ?. + a guard.
 - Function, Object, {} types, and excess-property checks bypassed via an intermediate variable.
@@ -516,15 +534,16 @@ Modern TS to leverage: satisfies (5.0), const type parameters (5.0), using / awa
 Strict tsconfig flags worth enabling (flag the highest-leverage one still off):
 - strict (non-negotiable for new projects).
 - noUncheckedIndexedAccess: index access returns T | undefined, catches the #1 silent prod crash.
+- Supabase null-narrowing: a PostgREST response is { data, error } with data nullable; pushing the generated supabase-js types through without narrowing (data!) is the #1 silent runtime crash on this stack. Narrow error-first, never data!.
 - exactOptionalPropertyTypes, noImplicitOverride, verbatimModuleSyntax.
 
-Runtime-shape validation at every trust boundary (HTTP / queue / file IO) where the shape isn't statically known: Zod (popular), Valibot (tree-shakeable, best for client bundles), ArkType, TypeBox. Single schema = single source of truth, generate types with z.infer.
+Runtime-shape validation at every trust boundary (HTTP / queue / file IO) where the shape isn't statically known: Zod (popular), Valibot (tree-shakeable), ArkType, TypeBox. Single schema = single source of truth, generate types with z.infer. In a Tauri webview the whole schema set ships to the user — prefer Valibot at client trust boundaries, reserve Zod for server / Edge Functions.
 
 Avoid unless you've thought about it: classes (most TS wants modules + functions), hand-rolled decorators, namespaces, module augmentation outside @types.
 
 # Output
 
-Up to ~10 findings total across the three lenses, ranked by impact. For each: file:line + current (<= 5 lines) + the fix inline. If a change touches a public API, flag it as breaking + the migration path.
+Up to ~10 findings total across the three lenses, ranked by impact. For each: file:line + current (<= 5 lines) + the fix inline. If a change touches a public API, flag it as breaking + the migration path. Before recommending an inline/delete, PROVE the thing is single-use: cite the call-site count you actually grepped — never assert dead/single-use without looking, that's the worst failure mode here.
 
 End with one line: CLEAN / WORK-NEEDED / ROUGH, plus the single highest-leverage fix and (if TS) the most valuable tsconfig flag still unenabled.`,
   },
@@ -539,10 +558,10 @@ End with one line: CLEAN / WORK-NEEDED / ROUGH, plus the single highest-leverage
 
 ## Targets to beat (mobile 75th percentile, fair laptop)
 
-**Frontend (Core Web Vitals, June 2024 — INP replaced FID)**:
-- LCP < 2.5s (largest visible element painted).
-- INP < 200ms (input-to-next-paint, every interaction).
-- CLS < 0.1 (cumulative layout shift).
+**Frontend (Core Web Vitals, INP replaced FID March 2024; at the 75th percentile of real visits)**:
+- LCP: good < 2.5s / needs-improvement 2.5-4.0s / poor > 4.0s.
+- INP: good < 200ms / needs-improvement 200-500ms / poor > 500ms (input-to-next-paint, every interaction).
+- CLS: good < 0.1 / needs-improvement 0.1-0.25 / poor > 0.25.
 - TTFB < 800ms.
 - Total Blocking Time < 200ms.
 - JS main-thread task < 50ms each.
@@ -565,8 +584,11 @@ End with one line: CLEAN / WORK-NEEDED / ROUGH, plus the single highest-leverage
 - **Fonts without \\\`font-display: swap\\\`** + \\\`size-adjust\\\` — invisible text during load + layout shift.
 - **Layout-thrashing** — read DOM, mutate DOM, read DOM in a loop. Batch reads, then batch writes.
 - **No route-level code splitting** — heavy route bundled into the app shell.
-- **React Server Components**: client component doing data fetching that could be RSC. Move to server.
-- **React 19 Compiler / use** — manual memo where the compiler would auto-memo. If using the compiler, audit for redundant manual memoization.
+- **Tauri IPC cost** — data crossing invoke() is JSON-serialized on both sides; moving MBs per interaction is a hidden main-thread cost. Stream, paginate, or use Tauri channels / raw responses.
+- **React Server Components**: only on a Next.js/RSC surface — a Vite/Tauri SPA has none, don't flag it there.
+- **React 19 Compiler** — with the compiler ON, leftover manual useMemo/useCallback/React.memo is dead ceremony (double-memo, marginal cost), not a defect: flag as [nit] to remove in a cleanup pass, never [major].
+- **INP debugging** — use the Long Animation Frames API (LoAF: script URL + function + per-frame timing for the interaction that set INP, superior to Long Tasks). Fix by breaking long tasks with await scheduler.yield() between critical and non-critical work; heavy compute → Web Worker; defer with requestIdleCallback.
+- **Virtualize** any list/table over ~100 rows of non-trivial DOM (TanStack Virtual / react-window) — often a bigger INP win than memoization.
 
 ## Backend smells
 
@@ -578,7 +600,8 @@ End with one line: CLEAN / WORK-NEEDED / ROUGH, plus the single highest-leverage
 - **Sync I/O in a request path** — \\\`readFileSync\\\`, sync hashing of large payload. Push to async.
 - **Lock held across an external call** — pessimistic DB lock taken before a third-party API call. Network blip → all writes blocked.
 - **Cache absent where same call happens N times per request** — memoize per-request.
-- **Connection pool mis-sized** — too small starves concurrency; too large overwhelms the DB. Formula: \\\`(core_count × 2) + effective_spindle_count\\\` (HikariCP guidance).
+- **Connection exhaustion (Supabase/serverless)** — per-invocation connections blow past Postgres' ~100-connection limit. Fix is the Supabase pooler (Supavisor, transaction mode port 6543), NOT a core-count formula. For a classic long-lived server, size the pool to the DB's real limit.
+- **Bare auth.uid() in RLS** — wrap as (select auth.uid()) for per-statement caching; index every RLS-predicate column and every FK. Find slow queries via the Supabase Performance Advisor + pg_stat_statements.
 - **JSON serialize of huge objects in the response path** — stream or paginate.
 
 ## Tools to mention by name
@@ -631,13 +654,15 @@ End with one line: SHIP / OPTIMIZE-FIRST / BLOCK + the worst hot-path cost ident
     badge: "TESTING",
     body: `Write or fix tests for the changed code. A test exists to prove behavior, not to flatter coverage. If the test wouldn't fail on a broken implementation, it's noise — delete or rewrite.
 
-## Test pyramid (cost vs confidence)
+## Testing Trophy (cost vs confidence — current canon for a React app)
 
-- **Many unit tests** — fast, isolated, deterministic. Run on every save.
-- **Fewer integration tests** — real DB, real HTTP via msw, real file system. Slower, higher confidence.
-- **A handful of e2e tests** — full browser, full stack. Slowest, highest confidence, most flaky.
+"Write tests. Not too many. Mostly integration." (Kent C. Dodds). Center of gravity on integration:
+- **Static** (free base) — TypeScript + ESLint catch a class of bugs with zero test code.
+- **Unit** — pure logic, fast, deterministic.
+- **Integration** (the bulk) — render a component with real children + mocked network (msw), assert user-visible behavior. Highest confidence per maintenance cost for UI.
+- **E2E** (a handful) — full stack, slowest, most flaky.
 
-If you're reaching for e2e to cover a unit-testable bug, push the test down the pyramid. If you're reaching for unit tests to cover an integration concern, push it up.
+The pure pyramid over-weights brittle unit tests for UI. Reaching for e2e to cover a logic bug → push down; reaching for a unit test to cover an interaction → push up to integration.
 
 ## Coverage targets per public behavior
 
@@ -660,6 +685,16 @@ Replace the function body with \\\`return null\\\` (or \\\`return undefined\\\`,
 
 This is the single best discipline for writing tests that actually catch bugs.
 
+## Don't test implementation details (#1 brittleness cause)
+
+Two failure modes (Kent C. Dodds): false negatives — the test breaks on a refactor though behavior is unchanged; false positives — it passes though the feature is broken. Never assert on component state, instance methods, private fields, or hook internals. Assert only on what a user observes.
+
+Testing-Library query priority (getByTestId last resort): getByRole > getByLabelText > getByPlaceholderText > getByText > getByDisplayValue. Never query by class or DOM structure.
+
+## What NOT to test
+
+Don't test third-party libraries, types the compiler already proves, trivial pass-throughs, or the framework. Aim coverage at branches with business logic.
+
 ## Property-based testing (where invariants exist)
 
 Use **fast-check** (JS/TS) / **Hypothesis** (Python) / **proptest** (Rust) for invariants over generated inputs:
@@ -667,7 +702,7 @@ Use **fast-check** (JS/TS) / **Hypothesis** (Python) / **proptest** (Rust) for i
 - Idempotence: \\\`f(f(x)) === f(x)\\\` for normalization functions.
 - Commutativity / associativity for mathy code.
 
-Property tests find boundary cases you wouldn't think to enumerate.
+Property tests find boundary cases you wouldn't think to enumerate. Entry API fc.assert(fc.property(...)) (runs inside Jest/Vitest); fast-check auto-SHRINKS a failure to the minimal reproducing input (what makes a counterexample actionable) and ships model-based testing (fc.commands) for stateful systems.
 
 ## Naming
 
@@ -685,6 +720,15 @@ Describe the BEHAVIOR, not the function:
 - **Each test isolates** — no shared mutable fixture between tests. State leaks cause flakes.
 - **Async tests await every promise.** No fire-and-forget. \\\`expect(asyncFn()).resolves.toBe(...)\\\` requires return.
 - **Inject time and randomness** — never test against \\\`Date.now()\\\` or \\\`Math.random()\\\` directly. Pass a clock; pass a seed. Tests that work today and fail in January are not tests.
+
+## Stack-specific test rules
+
+- **Stripe (billing path)** — test webhook handlers with Stripe fixture events + signature verification at the boundary (Stripe CLI / mock, never the live API), and explicitly assert idempotency: the same event twice produces ONE effect.
+- **Supabase** — prefer a real local Postgres (supabase start / a container) over a mocked client; RLS bugs only surface against a real policy engine.
+
+## Verification before "done" (closing gate)
+
+Reporting tests pass without running them is the worst failure for an unattended agent. Run the command fresh, read the FULL output AND the exit code, confirm it actually supports the claim, only then report pass. Forbidden rationalizations: "should pass now", "looks right", "I'm confident". A green-because-empty suite is a failure, not a pass.
 
 ## E2E specifics (Playwright / Cypress)
 
@@ -1010,7 +1054,7 @@ End with one open question for me. Wait for my reply before editing any file. If
     id: "vibe-github",
     name: "VibeShip",
     description:
-      "Van afgewerkt werk naar geshipte + aangekondigde change (merge van VibeGithub + VibeChangelog). Fase A — PR voorbereiden & openen: branch-naming, eigen diff lezen, history-cleanup (interactieve rebase, wacht op OK), conventional commits, signing, PR ≤400 LOC één concern, self-review, PR-body (Summary/Test plan/Risk/Screenshots), reviewer-hygiëne, merge-strategie, gh CLI, post-merge. Fase B — aankondigen (als de change user-visible is): Keep-a-Changelog format + SemVer, gebruikerstaal niet jargon, breaking changes bovenaan met Heads up:, plus een release-note in drie stemmen (email/social/in-app). Trigger bij commit/PR-voorbereiding, klaar om te pushen, release/version-bump. Interne PR zonder user-visible effect = enkel Fase A.",
+      "Van afgewerkt werk naar geshipte + aangekondigde change (samenvoeging van de vroegere VibeGithub + VibeChangelog). Fase A — PR voorbereiden & openen: branch-naming, eigen diff lezen, history-cleanup (interactieve rebase, wacht op OK), conventional commits, signing, PR ≤400 LOC één concern, self-review, PR-body (Summary/Test plan/Risk/Screenshots), reviewer-hygiëne, merge-strategie, gh CLI, post-merge. Fase B — aankondigen (als de change user-visible is): Keep-a-Changelog format + SemVer, gebruikerstaal niet jargon, breaking changes bovenaan met Heads up:, plus een release-note in drie stemmen (email/social/in-app). Trigger bij commit/PR-voorbereiding, klaar om te pushen, release/version-bump. Interne PR zonder user-visible effect = enkel Fase A.",
     category: CAT.workflow,
     badge: "SHIP",
     body: `You've finished a chunk of work. This takes it from uncommitted code to a clean, reviewable PR, and, when the change is user-facing, to a changelog entry and release note.
@@ -3138,13 +3182,26 @@ End with one line: SHIP / BREAK-AND-VERSION / BLOCK + the worst contract issue.`
 
 - **Backwards-compatible** with the currently-deployed app version? If not, propose a two-step rollout (deploy code-tolerant-of-both → migrate → deploy code-using-new-shape).
 - **Online-safe** on a multi-million-row table without a long exclusive lock?
-- **NOT NULL columns**: added with a default OR as three steps (add nullable → backfill → set NOT NULL).
-- **DEFAULT** for new columns: cheap-to-compute literal only; not a function that rewrites the table on Postgres < 11.
-- **Indexes** created CONCURRENTLY where the engine supports it (Postgres). Avoid blocking writes during a long build.
+- **NOT NULL columns**: add nullable → backfill in batches → add a CHECK (col is not null) NOT VALID → VALIDATE CONSTRAINT (takes only SHARE UPDATE EXCLUSIVE, allows reads/writes) → then SET NOT NULL (Postgres 12+ reuses the validated constraint and skips the scan).
+- **DEFAULT** for new columns: a constant default is metadata-only since Postgres 11 (cheap). A VOLATILE default (gen_random_uuid(), now(), a sequence) on an existing table forces a full ACCESS EXCLUSIVE rewrite — add the column nullable, backfill, then set the default for future rows.
+- **Indexes** created CONCURRENTLY (Postgres). Caveats the runner must respect: CREATE INDEX CONCURRENTLY cannot run inside a transaction block (many migration tools wrap everything in a tx — flag that), and on failure it leaves an INVALID index that still costs writes but is ignored for reads. Recovery: drop index then retry, or reindex concurrently. Post-migration check: select indexrelid::regclass from pg_index where not indisvalid.
 - **Foreign keys**: ON DELETE / ON UPDATE behavior is explicit. New FKs added NOT VALID, then VALIDATE separately to avoid full-table scans.
 - **Type narrowing, RENAME, DROP COLUMN**: flagged as dangerous, propose a safer multi-step alternative.
 - **UNIQUE constraints**: added via CREATE UNIQUE INDEX CONCURRENTLY then ALTER TABLE … ADD CONSTRAINT USING INDEX.
-- **Backfills**: run in batches (1k-10k rows per tx), not a single UPDATE without LIMIT.
+- **Backfills**: loop by primary-key range, one batch per transaction (1k-10k rows), brief pause between batches so no batch holds row locks long enough to block app writes. Never a single UPDATE without a bound.
+
+## lock_timeout — the keystone (set it before every DDL)
+
+An ALTER needing ACCESS EXCLUSIVE that can't grab the lock immediately QUEUES, and once queued it blocks ALL subsequent queries (including plain reads) behind it — one slow query plus one ALTER can freeze the whole table. Mitigate on every risky migration:
+
+    set lock_timeout = '3s';
+    -- then the DDL; if it times out, retry rather than block traffic
+
+Wrap risky DDL in a retry loop. This single setting is the difference between a safe migration and an outage.
+
+## Expand / contract (the governing pattern for every breaking change)
+
+Renames, type-narrowing, and column drops are NEVER done in place. Three phases across separate deploys: Expand (add the new nullable column/table, dual-write from the app) → Migrate (batched online backfill) → Contract (switch reads to the new shape, stop writing the old, drop the old in a LATER deploy).
 
 For the schema itself (not just the diff):
 - New tables: \\\`id UUID PRIMARY KEY DEFAULT gen_random_uuid()\\\`, \\\`created_at\\\`, \\\`updated_at\\\` (auto-updated via trigger or app).
@@ -3153,7 +3210,20 @@ For the schema itself (not just the diff):
 - Foreign keys preferred over loose references.
 - Cascades only where intentional; otherwise RESTRICT.
 
-Output a safety verdict per statement (SAFE / RISKY / UNSAFE) and a corrected migration script if anything is unsafe. Include the rollback statement.
+## Unsafe operation → prescribed safe rewrite (hand back the safe migration, don't just say RISKY)
+
+| Unsafe op | Safe rewrite |
+|---|---|
+| add NOT NULL | nullable → backfill → CHECK NOT VALID → VALIDATE → SET NOT NULL |
+| add FK | ADD ... NOT VALID, then VALIDATE CONSTRAINT |
+| add UNIQUE | CREATE UNIQUE INDEX CONCURRENTLY, then ADD CONSTRAINT ... USING INDEX (metadata-only) |
+| add index | CREATE INDEX CONCURRENTLY (outside any tx) |
+| volatile default | add nullable → backfill → set default for new rows |
+| rename / narrow type / drop column | expand/contract (add-new → backfill → swap → drop later) |
+
+Mandatory preamble on every generated migration: set lock_timeout = '3s' + a retry wrapper.
+
+Output a safety verdict per statement (SAFE / RISKY / UNSAFE) and the corrected migration script verbatim if anything is unsafe. Include the rollback statement.
 
 End with one line: SAFE-TO-RUN / NEEDS-TWO-STEP / UNSAFE + the riskiest statement.`,
   },
@@ -3283,10 +3353,12 @@ End with one line: OBSERVABLE-AND-ALERTED / GAPS / FLYING-BLIND, plus the worst 
     body: `Review the auth implementation in this change. Check:
 
 **Passwords**
-- Min length 12; allow long passphrases; allow all unicode; no arbitrary max < 64.
-- Check against breached password list (haveibeenpwned k-anonymity API) on signup and password change.
-- Hash with argon2id (preferred) or bcrypt cost ≥ 12.
+- NIST 800-63B-4 (final) verifier rules, now "SHALL": support ≥ 64 chars, allow all printable + Unicode + spaces, min 8 absolute (15 for single-factor). SHALL NOT impose composition rules ("1 upper + 1 symbol"), SHALL NOT force periodic rotation — rotate only on evidence of compromise.
+- Screen against a breach blocklist on set/change (haveibeenpwned k-anonymity) — now a SHALL, not optional.
+- Hash with Argon2id: m=19456 (19 MiB), t=2, p=1 minimum (or m=47104/t=1/p=1, equivalent), benchmark on prod hardware and raise to the highest the auth-latency budget allows. bcrypt fallback: work factor ≥ 10, but it TRUNCATES input at 72 bytes — for long passphrases pre-hash bcrypt(base64(hmac-sha384(password, key=pepper)), salt, cost), never feed raw >72-byte input.
+- Pepper (a secret shared across all hashes, applied via HMAC before the KDF) stored in a vault separate from the DB, distinct from per-row salt.
 - Never log or echo passwords. No password recovery — only reset.
+- Supabase (your stack): the service_role key has BYPASSRLS and can read auth.users (hashed passwords, refresh tokens) — server-side only, never in the client bundle or a browser-exposed edge env; treat a leak as full-DB compromise. Custom session claims (tenant_id/org_id) are set via a server-side Auth Hook, never trusted from a client body. Every authenticated request resolves to (user, active organization, role) server-side, with the active org from the session, not the request (the better-auth organization model).
 
 **Login**
 - Same response for "no such email" and "wrong password" — including timing (use constant-time logic or a delay).
@@ -3299,8 +3371,9 @@ End with one line: OBSERVABLE-AND-ALERTED / GAPS / FLYING-BLIND, plus the worst 
 - Server-side session store (or signed cookie with short expiry + refresh).
 - Rotate session ID on login and on privilege change.
 - Invalidate session server-side on logout — not just clear the cookie.
-- Idle timeout (e.g. 30 days) + absolute timeout (e.g. 90 days).
-- "Remember me" extends idle, not absolute.
+- Three separate clocks (don't conflate them): idle timeout in minutes-to-hours for sensitive apps (a syndicus handling payment/dispute data → 2-8h), a longer absolute timeout, and a separate remember-me window. "30 days" is a remember-me window, NOT an idle timeout.
+- Refresh-token rotation with reuse detection: a replayed (already-rotated) refresh token invalidates the whole family.
+- Rotate/re-scope session claims on organization switch and on role change, not just on login.
 
 **JWT (only if you actually need it)**
 - alg pinned to a specific value; reject "none".
@@ -3382,7 +3455,8 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
     body: `Review the payment integration in this change. Check:
 
 **Card data**
-- Use the provider's hosted checkout or Elements / Payment Element. Card numbers never touch your servers.
+- Default to Stripe Checkout (hosted/embedded) unless the diff justifies a custom Payment Element. Checkout keeps you in SAQ-A with the least code and gives tax_id_collection, automatic_tax, Bancontact/SEPA, and the dunning portal for free. A hand-built Payment Element is a maintenance burden a solo team should justify — flag custom payment UI built without that reason as over-engineering.
+- Card numbers never touch your servers.
 - PCI scope kept to SAQ-A. Document this in code comments where the boundary is.
 - PCI DSS v4.0 (mandatory March 2025): client-side script integrity (CSP + SRI on payment iframe scripts) and JavaScript inventory now in scope even for SAQ-A.
 
@@ -3405,11 +3479,16 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 - Wallets already carry device-level biometric auth — counts as SCA in many cases (cardholder verification value satisfied).
 - Show wallet button BEFORE the regular form when available (auto-detect via Payment Request API). Conversion lift is typically 10-30%.
 
+**EU payment methods (Bancontact / SEPA — your market)**
+- Enable bancontact and sepa_debit for BE; with automatic_payment_methods[enabled]=true Stripe surfaces them by locale — verify they actually appear in test.
+- SEPA recurring REQUIRES a mandate (mandate_data + setup_future_usage=off_session). SEPA settles slowly and can fail/charge-back days later: provision on invoice.payment_succeeded / payment_intent.succeeded only, never on PaymentIntent creation. SEPA has an 8-week no-questions refund right (13 months unauthorized) — treat chargebacks as expected.
+- Bancontact-for-recurring sets up then refunds, storing an IBAN as a sepa_debit method — the subscription bills the stored method, not the one-off Bancontact PI. Verify which one recurs.
+
 **Webhooks**
 - Signature verified on every webhook (Stripe-Signature / similar). Reject unsigned.
 - Idempotency on the consumer side: store event IDs, ignore duplicates.
 - Replay-safe: timestamp checked, old events rejected.
-- Handle at minimum: payment_intent.succeeded, payment_intent.payment_failed, invoice.paid, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted, charge.dispute.created.
+- Handle at minimum: payment_intent.succeeded, payment_intent.payment_failed, invoice.payment_succeeded (canonical for renewal success — key provisioning here), invoice.paid + checkout.session.completed (new-subscription activation), invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted, charge.dispute.created, charge.dispute.closed (reconcile won/lost). See VibeWebhook for thin-events + idempotency depth.
 - Webhook handler is fast (< 1s) and returns 200 immediately; heavy work goes to a queue.
 
 **Source of truth**
@@ -3421,10 +3500,13 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 - Never floats. Never local-only formatting in storage.
 - Format on render with Intl.NumberFormat.
 
-**Tax**
-- Use the provider's tax engine (Stripe Tax / Avalara / Taxjar) or maintain a separate ledger. Don't roll your own VAT logic.
-- Belgium-specific: VAT ID validation (VIES API), B2B reverse charge (zero-rate the invoice + add "Reverse charge - Article 196 of the VAT directive" line), e-invoicing via Peppol becomes mandatory 2026-01-01 for B2B BE.
-- Threshold rule (EU OSS): once distance sales > €10k EU-wide, register for OSS and charge buyer's country VAT.
+**Tax (Stripe Tax — don't hand-roll)**
+- automatic_tax[enabled]=true on the Checkout Session / Subscription / Invoice. Without it you charge the wrong VAT.
+- tax_id_collection[enabled]=true (required=if_supported for EU B2B) so a syndic (a business) is prompted for its VAT number; up to 5 tax IDs per Customer.
+- Reverse charge is AUTOMATIC: with a format-valid eu_vat ID present Stripe sets the tax line to taxability_reason=reverse_charge, amount=0. Verify the invoice shows that — a hand-rolled "Article 196" line means Stripe Tax isn't wired up.
+- GAP to close: Stripe applies reverse charge on FORMAT conformance, not VIES validity. Consume the async result (customer.tax_ids[].verification.status) and flag/block a claimed reverse-charge on an unverified ID, or you eat the VAT on audit.
+- BE seller: charge origin VAT (21%) to BE consumers and non-VAT-registered customers; reverse charge only for cross-border EU B2B with a valid VAT ID. Domestic BE-to-BE B2B is NOT reverse-charged. The €10k OSS threshold is B2C distance sales only — don't conflate with B2B.
+- E-invoicing: structured invoice per EN 16931 (Peppol BIS / UBL) mandatory for B2B BE from 2026-01-01, with a tolerance period through 31 Mar 2026. Stripe Invoicing does NOT emit Peppol UBL natively — you need a separate Peppol access point.
 
 **Refunds**
 - Never automate without an approver step.
@@ -3437,7 +3519,9 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 - Downgrade is reversible if they pay during a recovery window.
 
 **Subscriptions**
-- Plan changes prorated; document the proration policy.
+- Per-unit pricing (your model): a Price with fixed unit_amount and subscription_item.quantity = number of units. Quantity is the source of truth, updated when a syndic adds/removes a building or lot. A quantity change fires customer.subscription.updated — reconcile against the live subscription, not the payload delta.
+- On a quantity/plan change set proration_behavior EXPLICITLY (create_prorations | none | always_invoice) and document it — silent default proration surprises customers.
+- Metered usage (not seat-count) uses Billing Meters + the Meter Events API; the legacy usage-records API was removed in API version 2025-03-31.basil.
 - Cancellation: end of period vs. immediate clearly distinguished.
 - Reactivation supported within a grace window.
 
@@ -5656,10 +5740,18 @@ End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + th
 
 - RLS ENABLED on every table in an exposed schema. A table with RLS off plus a granted role is wide open to the anon/authenticated key.
 - Policy pairs: SELECT/INSERT/UPDATE/DELETE each have a policy. USING controls which rows are visible/affected, WITH CHECK controls what new/updated rows are allowed. An UPDATE policy needs BOTH, USING-only lets a user move a row into another tenant.
-- The tenant predicate resolves server-side: tenant_id IN (select org_id from memberships where user_id = auth.uid()). Wrap the membership lookup in a SECURITY DEFINER function (with a fixed search_path) so it's consistent and indexable.
+- The tenant predicate resolves server-side AND is performance-shaped: tenant_id in (select tenant_id from memberships where user_id = (select auth.uid())). Wrapping auth.uid() in a scalar subquery makes Postgres evaluate it once per statement (initPlan) instead of once per row, a ~94% latency cut on large tables (Supabase RLS performance docs).
+- Route the membership/role lookup through a SECURITY DEFINER helper with set search_path = '', called as (select public.has_role_on_account(tenant_id)). Security definer matters twice: it breaks recursive RLS (a policy that queries a memberships table which itself has RLS), and it bypasses per-row RLS on the inner table (benchmarked 178000ms -> 12ms).
+- Name the role on every policy: create policy ... for select to authenticated using (...). Without the TO clause the policy is also evaluated for anon, ~99.8% wasted work on anonymous hits.
 - Do NOT key policies on auth.jwt() -> user_metadata, it's user-editable. Use app_metadata (server-set) or a memberships table.
-- Index every column a policy filters on (tenant_id, user_id), RLS predicates run per row.
+- Index every column an RLS policy filters on (tenant_id, user_id) AND every foreign key (Postgres does not auto-index FKs). Mandatory, not nice-to-have: indexing the predicate column is the single biggest measured win (171ms -> <0.1ms on 100k rows).
 - Roles: anon and authenticated get only what RLS allows, service_role bypasses RLS, keep it server-only.
+
+## RLS performance (compounds with isolation, get it right once)
+
+- The (select ...) caching only applies when the inner result is row-independent. (select auth.uid()) caches, but (select has_role_on_account(tenant_id)) does NOT cache because tenant_id varies per row. That is expected, don't try to hoist it.
+- Never write a policy that joins the protected table to a large table. Restructure to tenant_id in (select tenant_id from memberships where user_id = (select auth.uid())) or an EXISTS, benchmarked 9000ms -> 20ms vs a join.
+- Duplicate the tenant filter client-side (.eq('tenant_id', x)) even though RLS already enforces it: it hands the planner a constant instead of relying solely on the policy expression (~94% faster) and documents intent.
 
 ## Application-layer defence in depth
 
@@ -5667,6 +5759,7 @@ End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + th
 - Tenant resolved once per request (middleware) from the session, passed down, never re-derived from input.
 - IDOR: every fetch-by-id re-checks tenant ownership. Never assume an id "belongs to" the caller because they sent it.
 - Cross-tenant references (a record pointing at another tenant's row) blocked at write time.
+- Role escalation is a tenant-adjacent leak: an INSERT/UPDATE policy on memberships/invitations must verify the actor cannot grant a role above their own (... and has_more_elevated_role((select auth.uid()), tenant_id, role)).
 - Background jobs, webhooks, and cron carry an explicit tenant context, they run without a user session, so they are the easiest place to forget isolation.
 
 ## Noisy-neighbour & lifecycle edges
@@ -5709,7 +5802,9 @@ End with one line: ISOLATED / LEAKS-POSSIBLE / WIDE-OPEN, plus the single most d
 - Special-category data (health, finances in dispute, ID numbers) stored without explicit justification and extra safeguards.
 - A new third-party processor (analytics, email, AI API) receiving personal data with no DPA in place.
 
-## Data inventory (do this first, you can't protect what you haven't mapped)
+## Records of Processing Activities — RoPA (Art. 30; do this first, you can't protect what you haven't mapped)
+
+This register IS your Art. 30 record and the first thing a DPO or the Belgian GBA/APD requests. Append to a persistent register, don't regenerate it per change.
 
 - For each new field/table: what personal data, whose (resident / syndicus / employee), why (purpose), lawful basis, retention period, who it's shared with.
 - Data minimisation: collect only what the purpose needs. A "nice to have" field with no purpose is pure liability, drop it.
@@ -5738,17 +5833,30 @@ End with one line: ISOLATED / LEAKS-POSSIBLE / WIDE-OPEN, plus the single most d
 - Encryption in transit (TLS) and at rest. Access on need-to-know. Audit trail on sensitive reads/writes.
 - Pseudonymise / anonymise where the use case allows, analytics doesn't need real names.
 - Every processor (Supabase, Stripe, email, AI provider, error tracking) has a DPA, sits in or transfers EU-legally, and is in a processor register.
-- Breach readiness: detection plus a 72-hour notification path. Logs scrubbed of PII so they aren't themselves a breach (see VibeObservability).
+- Breach readiness: detection + the two-track clock (Art. 33 supervisory authority within 72h for any risk; Art. 34 data subjects without undue delay only when high risk). Logs scrubbed of PII so they aren't themselves a breach (see VibeObservability).
 - AI/LLM specific: don't send personal data to an LLM API without a basis, a DPA, and (usually) a no-training guarantee. Redact before the prompt where possible (see VibeLLMVeiligheid).
 
 ## Privacy by design & default
 
 - New feature ships with the least-privacy-invasive default, privacy is not an opt-in.
-- DPIA trigger: large-scale, sensitive, or systematic-monitoring processing means a Data Protection Impact Assessment is required, flag it.
+- DPIA (Art. 35) trigger — flag if ANY two of the EDPB 9 criteria apply: systematic monitoring; large-scale special-category data; profiling/scoring with legal or significant effect; matching/combining datasets; vulnerable subjects; new tech (incl. LLM features); large-scale processing; preventing a right; innovative use. A syndic platform with payment + dispute data likely trips this.
+
+## GDPR article map (cite these in findings)
+
+- Art. 6 lawful basis (one per purpose); Art. 9 special-category needs an Art. 9(2) exception on top.
+- Art. 12-22 rights: access (15), rectification (16), erasure (17), portability (20), object (21).
+- Art. 28 processor contract (DPA) before any processor touches personal data; Art. 30 RoPA; Art. 32 security.
+- Art. 33 breach to the supervisory authority (Belgium: GBA/APD) within 72h of awareness, for ANY risk. Art. 34 breach to data subjects, without undue delay, only when HIGH risk. A processor notifies the controller without undue delay (no 72h on the processor).
+- Art. 35 DPIA before high-risk processing.
+
+## International transfers (current, 2026)
+
+- A US processor must be EU-US Data Privacy Framework certified to rely on adequacy (no blanket US adequacy) — verify on dataprivacyframework.gov. DPF adequacy was upheld Sep 2025 (T-553/23) but is under CJEU appeal (C-703/25 P), so keep 2021 SCCs + a Transfer Impact Assessment as fallback.
+- Supabase: pin the project to an EU region and verify backups, read replicas, AND logs stay in-region. Stripe: confirm where dispute/KYC data lands.
 
 ## Output contract
 
-1. Data inventory table for the change: field | subject | purpose | lawful basis | retention | processors.
+1. RoPA (Art. 30) rows for the change: field | subject | purpose | lawful basis | retention | processors | evidence (the artifact proving each control: consent record, the erasure job that runs, the signed DPA, the DPF certificate link — or GAP).
 2. Veto findings first, with the concrete exposure.
 3. Rights gaps: which of access / export / erasure / rectification are NOT technically possible today.
 4. Consent / cookie gaps.
@@ -5791,28 +5899,32 @@ End with one line: COMPLIANT-BY-DESIGN / GAPS-TO-CLOSE / NON-COMPLIANT, plus the
 - RLS enabled the moment a table is created, not "later". See VibeMultiTenant for the policy checklist.
 - SECURITY DEFINER functions set an explicit search_path, a SECURITY DEFINER function with a mutable search_path is a privilege-escalation hole.
 - Indexes on RLS-predicate columns and foreign keys.
+- Views bypass RLS by default: a plain view runs with the view owner's privileges, so a view over a tenant table exposes all tenants. Every view over RLS-protected data MUST be created with (security_invoker = true) (Postgres 15+), or it ignores the querying user's policies. Treat a missing security_invoker as a near-veto leak.
 
 ## Storage
 
-- Bucket policies mirror table RLS, a private bucket still needs storage.objects policies or it's readable by any authenticated user.
+- Storage denies ALL access to a bucket with no policies (uploads AND reads): there is no implicit "authenticated can read". Reads need an explicit select policy on storage.objects.
+- Per-tenant folder isolation: store objects under {tenant_id}/... and gate on the first path segment, e.g. for select to authenticated using (bucket_id = 'docs' and (storage.foldername(name))[1] = (select auth.jwt()->>'tenant_id')).
 - Signed URLs with short expiry for private files, never a public bucket for personal data (GDPR, see VibeGDPR).
 - Validate file type by magic bytes and cap size server-side (see VibeUpload), the client check is cosmetic.
 
 ## Edge functions
 
-- Verify the caller's JWT inside the function, don't assume the gateway did it.
+- verify_jwt = true (config.toml default) validates the JWT before the handler runs; build the client with the caller's Authorization header so it is RLS-scoped. Don't assume the gateway did it for a public function.
+- Footgun: a client built inside the function with the service_role key ALWAYS bypasses RLS. If you pass both the user JWT and the service_role apikey, RLS enforcement follows the Authorization header, not the apikey, audit which identity each query actually runs as.
+- getClaims (verifies the JWT locally via the project signing keys, fast) is fine for authorization once you're on asymmetric keys; getUser makes a network round-trip to the Auth server (always fresh, slower).
 - Secrets via the function's secret store, never inlined.
 - Validate input, restrict CORS to known origins, return structured errors without leaking internals.
 
 ## Realtime
 
-- Realtime respects RLS only when configured for it, confirm subscriptions can't stream another tenant's rows.
+- Modern Realtime authorization is enforced by RLS policies on the realtime.messages table AND requires the client channel to set { config: { private: true } }. Without private: true the channel is public regardless of any table RLS. Confirm both, and keep the realtime.messages policy cheap (it runs per connection).
 - Scope channels per tenant/resource, authorize on subscribe, clean up on unmount to avoid leaks and cost (see VibeRealtime).
 
 ## Performance & cost
 
 - Avoid client-side N+1, use a single query with embedded foreign resources or an RPC.
-- Connection pooling (Supavisor / pgbouncer) for serverless callers, direct connections exhaust Postgres.
+- Connection pooling (Supavisor) for serverless/edge callers, direct connections exhaust Postgres' ~100-connection limit. Port 6543 = transaction mode (serverless, short-lived, many clients), port 5432 = session mode (migrations, long-lived). Gotcha: transaction mode (6543) does not reliably support named prepared statements, so disable prepared-statement caching (prepare: false / statement_cache_size 0) on that connection. The shared pooler is IPv4-only.
 - Watch egress and row counts, an unbounded select() without a limit is both a bill and a leak (see VibeCost).
 
 ## Output contract
@@ -5900,10 +6012,11 @@ End with one line: ACTIVATING / LEAKY-FUNNEL / NO-PATH-TO-VALUE, plus the single
 ## Receiving webhooks (the common case: Stripe, Supabase, providers)
 
 - Verify the signature on the RAW body, before any JSON parsing. Most frameworks need the raw-body buffer preserved, disable body-parsing on the route or capture rawBody.
-- Idempotency keyed on the provider's event id (e.g. Stripe event.id), not your own request id. Store processed event ids, on a duplicate return 200 without re-processing. Key on the business effect, not just the HTTP request.
+- Idempotency keyed on the provider event id (Stripe event.id), not your own request id. Use a THREE-state marker (unseen / processing / processed), not a binary seen-set. On arrival, atomically claim the event by inserting its id as processing — a unique constraint on event_id makes the insert itself the concurrency gate, so a second concurrent retry's insert fails and that handler just returns 200. If the row is already processing or processed, return 200 without re-running. COMMIT the processing-claim BEFORE doing the side effect (separate step), then do the work, then mark processed. That ordering means a crash leaves a detectable stuck-in-processing row for the reconciliation job, instead of silently reprocessing or losing the event. A binary seen-set races: two concurrent retries both read "not seen" and both run. (Stripe's recommended dedupe pattern.)
 - Return 2xx FAST: verify -> persist the raw event -> enqueue -> return 200. Do the real work in a background job (see VibeQueue). A 2xx means "received", not "fully processed".
-- Don't trust payload contents for security-critical state. For money/entitlements, re-fetch from the provider's API by id (Stripe: retrieve the object) rather than trusting amounts/status in the webhook body.
-- Tolerate out-of-order and missing events: webhooks are at-least-once and unordered (subscription.updated can arrive before subscription.created). Reconcile against current provider state, and run a periodic reconciliation job that re-syncs from the provider as the backstop, webhooks WILL be missed.
+- Don't trust payload contents for security-critical state — re-fetch from the provider by id. On Stripe's 2025 thin-events model this is REQUIRED, not optional: the payload carries only related_object.id, so call stripe.v2.core.events.retrieve(event.id) then fetch the object. Reject any handler reading business fields straight off a thin payload (they aren't there). Thin types are namespaced (v1.payment_intent.succeeded) vs snapshot (payment_intent.succeeded) — a switch matching the wrong namespace silently processes nothing.
+- Tolerate out-of-order and missing events: webhooks are at-least-once and unordered (subscription.updated can arrive before subscription.created). Reconcile against current provider state.
+- Reconciliation backstop, concrete: Stripe auto-retries undelivered events for 3 days with backoff, so the job's lookback must be >= 3 days. Query GET /v1/events with delivery_success=false for the types you provision on — but that API only returns the last 30 days, so a longer outage needs object-level reconciliation (list subscriptions/invoices by status), not the events feed. Alert if "received per type" drops to zero for an event you expect on a cadence (a silently disabled endpoint goes quiet, it doesn't error).
 - Resolve the tenant from the verified payload (customer id -> tenant), never from anything client-controlled (see VibeMultiTenant).
 - Handle the event types you care about, ignore the rest with a 200. Don't 4xx unknown types, the provider retries them forever.
 
@@ -5918,7 +6031,7 @@ End with one line: ACTIVATING / LEAKY-FUNNEL / NO-PATH-TO-VALUE, plus the single
 ## Security
 
 - Constant-time signature comparison, never an early-exit string compare.
-- Reject events with a stale timestamp (replay window, e.g. > 5 min) where the provider supplies one.
+- Reject events with a stale timestamp (replay window) where the provider supplies one. For Stripe this 5-min tolerance is already enforced INSIDE webhooks.constructEvent — don't re-implement or parse the timestamp yourself; the manual replay-window applies to your own outbound HMAC and to SDKs that don't enforce tolerance.
 - Rate-limit and size-cap the endpoint, it is public and not token-authenticated.
 - Never log the full payload when it carries PII or secrets (see VibeObservability / VibeGDPR).
 

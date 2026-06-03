@@ -17,7 +17,7 @@ import { listTasks, saveTasks } from "../lib/tasksApi";
 import { savePresets } from "../lib/presetsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
 
-export const SKILLS_VERSION = 10;
+export const SKILLS_VERSION = 11;
 
 const WORKSPACE_COLORS = [
   "#60a5fa",
