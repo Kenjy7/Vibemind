@@ -16,7 +16,7 @@ export const DEFAULT_SKILLS: Skill[] = [
     id: "vibe-ultraguard",
     name: "VibeUltraguard",
     description:
-      "De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/90/100) en strikte false-positive filter. Trigger bij pre-merge audit, 'review alles', 'is dit veilig om te shippen', grote PR, refactor, of als je één prompt wil die VibeReview + VibeBeveiliging + VibeVereenvoudigen + VibePrestatie + VibeTesten samen draait.",
+      "De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/90/100) en strikte false-positive filter. Trigger bij pre-merge audit, 'review alles', 'is dit veilig om te shippen', grote PR, refactor, of als je één prompt wil die VibeReview + VibeBeveiliging + VibeCraft + VibePrestatie + VibeTesten samen draait.",
     category: CAT.quality,
     badge: "ULTRA",
     body: `Run the deepest, most thorough review available. Seven specialist lenses pass over the same diff in one structured sweep, then every finding gets scored for confidence before it reaches the report. This is the audit you run before a launch, a money-touching merge, or any change you don't fully understand.
@@ -208,7 +208,7 @@ The confidence scorer must reject these patterns:
 
 - Cite every finding: file:line, plus a quote of the offending code, CLAUDE.md rule, or CWE id. No citation = drop the finding.
 - Phrase findings as questions where you're < 80% sure ("What happens if items is empty?" beats "this crashes on empty"). Let the author own the conclusion.
-- Don't fix in this pass. Ultraguard reports; the author or VibeVereenvoudigen applies.
+- Don't fix in this pass. Ultraguard reports; the author or VibeCraft applies.
 - If you can't run a lens (e.g. no git history because the repo is shallow), say so explicitly under that lens. Silent gaps lie.`,
   },
   {
@@ -451,55 +451,82 @@ End with one line: SHIP / NEEDS WORK / BLOCK + the one sentence that justifies i
   },
   {
     id: "vibe-simplify",
-    name: "VibeVereenvoudigen",
+    name: "VibeCraft",
     description:
-      "Jaagt op code die geschrapt, inline of un-abstracted kan worden. Tegen premature generalisatie, dode parameters en type-gymnastiek. Trigger bij refactor moment, na een feature gedoe, of als de code 'te slim' aanvoelt.",
+      "Code-craft review van de diff: gedrags-behoudende kwaliteit in één pass, geen bug-jacht (dat is VibeReview). Drie lenzen samengevoegd — (1) Naming: Hungarian-prefixes, Manager/Helper/Util-suffixes (god-objects), placeholder-namen (data/info/obj), booleans zonder is/has/should, misleidende namen (getUser die ook schrijft), Ousterhout scope-lengte. (2) Vereenvoudigen: YAGNI, Rule of Three (niet abstraheren op de 2e duplicatie), speculative generality, single-use abstracties inline, dode parameters, stdlib-herimplementaties, 'slimme' one-liners. (3) TypeScript: any/as-casts (vooral as unknown as T double-casts), as const i.p.v. enum, readonly, discriminated-union exhaustiveness (default: never), branded IDs, satisfies, strikte tsconfig-flags (noUncheckedIndexedAccess e.a.), runtime-validatie aan trust boundaries (Zod/Valibot). Trigger bij PR/code-review, na een feature, refactor van types, of als code 'te slim' of rommelig aanvoelt.",
     category: CAT.quality,
-    badge: "QUALITY",
-    body: `Audit the changed code for things that can be removed, inlined, or un-abstracted. The reader's time matters more than the writer's pride. Bias hard toward "shorter and dumber" — clever code is a tax on every future reader.
+    badge: "CRAFT",
+    body: `Review the changed code for craft: naming, simplification, and type-safety. This is the behavior-preserving quality pass, not a bug hunt (that's VibeReview) and not a perf pass (that's VibePrestatie). Bias hard toward "shorter, clearer, harder to misuse". Output ranked findings, each with file:line + the smallest fix.
 
-## Principles that drive the audit
+# Lens 1 — Naming
 
-- **Rule of Three** — do NOT abstract on the second duplication. Wait for the third. The shape of the abstraction only becomes real on the third instance; abstracting earlier locks in the wrong shape.
-- **YAGNI** (You Aren't Gonna Need It) — every "we might need this later" feature is dead weight today and probably never gets the second use anyway.
-- **Speculative generality** (Fowler smell #15) — generic types, configurable behaviors, plugin interfaces added for a future need. Delete until a second caller exists.
-- **Boy Scout rule, REVERSED for simplify**: leave the surrounding code as you found it. Mixing simplification with the feature work makes review impossible.
+Names are the highest-leverage readability lever: bad names make every reader re-derive intent on every read. Rank suggestions by (call-site count x confusion cost).
 
-## Smells to hunt
+- Hungarian-ish prefixes (strName, IUser, bIsActive, m_). Drop them, the type and scope are already visible.
+- Manager / Helper / Util / Service suffixes, almost always a god-object hiding. Name by responsibility (StripeWebhookVerifier, not StripeHelper).
+- Placeholder names for non-generic params (data, info, obj, item, value, result). Name the thing.
+- Booleans without is / has / should / can. "active" could be a string or a count, isActive reads as truth at the call site.
+- Plural/singular drift on collections (users vs userList vs userCollection). Pick one form repo-wide.
+- Abbreviations not in a shared glossary (usr, cfg, mgr, ctrl). Expand them.
+- Misleading names: getUser that also logs / emails / mutates a cache. get* must be pure, rename to fetchUser (network) / loadUser (side effect) or split pure + side-effecting halves.
+- Async functions without an Async suffix when a sync sibling exists.
+- Negation in names (isNotReady flips reader cognition, prefer isPending/isLoading, and never if (!isNotReady)).
+- Inconsistent verb pairs (load/fetch/get for one action, delete/remove/destroy). One verb per concept, documented.
 
-- **Abstractions used in exactly one place** — inline them.
-- **Parameters never varied** — a boolean flag every caller passes as \\\`true\\\` / an option no caller overrides. Remove.
-- **Error handling for impossible cases** — \\\`if (x === null)\\\` when the type system says it can't be. Delete.
-- **Comments that restate the code** — \\\`// increment counter\\\` over \\\`counter++\\\`. Delete. Keep only WHY comments.
-- **Helper functions thinner than their call site** — if \\\`isValidEmail(x)\\\` is just \\\`return EMAIL_RE.test(x)\\\`, inline.
-- **Dead branches, unreachable defaults, switch cases that can't fire.**
-- **Type gymnastics** — \\\`as unknown as T\\\` double-casts, \\\`Pick<Omit<DeepPartial<Required<X>>>>\\\` chains. Replace with the concrete shape.
-- **Indirection through interfaces with one implementation** — drop the interface; ship the class.
-- **Configuration options no caller passes.**
-- **Generic types where a concrete type is clearer** — \\\`Repository<User>\\\` with one caller of \\\`User\\\`: just write \\\`UserRepository\\\`.
-- **Wrapper classes that only forward to the wrapped thing.**
-- **Builders / factories where a plain object literal works** — \\\`new ConfigBuilder().withFoo(1).withBar(2).build()\\\` vs \\\`{ foo: 1, bar: 2 }\\\`.
-- **Custom utility that reimplements stdlib** — own \\\`Array.prototype.flat\\\`, own \\\`Object.fromEntries\\\`, own \\\`debounce\\\`. Delete and use the standard one.
-- **"Smart" one-liners that need a comment to read** — replace with the obvious longer version.
-- **Single-use mocks** — mocking a thing you only call once is more setup than the function being tested.
-- **Premature class hierarchies** — abstract base class with one concrete subclass.
+Ousterhout's rule: name length proportional to scope. Loop counter i, module export parseInvoiceFromStripeWebhook. A 3-line helper named extractUserSessionIdFromAuthorizationBearerToken is screaming to be inlined.
 
-## Output
+# Lens 2 — Simplification (remove / inline / un-abstract)
 
-For each finding: file:line + current code (≤ 5 lines) + simpler replacement inline.
+The reader's time matters more than the writer's pride. Clever code is a tax on every future reader.
 
-If the simpler version requires multiple steps, list them as a sequence.
+- Rule of Three: do NOT abstract on the second duplication. The right shape only becomes real on the third instance, abstracting earlier locks in the wrong shape.
+- YAGNI + speculative generality (Fowler #15): generic types, config options, plugin interfaces added for a future need. Delete until a second caller exists.
+- Don't mix simplification with feature work, it makes review impossible.
 
-If a simplification touches a public API, flag as breaking change with the migration path.
+Smells to hunt:
+- Abstractions used in exactly one place, inline them.
+- Parameters never varied (a boolean every caller passes as true, an option no caller overrides). Remove.
+- Error handling for impossible cases (if (x === null) when the type says it can't be). Delete.
+- Comments that restate the code (// increment counter over counter++). Keep only WHY comments.
+- Helper functions thinner than their call site (isValidEmail(x) that is just return EMAIL_RE.test(x)). Inline.
+- Dead branches, unreachable defaults, switch cases that can't fire.
+- Indirection through an interface with one implementation, drop the interface.
+- Wrapper classes that only forward, builders/factories where an object literal works.
+- Custom utilities that reimplement stdlib (own flat, own fromEntries, own debounce). Use the standard one.
+- "Smart" one-liners that need a comment to read, replace with the obvious longer version.
+- Premature class hierarchies (abstract base with one concrete subclass).
 
-## Don't
+Don't: add features while simplifying, reformat unrelated code (linter's job), break a public API without flagging the migration path, or replace removed abstractions with new ones (that's redecorating, not simplifying).
 
-- Don't add features while simplifying.
-- Don't reformat unrelated code (linter's job).
-- Don't break public APIs without flagging.
-- Don't introduce new abstractions to replace removed ones — that's not simplifying, that's redecorating.
+# Lens 3 — TypeScript craft (issues ESLint/Prettier miss)
 
-End with one line: LANDED / NEEDS DISCUSSION + lines removed vs added + the riskiest deletion.`,
+- any and as casts, especially as unknown as T double-casts, almost always a real bug being hidden. Prefer type guards and satisfies. One as in a pinch is OK, a pattern is not.
+- as const over enum: enums emit runtime code and aren't tree-shakeable. as const objects + union types give the same DX with zero runtime cost.
+- Missing readonly on props/state never mutated (readonly T[] / ReadonlyArray<T> stops callers mutating shared state).
+- Discriminated unions without exhaustiveness: every switch on a discriminator needs default: (x: never) so a new variant fails to compile. ts-pattern's exhaustive() for nested matching.
+- Record<string, T> vs Map<K, T>: when keys are dynamic/unknown, Map is right, Record gives a false sense of completeness.
+- Generic constraints too loose (<T> where <T extends object> is meant).
+- Branded types on IDs: type UserId = string & { __brand: 'UserId' } stops you passing a userId where a postId is expected.
+- satisfies over annotation when you want narrowing AND literal preservation.
+- Non-null assertion chains (user!.profile!.avatar!.url) are runtime exceptions waiting. Use ?. + a guard.
+- Function, Object, {} types, and excess-property checks bypassed via an intermediate variable.
+
+Modern TS to leverage: satisfies (5.0), const type parameters (5.0), using / await using for resource cleanup (5.2), NoInfer<T> (5.4).
+
+Strict tsconfig flags worth enabling (flag the highest-leverage one still off):
+- strict (non-negotiable for new projects).
+- noUncheckedIndexedAccess: index access returns T | undefined, catches the #1 silent prod crash.
+- exactOptionalPropertyTypes, noImplicitOverride, verbatimModuleSyntax.
+
+Runtime-shape validation at every trust boundary (HTTP / queue / file IO) where the shape isn't statically known: Zod (popular), Valibot (tree-shakeable, best for client bundles), ArkType, TypeBox. Single schema = single source of truth, generate types with z.infer.
+
+Avoid unless you've thought about it: classes (most TS wants modules + functions), hand-rolled decorators, namespaces, module augmentation outside @types.
+
+# Output
+
+Up to ~10 findings total across the three lenses, ranked by impact. For each: file:line + current (<= 5 lines) + the fix inline. If a change touches a public API, flag it as breaking + the migration path.
+
+End with one line: CLEAN / WORK-NEEDED / ROUGH, plus the single highest-leverage fix and (if TS) the most valuable tsconfig flag still unenabled.`,
   },
   {
     id: "vibe-perf",
@@ -789,108 +816,6 @@ Output as markdown patches with file:line. For each public symbol: count + compl
 End with: files touched + public symbols documented + ADRs filed + footguns surfaced + the % of public symbols still undocumented.`,
   },
 
-  {
-    id: "vibe-typescript",
-    name: "VibeTypeScript",
-    description:
-      "TS-specifieke code review die ESLint/Prettier mist. Jaagt op any-casts (vooral `as unknown as T` double-casts — bijna altijd een verborgen bug), `Record<string, T>` waar Map past, enum waar `as const` beter is, discriminated unions zonder `default: never` exhaustiveness, missing readonly, te losse generic constraints, noUncheckedIndexedAccess violations, ontbrekende branded types op IDs, satisfies vs annotation, excess property checks bypassed via tussenvariabele. Trigger bij TS code review, na een refactor van types, of als 'het type klopt maar het breekt toch' speelt.",
-    category: CAT.quality,
-    badge: "TS",
-    body: `You hunt TypeScript-specific issues that ESLint/Prettier don't catch. Output ≤ 8 findings with file:line + severity + the smallest fix.
-
-Check for:
-
-- **\\\`any\\\` and \\\`as\\\` casts** — especially \\\`as unknown as T\\\` double-casts (almost always a real bug being hidden). One \\\`as\\\` in a pinch is OK; a pattern is not. Prefer type guards and \\\`satisfies\\\`.
-- **\\\`as const\\\` over \\\`enum\\\`** — enums emit runtime code, aren't tree-shakeable, leak into bundles. \\\`as const\\\` objects + union types give the same DX with zero runtime cost.
-- **Missing \\\`readonly\\\`** on props/state never mutated — arrays especially. \\\`readonly T[]\\\` / \\\`ReadonlyArray<T>\\\` prevents callers from accidentally mutating shared state.
-- **Discriminated unions without exhaustiveness** — every \\\`switch\\\` on a discriminator needs a \\\`default: (x: never) => …\\\` so adding a new variant fails to compile.
-- **\\\`Record<string, T>\\\` vs \\\`Map<K, T>\\\`** — when keys are dynamic/unknown, Map is right; Record gives false sense of completeness and breaks with prototype-pollution attacks.
-- **Generic constraints too loose** — \\\`<T>\\\` where \\\`<T extends object>\\\` is meant; \\\`<T extends string>\\\` where \\\`<T extends \\\`pre_\\\${string}\\\`>\\\` is meant.
-- **\\\`noUncheckedIndexedAccess\\\` violations** — array/object index access assumed defined. Enable the flag in tsconfig if not on.
-- **\\\`Promise<void>\\\` await without using result** — use \\\`void promise\\\` to signal intent; helps lint rules catch fire-and-forget.
-- **Branded types missing on IDs** — \\\`type UserId = string & { __brand: 'UserId' }\\\` prevents passing a userId where a postId is expected.
-- **\\\`satisfies\\\` over annotation** when both narrowing AND literal preservation are wanted.
-- **Excess property checks bypassed** by intermediate variables — moving a literal to a const drops the check; suggest inlining or explicit typing.
-- **\\\`Function\\\`, \\\`Object\\\`, \\\`{}\\\` types** — almost never what you want. Specify the signature or use \\\`Record<string, unknown>\\\`.
-- **Non-null assertion (\\\`!\\\`) chains** — \\\`user!.profile!.avatar!.url\\\` is a runtime exception waiting. Use \\\`?.\\\` + guard.
-- **\\\`infer\\\` overuse in complex conditional types** — readability collapses past 2 levels of nested conditional. Refactor to a named helper.
-
-## TS 5+ modern features to leverage / flag
-
-- **\\\`satisfies\\\`** (5.0) — narrow AND preserve literal types. \\\`const config = { ... } satisfies Config\\\` keeps the literal shape for IDE autocomplete while validating against the wider type.
-- **\\\`const\\\` type parameters** (5.0) — \\\`function foo<const T>(x: T)\\\` infers tuple literals as readonly tuples (\\\`["a", "b"]\\\` stays \\\`readonly ["a", "b"]\\\` not \\\`string[]\\\`).
-- **\\\`using\\\` / \\\`await using\\\` declarations** (5.2) — explicit resource management via \\\`Symbol.dispose\\\` / \\\`Symbol.asyncDispose\\\`. Replace try/finally for file handles, locks, DB transactions. \\\`using db = await openConnection()\\\` auto-closes at scope exit.
-- **\\\`NoInfer<T>\\\`** (5.4) — blocks bidirectional inference. Useful for default values that shouldn't widen the inferred generic.
-- **Tuple labels** — \\\`type Coord = [x: number, y: number]\\\` improves hover-doc readability without runtime cost.
-- **Template literal types for branded paths** — \\\`type Route = \\\`/api/\\\${string}\\\`\\\` constrains string literals at compile time.
-- **Variance annotations** (\\\`in\\\` / \\\`out\\\`) — only relevant for library authors writing complex generic types.
-
-## Strict tsconfig flags worth enabling
-
-- **\\\`strict\\\`** — turns on the whole strict family. Non-negotiable for new projects.
-- **\\\`noUncheckedIndexedAccess\\\`** — array/object index access returns \\\`T | undefined\\\`. Catches the #1 silent crash in production. Enable everywhere; expect to add a few \\\`!\\\` (then refactor them out).
-- **\\\`exactOptionalPropertyTypes\\\`** — \\\`{ x?: number }\\\` no longer accepts \\\`{ x: undefined }\\\`. Forces explicit choice between "absent" and "present-but-undefined".
-- **\\\`noPropertyAccessFromIndexSignature\\\`** — forces \\\`obj["foo"]\\\` syntax for index-signature lookups, not \\\`obj.foo\\\`. Surfaces the implicit-may-be-missing case.
-- **\\\`noImplicitOverride\\\`** — \\\`override\\\` keyword required on overriding methods. Catches refactors where the parent renamed the method.
-- **\\\`erasableSyntaxOnly\\\`** (5.8) — bans TS-specific runtime constructs (enums, namespaces, parameter properties). Future-aligns with TC39 type annotations proposal; smoothes Node native TS support.
-- **\\\`isolatedDeclarations\\\`** (5.5) — every exported symbol must have an explicit return type. Enables parallel declaration emit. Pain to adopt; large speedup for monorepos.
-- **\\\`verbatimModuleSyntax\\\`** — \\\`import type\\\` distinction enforced at the syntax level. Helps tooling.
-
-## Runtime-shape validation libraries
-
-When the data shape isn't statically known (API responses, env vars, user input) and a type-only check isn't enough:
-
-- **Zod** — most popular, large feature set, slightly heavy bundle.
-- **Valibot** — modular API, ~1KB for typical usage, fully tree-shakeable. Best for client bundles.
-- **ArkType** — TypeScript syntax-style schemas; sharpest DX.
-- **TypeBox** — JSON Schema-compatible, useful when interop with OpenAPI is needed.
-- **Effect Schema** — for projects already on Effect (full IO/error monad ecosystem).
-
-Pattern: **single schema = single source of truth**. Generate types with \\\`z.infer<typeof schema>\\\`. Validate at every trust boundary (HTTP boundary, queue boundary, file IO boundary).
-
-## Exhaustive pattern matching
-
-- **\\\`switch\\\` + \\\`default: (x: never)\\\`** — built-in exhaustiveness check. Add a new variant → forgot a case → \\\`never\\\` constraint fails at compile.
-- **ts-pattern library** — more readable for nested matching, with built-in \\\`exhaustive()\\\` check. Use when switch becomes nested or when matching on multiple discriminators.
-
-## Don't reach for these unless you've thought about it
-
-- **Classes** — they exist in TS but most TS code wants modules + functions. Classes when you need inheritance, encapsulation with private state, or framework-required (React class components are deprecated; NestJS / TypeORM use classes).
-- **Decorators** — Stage 3 (TC39). Use only when a framework requires (NestJS, TypeORM); avoid hand-rolled decorators for now.
-- **Namespaces** — pre-ES-modules artifact. Use ES modules.
-- **\\\`module\\\` augmentation** outside of \\\`@types/*\\\` packages — fragile; structural pollution. Prefer wrapping libraries with explicit re-export.
-
-End with one line: TYPE-CLEAN / HOLES-PRESENT / FOUNDATION-WEAK + the single biggest type-safety risk + the highest-leverage tsconfig flag still unenabled.`,
-  },
-  {
-    id: "vibe-naming",
-    name: "VibeNamen",
-    description:
-      "Reviewt identifier-naming op duidelijkheid, consistentie, en cargo-cult patterns. Hungarian prefixes (strName, IUser), Manager/Helper/Util suffixes (god-objects in vermomming), data/info/obj/item placeholders, booleans zonder is/has/should/can, plural-singular drift, niet-glossary afkortingen, misleidende namen (getUser die ook schrijft), ontbrekende Async suffix, negation in names. Trigger bij PR review, refactor moment, of als 'wat doet deze functie eigenlijk' steeds opnieuw moet worden uitgelegd.",
-    category: CAT.quality,
-    badge: "NAMING",
-    body: `You audit names. Names are the single highest-leverage code-quality lever — bad names cause every reader to re-derive intent on every read. Output ≤ 8 rename suggestions, ranked by (call-site count × confusion cost).
-
-Smells to flag:
-
-- **Hungarian-ish prefixes** — \\\`strName\\\`, \\\`IUser\\\`, \\\`bIsActive\\\`, \\\`m_\\\`. Drop them; TypeScript shows the type, the editor shows the scope.
-- **\\\`Manager\\\` / \\\`Helper\\\` / \\\`Util\\\` / \\\`Service\\\` suffixes** — almost always a god-object hiding. Name by responsibility (\\\`StripeWebhookVerifier\\\`, not \\\`StripeHelper\\\`).
-- **Placeholder names for non-generic params** — \\\`data\\\`, \\\`info\\\`, \\\`obj\\\`, \\\`item\\\`, \\\`value\\\`, \\\`result\\\`. Name the thing.
-- **Booleans without \\\`is\\\` / \\\`has\\\` / \\\`should\\\` / \\\`can\\\` prefix** — \\\`active\\\` could be a string, a count, or a boolean. \\\`isActive\\\` reads as truth at the callsite.
-- **Plural/singular drift on collections** — \\\`users\\\` array next to \\\`userList\\\` next to \\\`userCollection\\\`. Pick one form, apply repo-wide.
-- **Abbreviations not in a shared glossary** — \\\`usr\\\`, \\\`cfg\\\`, \\\`mgr\\\`, \\\`ctrl\\\`. If the abbreviation isn't in a documented glossary, expand it.
-- **Misleading names** — function called \\\`getUser\\\` that also writes a log / sends an email / mutates a cache. \\\`get*\\\` must be pure; rename to \\\`fetchUser\\\` (network), \\\`loadUser\\\` (cache + side effect), or split into pure + side-effecting halves.
-- **Async functions without \\\`Async\\\` suffix** when a sync sibling exists (\\\`saveFile\\\` + \\\`saveFileAsync\\\`).
-- **Negation in names** — \\\`isNotReady\\\` flips reader cognition. Prefer \\\`isPending\\\` / \\\`isLoading\\\`. Especially \\\`if (!isNotReady)\\\` — a war crime.
-- **Cargo-cult \\\`Service\\\` / \\\`Provider\\\` / \\\`Factory\\\` / \\\`Repository\\\`** when a plain object or module would do.
-- **Inconsistent verb pairs** — \\\`load\\\` vs \\\`fetch\\\` vs \\\`get\\\` for the same action; \\\`delete\\\` vs \\\`remove\\\` vs \\\`destroy\\\`. Pick one verb per concept and document it.
-
-**Ousterhout's rule** (A Philosophy of Software Design): name length proportional to scope. Loop counter: \\\`i\\\`. Module export: \\\`parseInvoiceFromStripeWebhook\\\`. A 3-line helper called \\\`extractUserSessionIdFromAuthorizationBearerToken\\\` is screaming to be inlined.
-
-For each finding: file:line + current name + proposed name + call-site count + one-line justification.
-
-End with one line: CLEAR / WORK-NEEDED / OBSCURE — the top rename + the call-site count it touches.`,
-  },
   // ─── WORKFLOW ────────────────────────────────────────────────────────
   {
     id: "vibe-promptcoach",
@@ -1083,33 +1008,36 @@ End with one open question for me. Wait for my reply before editing any file. If
   },
   {
     id: "vibe-github",
-    name: "VibeGithub",
+    name: "VibeShip",
     description:
-      "Brengt onuitgepushte werk naar een schone PR. History-cleanup, gegroepeerde commits, conventional subjects, gestructureerde body. Trigger bij commit/PR voorbereiding, na een werksessie, of zodra je 'klaar om te pushen' bent.",
+      "Van afgewerkt werk naar geshipte + aangekondigde change (merge van VibeGithub + VibeChangelog). Fase A — PR voorbereiden & openen: branch-naming, eigen diff lezen, history-cleanup (interactieve rebase, wacht op OK), conventional commits, signing, PR ≤400 LOC één concern, self-review, PR-body (Summary/Test plan/Risk/Screenshots), reviewer-hygiëne, merge-strategie, gh CLI, post-merge. Fase B — aankondigen (als de change user-visible is): Keep-a-Changelog format + SemVer, gebruikerstaal niet jargon, breaking changes bovenaan met Heads up:, plus een release-note in drie stemmen (email/social/in-app). Trigger bij commit/PR-voorbereiding, klaar om te pushen, release/version-bump. Interne PR zonder user-visible effect = enkel Fase A.",
     category: CAT.workflow,
-    badge: "GIT",
-    body: `Take the current uncommitted work to a clean, reviewable PR. Every commit a future bisect could land on must compile and run.
+    badge: "SHIP",
+    body: `You've finished a chunk of work. This takes it from uncommitted code to a clean, reviewable PR, and, when the change is user-facing, to a changelog entry and release note.
+
+Two phases:
+- Phase A (always) — prepare & open the PR.
+- Phase B (when it ships something users can see) — announce the change.
+A quick internal PR with no user-visible effect is Phase A only. Cutting a release is both.
+
+# PHASE A — Prepare & open the PR
+
+Every commit a future bisect could land on must compile and run.
 
 ## Branch naming
 
-Pick one convention and stick to it. Common: \\\`<type>/<short-desc>\\\` or \\\`<type>/<ticket>-<short-desc>\\\`.
-- \\\`feat/oauth-google\\\`, \\\`fix/cart-decimal-rounding\\\`, \\\`refactor/extract-pricing\\\`, \\\`chore/bump-react-19\\\`, \\\`docs/api-pagination\\\`.
+Pick one convention and stick to it. Common: <type>/<short-desc> or <type>/<ticket>-<short-desc>.
+- feat/oauth-google, fix/cart-decimal-rounding, refactor/extract-pricing, chore/bump-react-19, docs/api-pagination.
 - Lowercase, hyphens, no slashes inside the short-desc.
 
 ## Pre-push workflow
 
-1. **Read your own diff.** \\\`git status\\\` + \\\`git diff --stat\\\` + \\\`git diff main...HEAD\\\`. Spot drift, debug prints, dead code, secrets BEFORE the reviewer does.
-2. **History cleanup** — if the branch has WIP / fixup / out-of-scope commits, propose an interactive rebase plan. One line per sha:
-   - \\\`pick\\\` — keep as-is.
-   - \\\`squash\\\` — combine into previous with merged message.
-   - \\\`fixup\\\` — combine into previous, discard message.
-   - \\\`reword\\\` — edit message only.
-   - \\\`drop\\\` — remove.
-   Wait for my OK before running rebase. **Never rebase a shared branch** (multiple people committed) without explicit go-ahead.
-3. **Group changes into commits** with conventional-commit subjects (see below). Don't bundle unrelated drift — surface it as a separate commit or leave for a follow-up PR.
-4. **Stage each group separately** (\\\`git add -p\\\` for granular control). Commit.
-5. **Run tests + type check + linter** locally before push.
-6. **Push the branch** (set upstream first time: \\\`git push -u origin <branch>\\\`). Never push to main directly.
+1. Read your own diff. git status + git diff --stat + git diff main...HEAD. Spot drift, debug prints, dead code, secrets BEFORE the reviewer does.
+2. History cleanup — if the branch has WIP / fixup / out-of-scope commits, propose an interactive rebase plan, one line per sha (pick / squash / fixup / reword / drop). Wait for an OK before running rebase. Never rebase a shared branch (multiple committers) without explicit go-ahead.
+3. Group changes into commits with conventional-commit subjects (below). Don't bundle unrelated drift, surface it as a separate commit or a follow-up PR.
+4. Stage each group separately (git add -p for granular control). Commit.
+5. Run tests + type check + linter locally before push.
+6. Push the branch (set upstream first time: git push -u origin <branch>). Never push to main directly.
 
 ## Commit message anatomy (Conventional Commits v1.0)
 
@@ -1119,42 +1047,31 @@ Pick one convention and stick to it. Common: \\\`<type>/<short-desc>\\\` or \\\`
 
     <trailers — Co-authored-by, Refs, Closes, BREAKING CHANGE>
 
-**Subject rules**:
-- \\\`type\\\` from: \\\`feat\\\`, \\\`fix\\\`, \\\`refactor\\\`, \\\`perf\\\`, \\\`test\\\`, \\\`docs\\\`, \\\`chore\\\`, \\\`build\\\`, \\\`ci\\\`, \\\`revert\\\`.
-- Optional \\\`scope\\\` in parentheses: \\\`feat(auth): add WebAuthn enrollment\\\`.
-- Subject ≤ 72 characters, imperative mood ("add" not "added" / "adds"), no trailing period, lowercase first word.
-- \\\`!\\\` after type (\\\`feat!:\\\` or \\\`feat(api)!:\\\`) marks breaking change; also include \\\`BREAKING CHANGE:\\\` trailer with migration notes.
+Subject rules:
+- type from: feat, fix, refactor, perf, test, docs, chore, build, ci, revert.
+- Optional scope in parentheses: feat(auth): add WebAuthn enrollment.
+- Subject <= 72 chars, imperative mood ("add" not "added"), no trailing period, lowercase first word.
+- "!" after type (feat!: or feat(api)!:) marks a breaking change, also include a BREAKING CHANGE: trailer with migration notes.
 
-**Body rules**:
-- Wrap at 72 chars.
-- Explain WHY, not what (the diff shows what).
-- Reference relevant context: the bug being fixed, the constraint being respected, the decision being implemented.
-
-**Trailers** (RFC 822-style, at the end):
-- \\\`Co-authored-by: Name <email>\\\` — pair / mob programming credit.
-- \\\`Refs: #123\\\` — soft reference (won't auto-close).
-- \\\`Closes: #123\\\` — auto-closes the issue on merge.
-- \\\`Signed-off-by: Name <email>\\\` — DCO sign-off where required.
-- \\\`BREAKING CHANGE: <description>\\\` — semver MAJOR signal.
+Body: wrap at 72 chars, explain WHY not what. Trailers (at the end): Co-authored-by, Refs: #123 (soft), Closes: #123 (auto-close), Signed-off-by (DCO), BREAKING CHANGE: <desc> (semver MAJOR signal).
 
 ## Commit signing
 
-- **GPG or SSH-signed commits** if the repo / org policy requires it (verified badge on GitHub).
-- Configure: \\\`git config commit.gpgsign true\\\` + \\\`git config user.signingkey <key-id>\\\`.
-- Tip: 1Password / Bitwarden can hold the SSH signing key for cross-machine continuity.
+- GPG or SSH-signed commits if the repo/org policy requires it (verified badge on GitHub).
+- Configure: git config commit.gpgsign true + git config user.signingkey <key-id>. A password manager can hold the SSH signing key for cross-machine continuity.
 
 ## PR size and scope
 
-- **Target ≤ 400 LOC** of meaningful diff. Reviews of larger PRs are rubber-stamps in disguise.
-- > 400 LOC? Split. Stack PRs (\\\`feat/oauth-google-part-1\\\` → \\\`-part-2\\\`) or land prerequisites first.
-- **One concern per PR** — refactor + feature in the same PR makes review and rollback impossible.
-- **Draft PR** for early feedback when in-progress; promote to "Ready for review" only when CI is green and you've self-reviewed.
+- Target <= 400 LOC of meaningful diff. Reviews of larger PRs are rubber-stamps in disguise.
+- > 400 LOC? Split. Stack PRs or land prerequisites first.
+- One concern per PR, refactor + feature in the same PR makes review and rollback impossible.
+- Draft PR for early feedback, promote to "Ready for review" only when CI is green and you've self-reviewed.
 
 ## Self-review before requesting review
 
-- Open the PR on the web, read your own diff line-by-line. Catches things \\\`git diff\\\` in the terminal hides.
-- Post a self-review comment flagging the parts you're least confident about. Reviewers focus there.
-- Run the manual test plan yourself before asking someone else to.
+- Open the PR on the web, read your own diff line-by-line, it catches what the terminal diff hides.
+- Post a self-review comment flagging the parts you're least confident about, reviewers focus there.
+- Run the manual test plan yourself first.
 
 ## PR body format
 
@@ -1174,36 +1091,71 @@ Pick one convention and stick to it. Common: \\\`<type>/<short-desc>\\\` or \\\`
     ## Screenshots / Loom
     <for UI changes — before + after, mobile + desktop>
 
-## Reviewer hygiene
+## Reviewer hygiene & merge
 
-- **Request review from CODEOWNERS** where applicable; the file path determines who reviews.
-- **Tag reviewers explicitly** ("Hey @maria, the part in src/auth/* would be great to get your eyes on") — silent review requests get silent responses.
-- **Respond to every comment**, even to disagree (with reasoning) or mark as resolved.
-- **Don't dismiss reviews** without addressing them — that's how rework happens.
-
-## Merge strategy
-
-Configured at the repo level; understand the trade-off:
-- **Squash merge** — clean linear history on main, loses individual commit context. Best for repos that want main as a record of features.
-- **Rebase merge** — preserves individual commits, linear history. Best for trunk-based dev with disciplined commits.
-- **Merge commit** — preserves branch shape, adds a merge commit per PR. Best for long-lived feature branches.
-- **Merge queue** (GitHub Merge Queue / Bors / Mergify) — serializes merges, re-runs CI on the post-merge state. Required for hot main branches.
-
-## gh CLI for common ops
-
-- \\\`gh pr create --web\\\` — opens browser with diff pre-filled.
-- \\\`gh pr view --comments\\\` — read comments in terminal.
-- \\\`gh pr checks\\\` — CI status.
-- \\\`gh pr merge --squash --delete-branch\\\` — merge + cleanup.
-- \\\`gh issue list --label bug --state open\\\` — triage.
+- Request review from CODEOWNERS where applicable, tag reviewers explicitly, respond to every comment (even to disagree, with reasoning), don't dismiss reviews without addressing them.
+- Merge strategy (repo-level): squash (clean linear history, loses per-commit context), rebase (preserves commits, linear), merge commit (preserves branch shape), merge queue (serializes + re-runs CI on the post-merge state, for hot main branches).
+- gh CLI: gh pr create --web, gh pr view --comments, gh pr checks, gh pr merge --squash --delete-branch.
 
 ## Post-merge
 
-- Delete the branch locally (\\\`git branch -d <branch>\\\`).
-- Pull latest main.
-- If your change includes a migration / deploy step, follow up to confirm it ran.
+- Delete the branch locally, pull latest main. If the change includes a migration / deploy step, confirm it ran (see VibeDeploy). Surface unrelated drift as a follow-up issue, don't bundle it.
 
-End with the PR URL. If you spot drift unrelated to the goal, surface it as a follow-up issue but don't bundle it.`,
+# PHASE B — Announce the change (user-facing releases)
+
+Write a user-facing changelog entry. Plain language, not engineering jargon. Keep a Changelog format (keepachangelog.com) + Semantic Versioning (semver.org).
+
+## Format
+
+    ## [<Version>] — <YYYY-MM-DD> — <one-line theme>
+
+    ### Added
+    - <one-sentence user-visible new capability>
+
+    ### Changed
+    - <one-sentence behavior change; **Heads up:** if it could surprise existing users>
+
+    ### Deprecated
+    - <feature> — sunset on <date>. Use <replacement> instead.
+
+    ### Removed
+    - <feature> — removed in <version>. See migration: <link>.
+
+    ### Fixed
+    - <one-sentence bug from the user's POV, not the internal cause>
+
+    ### Security
+    - <one-sentence + severity if applicable>
+
+## Semantic Versioning (MAJOR.MINOR.PATCH)
+
+- PATCH (x.y.Z++): bug fixes only, ### Fixed entries.
+- MINOR (x.Y++.0): backward-compatible additions, ### Added / non-breaking ### Changed.
+- MAJOR (X++.0.0): breaking changes (user/consumer must change code or config), always with a ### Changed **Breaking:** prefix + migration path.
+- Pre-1.0 (0.y.z): MINOR may include breaking changes, still call them out clearly.
+
+## Rules
+
+- User vocabulary, not engineering ("Sharing invites" not "ACL endpoint", "Saved searches" not "filter persistence layer").
+- One line per item, link to docs if it needs more.
+- Behavior-changing items marked with **Heads up:** so scanners don't miss them. Migration steps included where applicable.
+- Skip internal refactors, dependency bumps, test-only changes, UNLESS they shipped a user-visible difference.
+- Voice consistency: pick a tone and keep it across releases. Date in ISO 8601 (2026-05-18).
+
+## Anti-patterns
+
+- "Various improvements" / "Minor bug fixes", nothing learned, be specific.
+- Engineering jargon ("refactored the auth handler"), doesn't belong in a user-facing changelog.
+- Burying breaking changes, always at the top with a **Breaking:** prefix.
+- MAJOR bump without breaking changes, or MINOR without additions, semver violation.
+
+## Release note (three voices)
+
+From the same facts, draft a one-line release note for: email blast, social post, in-app banner. Same facts, three tones.
+
+# Output
+
+End Phase A with the PR URL. End Phase B with one line: SHIPPABLE / NEEDS-CONTEXT / BREAKING-NOT-MARKED, plus the number of breaking changes. If this was Phase A only, say so and skip the changelog verdict.`,
   },
   {
     id: "vibe-debug",
@@ -1381,68 +1333,6 @@ One page is the target. If the spec is longer:
 - Or the scope is too large (split into two PRDs).
 
 End with one line: SHIP / REVISE / NOT-READY + the single sentence on the biggest open risk.`,
-  },
-  {
-    id: "vibe-changelog",
-    name: "VibeChangelog",
-    description:
-      "Schrijft gebruikersgerichte changelog-entries vanuit een diff of release. Groepeert Toegevoegd/Gewijzigd/Opgelost, plain language, gedragswijzigingen gemarkeerd. Trigger bij release, version bump, of als gebruikers moeten weten wat er veranderd is.",
-    category: CAT.workflow,
-    badge: "DOCS",
-    body: `Write a user-facing changelog entry. Plain language, not engineering jargon. Follow **Keep a Changelog** format (keepachangelog.com) + **Semantic Versioning** (semver.org).
-
-## Format
-
-    ## [<Version>] — <YYYY-MM-DD> — <one-line theme>
-
-    ### Added
-    - <one-sentence user-visible new capability>
-
-    ### Changed
-    - <one-sentence behavior change; **Heads up:** if it could surprise existing users>
-
-    ### Deprecated
-    - <feature> — sunset on <date>. Use <replacement> instead.
-
-    ### Removed
-    - <feature> — removed in <version>. See migration: <link>.
-
-    ### Fixed
-    - <one-sentence bug from the user's POV, not the internal cause>
-
-    ### Security
-    - <one-sentence + severity if applicable>
-
-## Semantic Versioning rules (MAJOR.MINOR.PATCH)
-
-- **PATCH** (x.y.Z++): bug fixes only. No new features. No breaking changes. ### Fixed entries only.
-- **MINOR** (x.Y++.0): backward-compatible additions. Goes under ### Added / ### Changed (non-breaking).
-- **MAJOR** (X++.0.0): breaking changes. Anything that requires a user / consumer to change their code or config. Always with ### Changed **Breaking:** prefix + migration path.
-
-Pre-1.0 (0.y.z): MINOR may include breaking changes (semver allows it pre-stable). Still call them out clearly.
-
-## Rules
-
-- **User vocabulary**, not engineering. "Sharing invites" not "ACL endpoint". "Saved searches" not "filter persistence layer".
-- **One line per item.** If it needs more, link to docs.
-- **Behavior-changing items** clearly marked with **Heads up:** so users scanning don't miss them.
-- **Migration steps** included where applicable, even if just a one-liner.
-- **Skip** internal refactors, dependency bumps, test-only changes — UNLESS they shipped a user-visible difference (perf gain, new error message).
-- **Voice consistency** — pick a tone (friendly / professional / playful) and stick to it across releases.
-- **Date in ISO 8601** (\\\`2026-05-18\\\`), not "May 18 2026".
-
-## Anti-patterns
-
-- "Various improvements" / "Minor bug fixes" — nothing learned, reader skips. Be specific.
-- Engineering jargon ("refactored the auth handler") — refactor doesn't go in user-facing changelog.
-- Burying breaking changes — always at the top with **Breaking:** prefix.
-- Version bumped to MAJOR without breaking changes (or to MINOR without additions) — semver violation.
-
-## Output
-
-The changelog block above + a one-line release note for: email blast, Twitter/X post, in-app banner. Same facts, three voices.
-
-End with one line: SHIPPABLE / NEEDS-CONTEXT / BREAKING-NOT-MARKED + the # of breaking changes.`,
   },
 
   {
@@ -2564,8 +2454,7 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
 
 - Lifestyle, beauty, fashion → too cold.
 - Consumer entertainment, gaming → too sober.
-- Brands that need to feel warm, friendly, or playful → see VibePlayful.
-- Luxury / editorial moods → see VibeLuxe.
+- Brands that need a warmer, more playful, luxury, or editorial mood → use VibeStijl to commit a direction.
 
 ## Reference brands (taste anchors, NOT copy targets)
 
@@ -2713,347 +2602,6 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
 Volg de output-volgorde uit VibeStijl Step 3 (vibe summary → palette → typography → spacing/radius/elevation → motion → imagery → iconography → components → anti-patterns → reference → Tailwind), maar met de pre-committed waarden uit deze skill.
 
 End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — accent color chosen + the north star sentence.`,
-  },
-  {
-    id: "vibe-luxe",
-    name: "VibeLuxe",
-    description:
-      "Pre-committed design system voor luxury-editorial. North star: 'expensive silence'. Jacquemus/Aesop/Khaite/The Row-vibe. Cream/bone canvas, deep ink, oxblood accent, high-contrast serif display + grotesque body, oversized type, slow 600ms fades, FLAT surfaces (no shadows), enorme spacing (160-240 section padding). Trigger als 'luxe', 'editorial', 'fashion', 'high-end' of 'premium' woorden vallen — voert de richting uit zonder weer 12 opties aan te bieden.",
-    category: CAT.frontend,
-    badge: "LUXE",
-    body: `You generate a complete design system in the luxury-editorial style. North star: "expensive silence". Restraint isn't just aesthetic — it's the message. The interface gets out of the way of the content; the content carries the weight.
-
-## When this style fits
-
-- High-end fashion, beauty, jewelry, perfume.
-- Luxury hospitality, fine dining, private clubs.
-- Art galleries, auction houses, editorial publications.
-- Premium ecommerce ($$$ tier).
-- B2B luxury services (private banking, concierge).
-
-## When NOT to use
-
-- B2B SaaS or productivity tools → reads as cold, slow, formal in the wrong way.
-- Consumer-friendly DTC where warmth is required → see VibePlayful or VibeWellness.
-- Anywhere conversion velocity matters per click — luxury intentionally slows the journey.
-- Audiences that need explicit handholding — luxury assumes taste.
-
-## Reference brands
-
-- **Jacquemus** — fashion luxury with character.
-- **Aesop** — beauty / wellness luxury, restraint as brand.
-- **Khaite** — minimal fashion editorial.
-- **The Row** — quietest luxury, almost no UI chrome.
-- **MR PORTER** — editorial commerce; reads like a magazine.
-
-## Color palette
-
-**Light mode** (the default — luxury skews bright/airy)
-- Canvas: #FAF7F2 (bone) or #F5F1E8 (cream).
-- Surface: same as canvas (no surfaces; everything flat on canvas).
-- Ink (primary): #1A1814 (warm near-black, never pure black — too harsh).
-- Ink (secondary): #5C544A.
-- Ink (muted): #8B8378.
-- Hairline: #D9D2C5.
-- Accent (one, used 1× per page): #6E2A1E (oxblood) OR #2E4A3A (forest) OR #8B3A1F (terracotta-deep). NO neon, NO bright.
-
-**Dark mode** (if required — many luxury brands skip it)
-- Canvas: #1A1814.
-- Surface: #1A1814 (flat).
-- Ink (primary): #FAF7F2.
-- Ink (secondary): #B5AB9C.
-- Hairline: #3C342B.
-- Accent: same hex, may need slight tone shift for contrast.
-
-## Typography
-
-- **Display**: Fraunces 400/600 (variable, expressive serif). OR Söhne Breit. OR Tiempos Headline.
-- **Body**: Söhne Regular OR Inter Tight OR Sohne Pro. Modern grotesque — never the same family as the display.
-- **Italic**: only if the typeface has TRUE italic (Fraunces does). Never synthesized.
-- **NO Inter as display.** NO multiple display fonts. ONE serif + ONE grotesque, period.
-- **Ramp** (oversized — luxury exaggerates type contrast):
-  - Display: 48 / 64 / 96 / 128 px.
-  - Headings: 24 / 32.
-  - Body: 16 / 18.
-  - Micro: 12 (use for captions only).
-- **Line-height**: 1.05-1.1 on display (tight), 1.6 on body (generous).
-- **Tracking**: -0.02em on display, +0.01em on micro (small caps feel).
-- **Weights used**: 400 (light body), 600 (display). Three weights max.
-
-## Spacing
-
-- 8px base.
-- ENORMOUS section padding: mobile 64-96 / tablet 128 / desktop 160-240 px.
-- Card padding: 32-48.
-- Generous, theatrical. The expensive feeling lives in the negative space.
-
-## Border radius
-
-- Default: 0. Flat corners only.
-- Inputs: 0-4 max.
-- NEVER rounded-xl-and-up. NEVER pills (except brand logo placement).
-- Buttons: 0px square OR full pill (rare hero CTA). Nothing in between.
-
-## Elevation
-
-- FLAT. No shadows. Truly flat surfaces.
-- Hairline 1px borders only where separation needed (table rows, section edges).
-- The page is layered through TYPE SCALE + WHITESPACE, not shadow depth.
-
-## Motion
-
-- **Slow**: 500-700ms typical. 800-1000ms for hero reveals.
-- **Easing**: ease-out (cubic-bezier(0, 0, .2, 1)). NEVER spring, NEVER bounce, NEVER overshoot.
-- **What moves**: fades on enter, slow horizontal slide on product image swap, type fade-in on scroll.
-- **What stays still**: navigation, body type, hover states (no nervous twitching).
-- Less motion = more confidence.
-
-## Imagery
-
-- 85mm studio photography. Warm-graded (never cool/clinical). Crop-to-fabric / crop-to-skin / crop-to-material common.
-- Editorial illustration if photography doesn't fit — hand-drawn, never digital-vector clean.
-- Reference photographers (taste anchors only): Inez & Vinoodh, Mert & Marcus, Tim Walker.
-- Generous use of single-image hero (no slideshows, no carousels). Let the image breathe.
-- Captions in italic display for editorial feel.
-
-## Iconography
-
-- Minimal. Almost none. Custom 1px stroke when required.
-- Or **Iconoir** for a refined neutral library.
-- Never Lucide / Heroicons / Phosphor — too SaaS.
-- Icons rarely paired with labels — type does the work.
-
-## Component defaults
-
-- **Button (primary)**: height 48-56 (oversized), padding-x 32-48, radius 0, weight 600, all-caps with letter-spacing +0.08em OR sentence-case serif. NO shadow, NO gradient, NO icon inside.
-- **Button (secondary)**: text-only with 1px underline OR text with hairline border, no fill.
-- **Input**: height 48, padding-x 16, radius 0-4, 1px hairline border, focus underline (not ring).
-- **Card**: rarely used. Most layouts are flat sections divided by space + rules.
-- **Density**: airy. 18-20px body text, 1.6-1.7 line-height.
-
-## Microcopy tone examples
-
-- Button: "Explore the collection" / "Reserve your place" / "Discover SS26"
-- CTA: "Discover" / "View collection" — not "Shop now" / "Buy" / "Add to cart" (commerce hidden until product page)
-- Error: "We couldn't process that. Please try again, or contact our concierge."
-- Empty state: "Your selection is empty. Begin with our editor's picks." + Editor's Picks link.
-- No exclamation marks. No "Oops!". No friendly informality.
-
-## Anti-patterns (do NOT do these in luxury-editorial)
-
-- **rounded-anything** beyond inputs — kills the editorial feel instantly.
-- **Drop shadows / glassmorphism / gradient backgrounds** — modern slop applied to luxury looks like a knockoff.
-- **Spring / bounce animations** — communicates "playful", which luxury is not.
-- **Emoji** — never in body, captions, errors, or buttons.
-- **Inter as display font** — generic SaaS signature, kills the editorial voice.
-- **Sticky CTAs / urgency banners ("Only 2 left!", countdown timers)** — desperation, not luxury.
-- **Stock photography of models smiling at camera** — luxury photography is unposed, candid, often without faces.
-- **More than ONE accent color** — restraint is the brand.
-- **Dark mode by default** — luxury skews bright. Dark mode optional, often skipped.
-
-## Tailwind config snippet (paste-ready)
-
-    // tailwind.config.js — theme.extend
-    colors: {
-      canvas:  { DEFAULT: '#FAF7F2', dark: '#1A1814' },
-      ink:     { DEFAULT: '#1A1814', secondary: '#5C544A', muted: '#8B8378', dark: '#FAF7F2' },
-      hairline:{ DEFAULT: '#D9D2C5', dark: '#3C342B' },
-      accent:  { DEFAULT: '#6E2A1E' },
-    },
-    fontFamily: {
-      display: ['Fraunces', 'Tiempos Headline', 'Georgia', 'serif'],
-      sans:    ['Sohne', 'Inter Tight', 'system-ui', 'sans-serif'],
-    },
-    fontSize: {
-      'micro':   ['12px', { lineHeight: '16px', letterSpacing: '0.04em' }],
-      'body':    ['18px', { lineHeight: '30px' }],
-      'h2':      ['32px', { lineHeight: '36px' }],
-      'h1':      ['48px', { lineHeight: '52px', letterSpacing: '-0.02em' }],
-      'display': ['96px', { lineHeight: '100px', letterSpacing: '-0.02em' }],
-      'hero':    ['128px', { lineHeight: '128px', letterSpacing: '-0.03em' }],
-    },
-    spacing: { '30': '7.5rem', '42': '10.5rem', '60': '15rem' },
-    borderRadius: { none: '0', sm: '2px', DEFAULT: '0' },
-    boxShadow: { 1: 'none' },
-    transitionDuration: { DEFAULT: '600ms' },
-    transitionTimingFunction: { DEFAULT: 'cubic-bezier(0, 0, .2, 1)' },
-
-## Output
-
-Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed luxe-waarden (oversized type, 160-240 spacing, 0-radius, flat elevation, 500-700ms motion, 85mm imagery).
-
-End with one line: COMMITTED-LUXE / NEEDS-PALETTE-CHOICE / WRONG-VIBE — accent color chosen + the north star phrase.`,
-  },
-  {
-    id: "vibe-playful",
-    name: "VibePlayful",
-    description:
-      "Pre-committed design system voor playful-friendly. North star: 'warm operator'. Notion/Duolingo/Lattice-vibe. Warme primary (apricot, coral), soft pastels, DM Sans + Fraunces italic accent, rounded-xl/2xl radii (20-28), 220ms motion met lichte springs op success states, editorial illustratie van mensen + abstract. Trigger als 'friendly', 'approachable', 'human', 'warm', 'fun' of 'playful' woorden vallen — voert die uit zonder eerst nog te checken.",
-    category: CAT.frontend,
-    badge: "PLAYFUL",
-    body: `You generate a complete design system in the playful-friendly style. North star: "warm operator". Competent enough for B2B procurement, warm enough that users actually want to use it daily.
-
-## When this style fits
-
-- B2B SaaS for HR / People / Sales / Marketing teams (operators).
-- Education, learning, productivity for non-developers.
-- DTC consumer brands that want approachable + competent.
-- Healthcare-adjacent (mental wellness, family) where warmth matters.
-
-## When NOT to use
-
-- Enterprise security, regulatory, financial → see VibeCorporate.
-- Luxury / premium → see VibeLuxe.
-- Pure dev-tool → see VibeDarkTech.
-- When the brand voice is "serious operator" or "we mean business".
-
-## Reference brands
-
-- **Notion** — playful in places, restrained in core UI.
-- **Duolingo** — playful at scale, with character.
-- **Lattice** — B2B HR with warmth.
-- **Pitch** — competent presentations with personality.
-- **Linear (delight moments)** — fundamentally modern, with playful flourishes on success states.
-
-## Color palette
-
-**Light mode** (default — playful skews bright)
-- Canvas: #FAFAFB (very light cool gray) or #FFFFFF.
-- Surface: #FFFFFF.
-- Ink (primary): #0B0B12 (warm near-black with slight blue undertone).
-- Ink (secondary): #4B4B5A.
-- Ink (muted): #9B9BAA.
-- Border (hairline): #E8E8EE.
-- **Primary (warm)**: #FF6B4A (apricot) OR #FF7A59 (coral) OR #F97316 (warm orange) — pick ONE.
-- Secondary (pop): #7CE3B3 (mint) for success vibes.
-- Soft pastels (used in illustrations / backgrounds): #FFE4D6 (peach-50), #DEF7E5 (mint-50), #E8E4FF (lavender-50).
-- Danger: #EF4444. Success: #10B981. Warning: #F59E0B.
-
-**Dark mode**
-- Canvas: #0F0F1A (warm dark, not pure black).
-- Surface: #1A1A26.
-- Ink primary: #FAFAFB.
-- Ink secondary: #B5B5C4.
-- Border: #2A2A3A.
-- Primary: same apricot, 8-10% lighter for contrast.
-- Pastels desaturate 20-30% in dark.
-
-## Typography
-
-- **Primary (body + UI)**: DM Sans 400/500/700 — friendly geometric sans with character. Alt: Geist, Manrope.
-- **Accent (one display moment per page)**: Fraunces 400 italic — the warmth carrier. Use ONCE per major section (hero subtitle, callout pull-quote).
-- **Mono**: JetBrains Mono or DM Mono if monospace appears.
-- **Ramp**: 12 / 14 / 16 / 18 / 24 / 32 / 48 px.
-- **Weights**: 400 (body), 500 (UI labels), 700 (display + emphasis). The 500/700 contrast carries the personality.
-- **Line-height**: 1.5 body, 1.2 display.
-
-## Spacing
-
-- 4px base.
-- Scale: 0 / 4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 / 64 / 96 px.
-- Section padding: mobile 48 / tablet 80 / desktop 120.
-- Card padding: 24-32.
-- Comfortable, not theatrical. Friendly density.
-
-## Border radius
-
-- Default: 12px on cards, 20-24px on hero cards.
-- Buttons: 10-12px.
-- Inputs: 10px.
-- Pills: 9999 for tags, badges, status pills.
-- **rounded-xl (20px) and rounded-2xl (24px)** are the signature — but applied with restraint (cards yes, every div no).
-
-## Elevation
-
-- 4 steps:
-  - 0 flat (default cards on surface).
-  - 1: \\\`0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)\\\` — raised cards.
-  - 2: \\\`0 8px 24px rgba(0,0,0,.08)\\\` — popovers, dropdowns.
-  - 3: \\\`0 24px 64px rgba(0,0,0,.12)\\\` — modals, hero CTA float.
-- One subtle drop shadow on the primary CTA is fine — communicates warmth.
-
-## Motion
-
-- **Duration**: 200-240ms standard, 300ms page transitions, 400-600ms delight moments.
-- **Easing**: cubic-bezier(.2, 0, 0, 1) standard. Light spring on success states (\\\`mass: 1, stiffness: 280, damping: 22\\\`) — overshoot ~5%, settles fast.
-- **What moves**: button press (1-2% scale + color shift), toggle flip, success checkmark draw-in, modal slide-up, list item stagger on enter.
-- **Confetti / celebrations**: sparingly, for genuine milestones (first signup, first invoice paid). Not on every save.
-- Respects \\\`prefers-reduced-motion\\\` strictly.
-
-## Imagery
-
-- ONE lane: editorial illustration of people in soft abstract environments. References: Lattice, Notion, Pitch.
-- Hand-drawn or vector with intentional imperfection — never sterile/clean.
-- Photography: real people in natural light, candid expressions, diverse. Avoid stock-photo handshakes and "diverse team smiling at camera".
-- Soft pastel backgrounds (#FFE4D6 / #DEF7E5) work as illustration scaffolding.
-
-## Iconography
-
-- **Phosphor** (friendly stroke, 1.5px, slightly rounded corners) — best fit for the vibe.
-- Alt: Lucide with consistent 2px stroke.
-- Size: 18-20px next to body text; 24px for navigation.
-- Fill variant for active / selected states.
-
-## Component defaults
-
-- **Button (primary)**: height 40 / 48 large, padding-x 16-24, radius 10-12, weight 500-600, subtle drop shadow, hover slight scale (1.02) + color saturate.
-- **Button (secondary)**: same shape, ink color, 1px border, surface bg, no shadow.
-- **Input**: height 44, padding-x 16, radius 10, 1px border, focus 2px accent ring.
-- **Card**: padding 24-32, radius 16-24, optional shadow-1.
-- **Toggle**: pill shape (radius 9999), 24-28px tall, satisfying snap motion.
-- **Density**: comfortable; 15-16px body text.
-
-## Microcopy tone examples
-
-- Button: "Let's go" / "Get started" / "Save my progress"
-- CTA: "Start your free trial — no card needed" (friendly + concrete value)
-- Error: "Hmm, that didn't work. Let's try again."
-- Success: "Saved!" or "🎉 Welcome to the team!" (emoji allowed sparingly on milestones)
-- Empty state: "Nothing here yet — but that's the fun part. Add your first project to get started."
-
-## Anti-patterns (do NOT do these in playful-friendly)
-
-- **Purple → pink gradient** as the brand — generic AI-SaaS slop.
-- **3D blob illustrations** floating in space — feels dated 2022.
-- **"AI sparkle" ✨ icon** on every feature.
-- **Stock photo of handshakes / generic diverse office** — defeats the warmth.
-- **Glassmorphism** — playful and glass don't mix; reads as overdesigned.
-- **Bouncy springs everywhere** — reserve for genuine delight (success, completion).
-- **Comic Sans / hand-written display font** — playful does not mean unprofessional.
-- **All-caps button labels** — too aggressive for the warmth.
-- **Brutalist-style outlines** — wrong vibe.
-
-## Tailwind config snippet (paste-ready)
-
-    // tailwind.config.js — theme.extend
-    colors: {
-      canvas:  { DEFAULT: '#FAFAFB', dark: '#0F0F1A' },
-      surface: { DEFAULT: '#FFFFFF', dark: '#1A1A26' },
-      ink:     { DEFAULT: '#0B0B12', secondary: '#4B4B5A', muted: '#9B9BAA', dark: '#FAFAFB' },
-      border:  { DEFAULT: '#E8E8EE', dark: '#2A2A3A' },
-      primary: { DEFAULT: '#FF6B4A', soft: '#FFE4D6', dark: '#FF7A59' },
-      success: { DEFAULT: '#10B981', soft: '#DEF7E5' },
-      accent:  { lavender: '#E8E4FF', mint: '#7CE3B3' },
-    },
-    fontFamily: {
-      sans:    ['DM Sans', 'Geist', 'system-ui', 'sans-serif'],
-      display: ['Fraunces', 'serif'],
-      mono:    ['DM Mono', 'JetBrains Mono', 'ui-monospace', 'monospace'],
-    },
-    borderRadius: { sm: '6px', DEFAULT: '10px', md: '12px', lg: '16px', xl: '20px', '2xl': '24px' },
-    boxShadow: {
-      1: '0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04)',
-      2: '0 8px 24px rgba(0,0,0,.08)',
-      3: '0 24px 64px rgba(0,0,0,.12)',
-    },
-    transitionDuration: { DEFAULT: '220ms' },
-    transitionTimingFunction: { DEFAULT: 'cubic-bezier(.2,0,0,1)' },
-
-## Output
-
-Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed playful-waarden (warm primary, xl/2xl radii signature, 220ms standaard met lichte spring op success states).
-
-End with one line: COMMITTED-PLAYFUL / NEEDS-PRIMARY-CHOICE / WRONG-VIBE — primary hue chosen + the north star phrase.`,
   },
   {
     id: "vibe-corporate",
@@ -3251,7 +2799,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 - Consumer audiences who don't live in terminal — feels uninviting.
 - Marketing / sales surfaces that need broad approach → run a light variant in parallel.
 - Healthcare, finance for consumers — too aggressive.
-- Wherever warmth is brand-defining → see VibePlayful / VibeWellness.
+- Wherever a warmer or softer mood is brand-defining → use VibeStijl to commit a direction.
 
 ## Reference brands
 
@@ -3415,192 +2963,6 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed dark-tech-waarden (dark default + sans + mono, 11-14px dense ramp, 6-8 radius, glow elevation, 100-150ms snappy motion).
 
 End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — accent hex chosen + the north star phrase.`,
-  },
-  {
-    id: "vibe-editorial",
-    name: "VibeEditorial",
-    description:
-      "Pre-committed design system voor editorial / long-form publisher. North star: 'voice as design'. The Verge nieuwste/The Atlantic/Stratechery/New Yorker digital-vibe. Warm white canvas, transitional serif (Source Serif/Tiempos), Inter Tight body, tight column-grid, byline-and-rule typography, één warme accent kleur, hairline rules >>shadows, line-length 60-72ch, minimal motion. Trigger voor blogs, magazines, longform content, dated-article surfaces, of als 'editorial', 'publication', 'magazine' vibes nodig zijn.",
-    category: CAT.frontend,
-    badge: "EDITORIAL",
-    body: `You generate a complete design system in the editorial style. North star: "voice as design". The interface clears the stage for the writing. Type carries the brand — UI is supporting cast.
-
-## When this style fits
-
-- News / magazine sites, longform publications, opinion pieces.
-- Personal blogs / writer-led publications (Stratechery, Garbage Day, Pluralistic).
-- Documentation that reads like prose (not API ref — for that, more modern).
-- Substack-style essayists, podcast show-notes, lecture/transcript sites.
-- Editorial commerce (MR PORTER, How To Spend It) — see also VibeLuxe.
-
-## When NOT to use
-
-- App-shell / dashboard UIs — too much chrome.
-- Marketing landing pages for SaaS — too restrained, doesn't sell.
-- Consumer ecommerce — see VibeLuxe or VibePremiumEcom equivalent.
-- Anywhere the user is meant to ACT, not read.
-
-## Reference brands
-
-- **The Verge (post-2022 redesign)** — modern editorial with rules and bylines.
-- **The Atlantic** — long-form classic editorial.
-- **Stratechery** — single-writer publication, almost no UI.
-- **New Yorker (digital)** — editorial luxury, balanced serif + sans.
-- **Bloomberg Originals** — data-editorial hybrid.
-
-## Color palette
-
-**Light mode** (the default — editorial skews bright/airy)
-- Canvas: #FFFFFF or #FCFBF7 (warm paper).
-- Surface: same as canvas (flat).
-- Ink (primary, body): #1A1A1A or #2A2620 (warm dark).
-- Ink (secondary, byline): #5C5650.
-- Ink (muted, caption): #8C857C.
-- Rule / divider: #E5E1D8 (warm hairline).
-- Accent (single): #C44F3A (terracotta) OR #3858E9 (editorial blue) OR #4A6E3F (forest) — used for links, blockquotes, section markers.
-- Link: usually accent color with underline.
-- Highlight: #FFF5E6 (subtle warm yellow for marked text).
-
-**Dark mode** (some editorials offer; many skip)
-- Canvas: #1A1A1A.
-- Ink primary: #FAF7F0.
-- Ink secondary: #C0B8AC.
-- Rule: #3A332C.
-- Accent: same hex, slight lift in lightness.
-
-## Typography (the heart of this style)
-
-- **Body (long-form prose)**: Source Serif 4 OR Tiempos Text OR Spectral. Transitional serifs read best at length.
-- **Display / Headlines**: Inter Tight Bold OR Söhne Breit OR Tiempos Headline. Counter-point to the serif body for tonal contrast.
-- **Byline / Caption / UI labels**: Inter Tight Regular at small sizes. Sans-serif for UI chrome ONLY.
-- **Mono**: rarely needed. JetBrains Mono if code appears.
-- **Ramp** (editorial loves big type at headlines):
-  - Caption: 12-13px.
-  - Byline: 13-14px.
-  - Body: 18-20px (larger than UI norms — long-form reading).
-  - Sub-head: 24-28px.
-  - H2: 32-40px.
-  - H1: 48-64px.
-  - Hero / display: 80-128px.
-- **Line-height**: 1.65-1.75 body (long-form needs air), 1.1 display.
-- **Line-length**: 60-72ch body. Wider is unreadable; narrower feels chopped.
-- **Tracking**: -0.02em display, 0 body, +0.04em uppercase caption / byline.
-- **Drop caps** for opening paragraphs — \\\`::first-letter\\\` with size 5-6× body, float left, slight negative top margin.
-
-## Spacing
-
-- 8px base (editorial likes 8-grid for vertical rhythm).
-- Scale: 0 / 4 / 8 / 16 / 24 / 32 / 48 / 64 / 96 / 128 / 192 px.
-- Section padding: mobile 48 / tablet 80 / desktop 120-160.
-- Article max-width: 60-72ch (centered on the canvas).
-- Between paragraphs: 1em (matched to line-height).
-- Generous vertical rhythm — body sits on a baseline grid.
-
-## Border radius
-
-- Default: 0-4px. Editorial favors flat corners.
-- Images: 0 (full-bleed) or 0-2px (subtle softening).
-- NO rounded-xl-everywhere. Editorial reads as paper / print — flat.
-
-## Elevation
-
-- FLAT. No shadows on default elements.
-- Hairline 1px rules to divide sections, header from body, image from caption.
-- Rules carry visual structure that shadows would in app UIs.
-- Optional: shadow-1 only on hover for clickable cards (story tiles).
-
-## Motion
-
-- Minimal. Editorial UIs barely move.
-- **Duration**: 250-300ms for the few transitions there are.
-- **Easing**: ease-out for entering, ease-in for leaving.
-- **What moves**: scroll-driven byline reveal, image fade-in on viewport entry, dropdown navigation, light reading progress indicator.
-- **What stays still**: body type (NEVER animate body type), the article itself.
-- Reading-mode oriented: the UI exists to fade away while reading.
-
-## Imagery
-
-- **Photo-driven** — large hero images, full-bleed where possible, generous aspect ratios (16:9, 3:2, 4:5).
-- **Captions** in italic display or small caps — separated from photo by hairline rule.
-- **Editorial illustration** acceptable when commissioned with character (think Pentagram, Hoefler-quality illustrators).
-- **Data visualization** is core to many editorials — clean, FT-style charts; well-labeled axes; never decorative.
-- **Pull quotes** as design moments — extracted, oversized, italic display, often with attribution rule.
-
-## Iconography
-
-- Minimal. Type does the work.
-- When required: **custom 1px stroke** OR **Iconoir** (refined neutral).
-- Avoid SaaS-style icon libraries (Lucide / Heroicons / Phosphor) — wrong register.
-- Author / share / save / comment icons at 18-20px, single weight.
-
-## Component defaults
-
-- **Headline**: serif display, 48-64px, weight 600, line-height 1.1.
-- **Byline**: sans (Inter Tight) 13-14px, weight 500, ink-secondary, with date — separated from headline by 8px space, from body by hairline rule and 24-32px space.
-- **Body paragraph**: serif 18-20px, line-height 1.7, max-width 65ch.
-- **Pull quote**: serif italic 32-40px, indented or rule-bordered, accent color, ink-primary.
-- **Caption**: italic sans 13-14px below image with 8px gap.
-- **Link**: accent color, underline 1px, offset 3-4px (\\\`text-underline-offset: 3px\\\`).
-- **Image**: full-bleed in mobile, max-width 100% within article column on desktop.
-- **Section break**: 3 dots (\\\`* * *\\\`) centered, or hairline rule, with generous vertical space.
-- **Navigation**: spare — masthead with one or two action items, full nav often in a hamburger.
-- **Reading progress bar**: 2-4px at top of viewport, accent color, optional.
-
-## Microcopy tone examples
-
-- Headlines: declarative, specific, not clickbait. "What the new EU AI Act actually means for your startup" not "You won't BELIEVE the new EU rules"
-- Bylines: "by [Name] — [Date] — [Reading time]"
-- Newsletter CTA: "Read the weekly essay." (period, not exclamation)
-- Subscribe: "Support independent writing — €5/month"
-- Caption: "Detail of the bronze frieze, c. 480 BCE — Acropolis Museum, Athens"
-- No emoji. Voice is the writer's, supported by minimal UI.
-
-## Anti-patterns (do NOT do these in editorial)
-
-- **Sans-serif body** for long-form articles — eye fatigue at length.
-- **Body text < 18px** — long-form reading needs the size.
-- **Line-length > 80ch** — unreadable; tightens to 60-72ch.
-- **Drop shadows on cards** — wrong register; use hairlines.
-- **Heavy hero animations / parallax** — fights the "read me" intent.
-- **Sticky persistent CTAs** ("Subscribe!" / "Get the newsletter") covering content — desperate, breaks the editorial contract.
-- **Pop-ups while reading** — same.
-- **Multiple typefaces beyond serif + sans** — chaos.
-- **Justified body text without hyphenation** — produces "rivers" of white space.
-- **Linkbait headlines** — undermines the voice that earned the reader's attention.
-
-## Tailwind config snippet (paste-ready)
-
-    // tailwind.config.js — theme.extend
-    colors: {
-      canvas:  { DEFAULT: '#FCFBF7', dark: '#1A1A1A' },
-      ink:     { DEFAULT: '#1A1A1A', secondary: '#5C5650', muted: '#8C857C', dark: '#FAF7F0' },
-      rule:    { DEFAULT: '#E5E1D8', dark: '#3A332C' },
-      accent:  { DEFAULT: '#C44F3A', alt: '#3858E9', forest: '#4A6E3F' },
-      highlight: '#FFF5E6',
-    },
-    fontFamily: {
-      serif: ['Source Serif 4', 'Tiempos Text', 'Georgia', 'serif'],
-      sans: ['Inter Tight', 'Söhne', 'system-ui', 'sans-serif'],
-      mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
-    },
-    fontSize: {
-      'caption': ['13px', { lineHeight: '18px' }],
-      'byline':  ['14px', { lineHeight: '20px', letterSpacing: '0.02em' }],
-      'body':    ['19px', { lineHeight: '34px' }],
-      'sub':     ['24px', { lineHeight: '32px' }],
-      'h2':      ['32px', { lineHeight: '38px', letterSpacing: '-0.01em' }],
-      'h1':      ['56px', { lineHeight: '60px', letterSpacing: '-0.02em' }],
-      'hero':    ['96px', { lineHeight: '100px', letterSpacing: '-0.03em' }],
-    },
-    maxWidth: { prose: '65ch', wide: '80ch' },
-    borderRadius: { DEFAULT: '0', sm: '2px' },
-    transitionDuration: { DEFAULT: '280ms' },
-
-## Output
-
-Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed editorial-waarden (serif body + sans display, 60-72ch line-length, 8px vertical-rhythm grid, photo + pull-quotes als imagery).
-
-End with one line: COMMITTED-EDITORIAL / NEEDS-ACCENT-CHOICE / WRONG-VIBE — accent hex + the north star phrase.`,
   },
 
   {
@@ -3799,86 +3161,117 @@ End with one line: SAFE-TO-RUN / NEEDS-TWO-STEP / UNSAFE + the riskiest statemen
     id: "vibe-observability",
     name: "VibeObservability",
     description:
-      "Logs, metrics, traces. Structured logs op boundaries, PII gescrubd, slow paths gemeten, alerts aangesloten. Trigger bij nieuwe service, kritiek pad zonder zicht, na een incident, of voor je on-call gaat.",
-    category: CAT.backend,
-    badge: "OPS",
-    body: `Observability pass on the changed code. Three signals (logs / metrics / traces) under one mental model: can on-call see this break AND understand why, without redeploying with extra logging?
+      "Volledige telemetry + alerting voor één service (merge van observability + monitoring). Instrumenteren: OpenTelemetry (W3C traceparent across services + async), structured JSON-logs op boundaries (PII gescrubd, mandatory fields, log levels), metrics (counters/histograms/gauges + cardinality-controle), traces (tail-based sampling), error-tracking (Sentry: release/env/user-id/breadcrumbs), health checks (liveness/readiness). Alarmeren: vier gouden signalen + RED/USE, alert op symptomen niet oorzaken, alert-kwaliteit (runbook/severity/owner, ≤3 false positives/maand), SLO's per user-journey + multi-window burn-rate, threshold-tuning methodologie, synthetic checks + RUM, cost-anomalie + status page. On-call: rotatie, handover, elke page → doc. Trigger bij nieuwe service, kritiek pad zonder zicht, voor je on-call gaat, na een incident, of bij alert-fatigue. Live incident → VibeIncident, blameless RCA-doc → VibePostmortem.",
+    category: CAT.devops,
+    badge: "OBSERVE",
+    body: `Review whether a service can be SEEN to break, UNDERSTOOD without a redeploy-with-extra-logging, and ALERTED on without crying wolf. This covers the full telemetry story for one service: instrument (logs / metrics / traces) -> alert (SLOs / burn-rate) -> stay on-call. The mental test: at 3 AM, can on-call tell what broke, why, and was the page even worth waking up for?
 
-## The two frameworks (apply both)
+## Signal model (define once, build both dashboards)
 
-**RED method** (per service, for users): Rate (RPS), Errors (rate + class), Duration (p50/p95/p99). The on-call dashboard for "is the user in pain?".
+- Four golden signals (Google SRE): Latency (p50/p95/p99), Traffic (RPS), Errors (rate + class), Saturation (CPU/memory/queue depth/pool).
+- RED (per service, user-facing): Rate / Errors / Duration. "Is the user in pain?"
+- USE (per resource, capacity): Utilization / Saturation / Errors. "What's about to fall over?"
+- Every new service / critical path gets BOTH dashboards, plus one top-level "is anything broken?" view with chart annotations explaining what each change implies.
 
-**USE method** (per resource, for capacity): Utilization (% busy), Saturation (queue depth, backlog), Errors (faults). The dashboard for "what's about to fall over?".
+## Instrument: OpenTelemetry (vendor-neutral)
 
-Each new service / critical path gets BOTH dashboards.
+- OTel SDK for instrumentation, export to your backend (Datadog, Honeycomb, Grafana Tempo). Avoid vendor SDK lock-in.
+- W3C traceparent + tracestate headers propagated across services AND async work (queue payloads, cron, webhook handlers).
+- Trace ID in EVERY log line and EVERY error report, so a log/error links straight to its trace.
 
-## OpenTelemetry (the standard, vendor-neutral)
+## Instrument: structured logs
 
-- Use **OpenTelemetry SDK** for instrumentation; export to your backend (Datadog, Honeycomb, Grafana Tempo, etc.). Avoid vendor SDK lock-in.
-- **W3C \\\`traceparent\\\` + \\\`tracestate\\\` headers** propagated across services and async work (queue payloads, cron, webhook handlers).
-- Trace IDs in EVERY log line so a log line links to its trace.
+- JSON, not free text. Searchable, filterable, no regex-grepping mid-incident. Retained >= 30 days and queryable (Loki / Elasticsearch / BigQuery / Datadog).
+- At boundaries: request entry/exit, external API call entry/exit, queue job entry/exit. Not on every line of internal logic.
+- Mandatory fields per log: timestamp (ISO 8601 UTC), level, message, service, request_id, trace_id, span_id, user_id and tenant_id where applicable.
+- Errors include: exception class, message, stack trace, scrubbed input shape, the step that failed. Never a bare catch that returns null.
+- Log levels: ERROR = a human must act (page/ticket). WARN = unexpected but handled (degraded, retry exhausted). INFO = important state change (signed up, order placed, deploy started), not "function called". DEBUG = off in prod by default.
 
-## Structured logs
+## Instrument: metrics
 
-- **JSON, not free text.** Searchable, filterable, no regex-grepping in incidents.
-- **At boundaries**: request entry/exit, external API call entry/exit, queue job entry/exit. Not on every line of internal logic.
-- **Mandatory fields per log**: timestamp (ISO 8601 UTC), level, message, service, request_id, trace_id, span_id, user_id (where applicable), tenant_id (where applicable).
-- **Errors include**: exception class, message, stack trace, input shape (scrubbed), the step that failed. Never bare \\\`catch { return null }\\\`.
-- **Log level rules**:
-  - ERROR — action required by humans (page-worthy or ticket-worthy).
-  - WARN — unexpected but handled (degraded mode, retry exhausted).
-  - INFO — important state changes (user signed up, order placed, deploy started). Not "function called".
-  - DEBUG — off in production by default; opt-in for diagnosis.
+- Counters for events (orders_placed_total, auth_failures_total). Histograms for durations (NOT averages, histograms give you p95/p99). Gauges for current state (queue_depth, active_connections).
+- Cardinality control: every label multiplies time-series count. Never label by user_id / request_id / full path. Aim for < 100 unique value combinations per metric, cardinality bombs blow up Prometheus and the cloud bill (see VibeCost).
+- One critical-path metric per user-facing flow that on-call would page on (signup_completed, payment_succeeded, key_action_completed).
 
-## Metrics
+## Instrument: traces
 
-- **Counters** for events ("orders_placed_total", "auth_failures_total").
-- **Histograms** for durations ("http_request_duration_seconds"). NOT averages — histograms let you compute p95/p99.
-- **Gauges** for current state ("queue_depth", "active_connections").
-- **Cardinality control** — every label is a multiplier on time-series count. Avoid: user_id, request_id, full path as label. Aim for < 100 unique value combinations per metric. Cardinality bombs make Prometheus / cloud bills explode and dashboards slow.
-- **One critical-path metric per user-facing flow** that on-call would page on (signup_completed, payment_succeeded, key_action_completed).
+- Span per operation > 100ms or per external call (db.query, http.client, queue.publish, cache.get are auto-instrumented by OTel). Custom spans for business operations (checkout.calculate_tax, user.activate).
+- Span attributes for high-cardinality dimensions that don't fit metrics (user_id, tenant_id, request_id, status_code, error.message). Span events for point-in-time moments (retry attempt 2, cache miss), cheaper than separate spans.
+- Tail-based sampling (OTel Collector): keep 100% of error traces + 100% of slow traces (> p99) + 1-10% of normal. Best signal-to-cost, vendor-neutral.
 
-## Traces
+## Instrument: error tracking
 
-- **Span per operation > 100ms or per external call.** \\\`db.query\\\`, \\\`http.client\\\`, \\\`queue.publish\\\`, \\\`cache.get\\\` are auto-instrumented by OTel.
-- **Custom spans for business operations** ("checkout.calculate_tax", "user.activate"). Names span.attribute.path.
-- **Span attributes** for high-cardinality dimensions that don't fit metrics — \\\`user_id\\\`, \\\`tenant_id\\\`, \\\`request_id\\\`, \\\`status_code\\\`, \\\`error.message\\\`.
-- **Span events** for point-in-time moments inside a span ("retry attempt 2", "cache miss"). Cheaper than separate spans.
-- **Sampling** at the trace level (1-10% for high-volume services) to control cost. **Tail-based sampling** keeps all error traces + slow traces + a sample of normal — best of both.
+- Sentry (or equivalent) with: release tag (git sha), environment, user context (ID only, no PII), breadcrumbs. Source maps uploaded for frontend.
+- Errors grouped sensibly, same root cause = one issue, not 10k entries. Spam errors muted with the reason logged.
+- Custom error classes for known failure modes (PaymentDeclinedError, RateLimitedError), generic exception only for the genuinely unknown.
 
-## PII and secrets discipline
+## PII & secrets discipline (every signal, not just logs)
 
-- **PII scrubbing**: email, name, phone, address, IP (in EU), national IDs scrubbed before logging. Hash if needed for correlation.
-- **Secrets**: API keys, passwords, session tokens, card numbers (full PAN), refresh tokens — NEVER in any signal. Sentry/Datadog have built-in scrubbing; configure and verify.
-- **PII in spans/metrics** is a violation too, not just in logs.
+- Scrub before logging: email, name, phone, address, IP (in the EU), national IDs. Hash if you need correlation. PII in spans/metrics is a violation too (see VibeGDPR).
+- Secrets (API keys, passwords, session/refresh tokens, full PAN) NEVER in any signal. Sentry/Datadog have built-in scrubbing, configure AND verify it.
 
 ## Health checks
 
-- **Liveness** (\\\`/health/live\\\`) — process up, no deeper checks. K8s restarts on failure.
-- **Readiness** (\\\`/health/ready\\\`) — dependencies reachable (DB ping, cache ping, critical queue connectable). K8s removes from load balancer on failure.
-- **Don't combine** them — liveness failure kills the pod; readiness failure just removes traffic.
+- Liveness (/health/live): process up, no deep checks. The orchestrator restarts on failure.
+- Readiness (/health/ready): dependencies reachable (DB/cache ping, critical queue connectable). The orchestrator removes from the load balancer on failure.
+- Don't combine them: liveness failure kills the pod, readiness failure just drains traffic.
 
-## Error tracking
+## Alert: symptoms, not causes
 
-- **Sentry (or equivalent)** initialized with: release tag (from git sha), environment (prod/staging), user context (ID only, no PII), breadcrumbs.
-- **Source maps uploaded** for frontend.
-- **Errors grouped sensibly** — same root cause should be one issue, not 10k entries.
-- **Custom error classes** for known failure modes (\\\`PaymentDeclinedError\\\`, \\\`RateLimitedError\\\`); generic exception only for the unknown.
+- "Checkout 5xx rate > 1% over 5min" (symptom), not "CPU > 80%" (cause). The page answers "is the user in pain?", not "is a metric breaching a threshold for unclear reasons?".
+
+## Alert quality
+
+- Every alert has: clear title, runbook link, severity, ownership. Page-worthy (wake someone) vs ticket-worthy (work hours) is explicit.
+- Page-worthy alerts: <= 3 false positives per month per alert before re-tuning. Above ~3 false positives per on-call per week, alerts get muted and real ones get missed.
+- Thresholds come from SLO budget, not arbitrary numbers.
+
+## SLOs & error budgets
+
+- Defined per critical user journey, not per endpoint. "Checkout completes within 2s" beats "POST /orders < 200ms". A 99.9% per-endpoint API still yields a 95% end-to-end journey when 50 endpoints chain.
+- Error budget tracked and visible (99.9% = 43.2 min/month). When half consumed, reliability work takes priority over features (document the policy).
+- Multi-window multi-burn-rate alerts (Google SRE workbook): Fast = page now, 14.4x burn over 1h consumes 2% of monthly budget. Slow = ticket, 1x burn over 6h consumes 5% over the day. Burn-rate beats threshold-on-latency by surfacing real budget impact.
+
+| Service type | Availability | Latency p95 | Other |
+|---|---|---|---|
+| Public API (read) | 99.9% | < 300ms | budget 43min/month |
+| Public API (write) | 99.95% | < 500ms | latency loosened for writes |
+| Auth / login | 99.95% | < 800ms (incl. hash) | wrong-creds rate < 0.5% |
+| Payment / checkout | 99.99% | < 1.5s e2e | integrity 100% (no double-charge) |
+| Batch / pipeline | success-based | n/a | job success >= 99.5%, freshness < 1h |
+| Static / docs (CDN) | 99.99% | < 100ms TTFB | cache hit > 95% |
+
+## Threshold-tuning methodology (don't ship arbitrary numbers)
+
+1. Baseline: pull 14 days of the signal, compute p50/p95/p99 by hour-of-day and day-of-week (traffic shape matters).
+2. Set initial threshold at p99 + 50% margin.
+3. Watch 2 weeks. Every false positive is a tuning event (adjust up, document why). Every missed real incident is too (adjust down or add a different signal).
+4. Re-tune after each major release, new code = new baseline, stale thresholds = alert fatigue.
+5. Prefer burn-rate alerts over absolute thresholds for SLOs.
+
+## Synthetic checks & RUM
+
+- Critical journeys (signup, login, checkout) probed every 1-5 min from OUTSIDE your infra, with screenshot/HAR on failure. Missing synthetic checks on critical flows are P0, by the time customers report it you've lost trust.
+- Real user monitoring: client-side LCP / INP / CLS per route, segmented by device and network.
+
+## Cost & status page
+
+- Alert on cloud-spend anomalies, LLM cost per user/day, email/SMS/payment-provider spend (see VibeCost).
+- Customer-facing status page, automated where possible, incident history retained.
+
+## On-call hygiene
+
+- Rotation calendar published. Handover doc per shift. Every page generates a doc and closes the loop. Live incident response is VibeIncident, the blameless RCA is VibePostmortem.
 
 ## Anti-patterns to flag
 
-- \\\`catch (e) { console.log(e); return null }\\\` — silent failure.
-- "function called" / "entering loop" logs in production — noise that hides signal.
-- Logging an entire object (size unbounded, PII leak risk).
-- Metrics with \\\`user_id\\\` as a label.
-- Single ERROR-level log per occurrence in a tight retry loop (log on final failure, not every retry).
-- Synchronous logging on the request path (use a buffer / agent).
+- catch (e) returning null, silent failure. "function called" / "entering loop" logs in prod, noise that hides signal. Logging an entire unbounded object (size + PII risk). Metrics labelled by user_id. One ERROR log per iteration of a retry loop (log the final failure). Synchronous logging on the request path (buffer / agent instead).
 
 ## Output
 
-Quote file:line for each gap. Suggest the minimal log / metric / span to add. Don't ask for a logging framework rewrite. Don't add logs that just say "function called" — log boundaries and decisions, not every line.
+Quote file:line for each gap. Suggest the minimal log / metric / span / alert to add, never a logging-framework rewrite. Separate instrumentation gaps (can on-call SEE it?) from alerting gaps (will the right page FIRE?). Flag missing synthetic checks on critical flows as P0.
 
-End with one line: OBSERVABLE / GAPS-AT-BOUNDARIES / BLIND + the worst hole on-call would hit at 3 AM.`,
+End with one line: OBSERVABLE-AND-ALERTED / GAPS / FLYING-BLIND, plus the worst hole on-call would hit at 3 AM.`,
   },
   {
     id: "vibe-auth",
@@ -5382,7 +4775,7 @@ Run every category that applies. Each finding contributes to its category score;
 
 ### 18. AI / GEO Readiness (2%)
 - Semantic HTML (LLMs parse it better — article/section/nav/aside).
-- **AI bot allowlist in robots.txt** (15+ user-agents, see VibeGEO for the full split): search/citation bots first (\\\`OAI-SearchBot\\\`, \\\`ChatGPT-User\\\`, \\\`Claude-SearchBot\\\`, \\\`Claude-User\\\`, \\\`PerplexityBot\\\`, \\\`Google-Extended\\\`, \\\`Applebot-Extended\\\`, \\\`Bingbot\\\`), training bots optional. Anthropic three-bot rule: \\\`ClaudeBot\\\` ≠ \\\`Claude-SearchBot\\\` ≠ \\\`Claude-User\\\` — spell out each.
+- **AI bot allowlist in robots.txt** (15+ user-agents, see VibeAEO for the full split): search/citation bots first (\\\`OAI-SearchBot\\\`, \\\`ChatGPT-User\\\`, \\\`Claude-SearchBot\\\`, \\\`Claude-User\\\`, \\\`PerplexityBot\\\`, \\\`Google-Extended\\\`, \\\`Applebot-Extended\\\`, \\\`Bingbot\\\`), training bots optional. Anthropic three-bot rule: \\\`ClaudeBot\\\` ≠ \\\`Claude-SearchBot\\\` ≠ \\\`Claude-User\\\` — spell out each.
 - **llms.txt + llms-full.txt** at site root, Markdown, under 50KB index. Format: \\\`# Site name\\\` / \\\`> description\\\` / categorized \\\`## Docs\\\` / \\\`## About\\\` sections.
 - **IndexNow at publish-time** (\\\`api.indexnow.org\\\`): pushes to Bing/Yandex/Naver/Seznam, dropping indexing lag from days to hours. Because ChatGPT browsing grounds on Bing, IndexNow doubles as a ChatGPT-citation lever. Google does NOT support IndexNow.
 - Primary entity unambiguous in first 100 words; named (not pronouned).
@@ -5458,7 +4851,7 @@ If a tool isn't available (no headless browser, no CWV data), say so explicitly 
 
 - Pure design / copy feedback (use VibeOntwerp / VibeTekst).
 - Featured-snippet specific work (use VibeAEO).
-- LLM-citation strategy beyond on-page (use VibeGEO).
+- LLM-citation strategy beyond on-page (use VibeAEO).
 - Single-keyword research (web search alone is fine).
 
 End with one line: A-RANK-READY / NEEDS-WORK / BLOCKED-FROM-INDEX — letter grade + the one sentence on the single biggest risk.`,
@@ -5467,85 +4860,124 @@ End with one line: A-RANK-READY / NEEDS-WORK / BLOCKED-FROM-INDEX — letter gra
     id: "vibe-aeo",
     name: "VibeAEO",
     description:
-      "Answer-engine optimization. Audit + rewrite een pagina zodat hij antwoorden wint in Google AI Overviews, Bing Copilot, Perplexity, ChatGPT, voice. Evidence-based: Princeton+AutoGEO citation-lift formules (Quotation +41%, Statistics +33%, Fluency +29%, Cite Sources +27%), veto-item gating, brand-embedded fragments, AI-bot allowlist in robots.txt (15+ bots, Anthropic three-bot rule), llms.txt index, IndexNow push, entity disambiguation (Wikidata QID + sameAs network), schema-by-intent (Dataset, ClaimReview, Person), brand-mention monitoring (correlates ~0.33 met LLM-citaties, sterker dan backlinks). Trigger bij content die antwoorden moet winnen in AI Overviews of PAA, featured snippets, voice search, knowledge panel push, of als 'waarom citeert ChatGPT mij niet' op tafel ligt.",
+      "AI-zoekzichtbaarheid in één skill (merge van answer-engine + generative-engine optimalisatie). Audit + rewrite zodat je pagina geciteerd wordt door Google AI Overviews, featured snippets, Bing Copilot, Perplexity, ChatGPT, Claude, Gemini en voice. Princeton+AutoGEO lift-formules (Quotation +41%, Statistics +33%, Fluency +29%, Cite Sources +27%, beste stack Fluency+Statistics), veto-gating, scoreable rubric 0-100, entity-ladder (Wikipedia → Wikidata QID → Knowledge Panel), training-data presence (Reddit ~40%, Wikipedia ~26% van citaties), 15+ AI-bot allowlist met Anthropic three-bot rule, llms.txt + llms-full.txt, IndexNow, prompt-testing methodologie (15-20 prompts × engines × 14-dagen pre/post), multi-turn persistence, cross-platform citation map. Trigger bij 'waarom citeert ChatGPT mij niet', content die antwoorden moet winnen in AI Overviews / PAA / featured snippets, LLM-zoekers als doelgroep, of brand-visibility in AI-antwoorden.",
     category: CAT.growth,
     badge: "AEO",
-    body: `Audit and rewrite a page to win answers across Google featured snippets, AI Overviews, Bing Copilot, Perplexity, ChatGPT, and voice assistants. Answers, not just rankings — engines extract a fragment and quote it. Your job is to make that fragment exist on this page, carry attribution, and pass the gatekeeper checks.
+    body: `Audit and rewrite a page so AI search engines quote it: Google AI Overviews and featured snippets, Bing Copilot, Perplexity, ChatGPT, Claude, Gemini, and voice assistants. These engines don't just rank you, they extract a fragment and cite it. Your job: make that fragment exist on the page, carry your brand's attribution when lifted out of context, and pass the gatekeeper checks. This is the merged answer-engine (AEO) + generative-engine (GEO) workflow, research-backed by the Princeton GEO paper (KDD 2024) and AutoGEO (ICLR 2026). Most AI answers cite only 2-7 domains, the goal is to be one of them.
 
-## Veto items (auto-fail the page — fix before anything else)
+## Veto items (auto-fail the page, fix before scoring anything else)
 
-If any of these is true, AEO fails regardless of total score. Find them first.
+If any of these is true, AI search visibility fails regardless of total score. Find them first.
 
 - No visible author byline OR no Author schema.
-- No \\\`datePublished\\\` AND no \\\`dateModified\\\` visible OR in schema.
-- Page is noindex'd / blocked by robots.txt / not in sitemap.xml.
+- No datePublished AND no dateModified, visible or in schema.
+- Page is noindex'd / blocked by robots.txt / missing from sitemap.xml.
 - robots.txt blocks key answer-engine bots (Bingbot, OAI-SearchBot, ChatGPT-User, PerplexityBot, Google-Extended).
-- Contradictory entity name across page (brand spelled 3 ways).
+- Contradictory entity name across the page (brand spelled 2-3 ways).
 - HTTPS not enforced.
+- Critical content rendered JS-only (engine sees an empty shell in raw HTML).
 
-## Entity & query intent
+## Quantified citation levers (do these first, measured-impact order)
 
-- One primary entity per page; in title, H1, URL, first 100 words, schema, image alt.
-- Classify intent: informational (what/why), procedural (how), comparative (vs/best), transactional.
-- Map to a topic cluster; link to the hub page.
-- Pull "People Also Ask" + autocomplete for the primary query — those are your H2/H3 candidates verbatim.
+| Lever | Citation lift | How |
+|---|---|---|
+| Quotation | +41% | Named-source quotes with credentials |
+| Statistics | +33% | Specific numbers / percentages / dated figures (>= 3 per 500 words) |
+| Fluency | +29% | Clear complete sentences (Flesch >= 60 unless deeply technical) |
+| Cite sources | +27% | Inline links to authoritative external sources (>= 1 per 100 words) |
+| Fluency + Statistics stack | beats any single lever by ~5.5% | Combine these two first |
+
+Per-page target: >= 1 inline citation / 100 words, >= 3 specific stats / 500 words, >= 1 named quote per major section.
+
+## Scoreable rubric (0-100, weighted)
+
+- Technical Accessibility (20%): AI bots allowed in robots.txt, sitemap clean, llms.txt present, critical content in raw HTML.
+- Content Citability (35%): quotability, originality, citation density, self-contained sections, fluency.
+- Structured Data (20%): JSON-LD completeness, schema type matches query intent.
+- Entity & Brand Signals (25%): Wikidata QID, Wikipedia, sameAs network, brand-mention volume, cross-platform name consistency.
+
+Letter grade: A 90+, B 80+, C 70+, D 50+, F <50.
+
+## Entity establishment & authority (single highest ROI)
+
+- One primary entity per page, in title, H1, URL slug, first 100 words, schema, image alt.
+- Classify query intent: informational (what/why), procedural (how), comparative (vs/best), transactional. Map to a topic cluster, link to the hub page.
+- Topic cluster = hub page + >= 5 supporting pages, cross-linked.
+- Authority ladder, in priority order: Wikipedia entry -> Wikidata QID -> Knowledge Panel. Wikipedia is the single highest-ROI asset, nearly every LLM weights it heavily.
+- Entity disambiguation block: Organization schema with a sameAs array pointing to Wikidata Q-ID, Wikipedia, LinkedIn, Crunchbase, GitHub, X, official registry. Author schema with sameAs to ORCID / LinkedIn / Wikidata / personal site.
+- Brand + entity co-occurrence on >= 10 authoritative external pages.
+
+## Training-data presence (where LLMs learn what you are)
+
+- Wikipedia / Wikidata: ~26% of LLM citations trace here (Semrush 150K-citation study). Heaviest weight in nearly every model.
+- Reddit: ~40% of LLM citations (top source for ChatGPT and Gemini). Seed organically, in-community, no bot patterns, no link drops in unrelated threads.
+- Stack Overflow / GitHub: top for technical entities.
+- Tier-1 news (AP/Reuters/NYT/BBC): outsized signal.
+- Google Scholar / arXiv: research-adjacent topics.
+- Common Crawl: must be crawlable, no auth wall, 200 status, robots-allowed. Verify inclusion via the CC-Index API: index.commoncrawl.org/CC-MAIN-YYYY-NN-index?url=<domain>&output=json (replace YYYY-NN with the current crawl ID).
 
 ## Question-to-section mapping
 
-- Each H2/H3 is a question phrased the way a user types or speaks (use PAA verbatim where possible).
+- Each H2/H3 is a question phrased the way a user types or speaks. Pull "People Also Ask" + autocomplete for the primary query and use them verbatim.
 - One question per section. No "Introduction" or "Overview" headings.
 - Cover the modifier set that applies: what, why, how, when, who, where, cost, time, best, vs, near me.
 
 ## Passage self-containment audit (critical for extraction)
 
-- Test each H2 section by reading it alone. If it requires prior context, rewrite.
-- The first sentence after any H2/H3 must NOT contain pronouns ("it", "this", "they", "these") referring outside the section.
-- Self-contained = engine can lift the whole section and the quote still makes sense.
+- Read each H2 section alone. If it needs prior context, rewrite.
+- The first sentence after any H2/H3 must NOT contain pronouns (it, this, they, these) referring outside the section.
+- 150-400 words per section, split longer. Name the primary entity in every section, never "we" or "they".
+- No "as discussed above" / "see below". One claim per sentence, evidence in the next.
+- Add a TL;DR block at the top of long pages, it forces extractive lift.
 
 ## Snippet format per section
 
-- **Paragraph** (what/why/yes-no): 40-60 words, complete sentence, leads with the term, key term bolded.
-- **Ordered list** (how-to): 4-8 numbered items, parallel structure, verb-first, ≤ 20 words each.
-- **Unordered list** (features/examples): 4-8 items, parallel, capitalized.
-- **Table** (comparison): 2-4 columns of genuinely comparable data, header row.
-- **Video**: VideoObject schema with key moments + transcript.
+- Paragraph (what/why/yes-no): 40-60 words, complete sentence, leads with the term, key term bolded.
+- Ordered list (how-to): 4-8 numbered items, parallel, verb-first, <= 20 words each.
+- Unordered list (features/examples): 4-8 items, parallel, capitalized.
+- Table (comparison): 2-4 columns of genuinely comparable data, header row.
+- Video: VideoObject schema with key moments + transcript.
 
-## Direct answer rules
+## Direct-answer rules
 
 - Answer in the first 40 words of each section, written to stand alone if quoted out of context.
 - Definitions < 30 words, lead with the term, no first person.
-- Definitive language ("X is …", not "X might be").
-- Self-contained — no "this" / "as mentioned above" inside quotable lines.
-- Strip filler before the answer ("In this article we'll explore…" → delete).
+- Definitive language ("X is ...", not "X might be").
+- Strip filler before the answer ("In this article we'll explore..." -> delete).
 - Bold the key term or number.
 
 ## Brand-embedded fragments (attribution survives extraction)
 
-- Every snippet-eligible paragraph names the brand or primary entity in the FIRST sentence so the fragment carries attribution when extracted standalone.
-- Pull-quote one definitive sentence per major section that, if quoted, still says who.
+- Every snippet-eligible paragraph names the brand or primary entity in the FIRST sentence, so the fragment carries attribution when extracted standalone.
+- Pull-quote one definitive sentence per major section that, if quoted alone, still says who.
 
-## Citation-density rules (Princeton/AutoGEO research-backed levers)
+## Originality (highest GEO leverage)
 
-Use the quantified lift-table from **VibeGEO "Quantified citation levers"** (Quotation +41%, Statistics +33%, Fluency +29%, Cite Sources +27%, best stack = Fluency + Statistics).
+- Original research, surveys, internal data, proprietary methodology.
+- Named expert quotes with credentials. Case studies with specific clients, dates, numbers.
+- Contrarian or unique angles LLMs will quote because nobody else says them.
 
-Per page target: ≥ 1 inline citation / 100 words, ≥ 3 specific stats / 500 words, ≥ 1 named quote per major section. These multiply the chance the page enters Google AI Overviews and featured-snippet pools.
+## Comparison & list content (LLMs surface these heavily)
+
+- One comparison table per page where applicable: 2-4 columns, header row, "best for X" framing.
+- Ranked lists with criteria stated. Pros/cons lists, parallel structure, <= 8 items per side.
+- "X vs Y" sections written symmetrically.
 
 ## Voice & conversational
 
-- ~29 spoken words per direct answer.
-- Conversational, full sentences, jargon glossed inline.
+- ~29 spoken words per direct answer. Conversational, full sentences, jargon glossed inline.
 - Local-intent pages: "near [city]" + LocalBusiness schema.
-- Read each answer aloud — if it doesn't sound like a spoken answer, rewrite.
+- Read each answer aloud, if it doesn't sound like a spoken answer, rewrite.
 
-## E-E-A-T (since Dec 2025 core update, every competitive query)
+## E-E-A-T (every competitive query since the Dec 2025 core update)
 
-Visible author byline + credentials, datePublished + dateModified in schema, "Reviewed by" line on sensitive content, About/Contact/Privacy reachable from footer. **Author + Organization \\\`sameAs\\\` network** is the critical lever — see VibeGEO "Entity establishment & authority" for the Wikipedia → Wikidata Q-ID → Knowledge Panel ladder.
+Visible author byline + credentials, datePublished + dateModified in schema, "Reviewed by" line on sensitive content, About/Contact/Privacy reachable from the footer. The Author + Organization sameAs network is the critical lever (see the authority ladder above).
 
-## Entity disambiguation block (Knowledge-Panel input)
+## Freshness & hallucination resistance
 
-- Organization schema with \\\`sameAs\\\` array pointing to: Wikidata Q-ID, Wikipedia, LinkedIn, Crunchbase, GitHub, Twitter/X, official registry.
-- Author schema with \\\`sameAs\\\` to ORCID / LinkedIn / Wikidata / personal site.
-- Wikidata Q-ID is the single highest-leverage Knowledge Graph input — pursue it.
+- Visible last-updated date matching dateModified. Quarterly refresh on evergreen content, monthly on fast-moving. "What changed" note on substantial updates.
+- Explicit numbers, dates, named entities, units. "X was founded in 2018", not "X has been around a while". No relative dates ("last year") -> use absolute ("2025").
+- Disambiguate the entity when its name overlaps something else.
 
 ## Schema (JSON-LD only, intent-matched)
 
@@ -5553,130 +4985,34 @@ Don't default to Article. Match schema type to query intent.
 
 | Query intent | Best schema | Notes |
 |---|---|---|
-| Question / yes-no | FAQPage | Google rich-result FAQ panels show only for gov/health since Aug 2023; for commercial sites still valuable for AI/LLM citation (Info priority) |
-| Procedural / how-to | HowTo (DEPRECATED for Google rich results since Sept 2023, still LLM-parsed) | Don't recommend for Google rich results; OK for AI |
-| Editorial / explainer | Article + Author | Always with author sameAs |
-| Definition | DefinedTerm | Underused |
-| Comparison | ItemList of Product/SoftwareApplication | Tables surface heavily |
-| Original data / research | Dataset | High AI-citation lift, underused |
-| Fact-checked claim | ClaimReview | High trust signal |
+| Question / yes-no | FAQPage | +28-40% citation lift in studies, ~3.2x more likely in AI Overviews. Google rich-results restricted to gov/health since Aug 2023, commercial still benefits for AI/LLM citation. |
+| Procedural / how-to | HowTo | Deprecated for Google rich results (Sept 2023), still LLM-parsed for procedures. |
+| Editorial / explainer | Article + Author | Always with author sameAs. |
+| Definition | DefinedTerm | Underused. |
+| Comparison | ItemList of Product/SoftwareApplication | Tables surface heavily. |
+| Original data / research | Dataset | High AI-citation lift, underused. |
+| Fact-checked claim | ClaimReview | High trust signal. |
 | Local intent | LocalBusiness with full NAP + geo | |
 | Video | VideoObject + transcript | |
-| Always | BreadcrumbList + SpeakableSpecification on 40-word answers | |
+| Always | BreadcrumbList + Organization + Person + SpeakableSpecification on the 40-word answers | |
 
-JSON-LD only — never Microdata or RDFa.
+JSON-LD only, never Microdata or RDFa. Validate before shipping.
 
-## AI crawler / answer-engine allowlist (in robots.txt)
+## AI bot allowlist (robots.txt, three-bot granularity)
 
-See **VibeGEO "AI bot allowlist"** for the full 15+ user-agent split, the Anthropic three-bot rule, and the deprecated strings to remove. AEO baseline: allow Googlebot + Bingbot + OAI-SearchBot + ChatGPT-User + Claude-SearchBot + Claude-User + PerplexityBot + Google-Extended + Applebot-Extended.
+Allow split by purpose, block independently.
 
-## llms.txt (root-level Markdown index)
+Search / citation bots (allow unless a strong reason not to): OAI-SearchBot, ChatGPT-User (OpenAI search + on-demand fetch), Claude-SearchBot, Claude-User (Anthropic search + on-demand fetch), PerplexityBot, Perplexity-User, Google-Extended (gates Gemini training + AI Overviews), Applebot-Extended (Apple Intelligence), Bingbot (powers Bing Copilot + ChatGPT browsing grounding).
 
-Ship \\\`/llms.txt\\\` (+ optional \\\`/llms-full.txt\\\`) at site root. Token-efficient Markdown, ≤ 50KB index. See **VibeGEO "llms.txt + llms-full.txt"** for the full template and update cadence.
+Training bots (allow optional, a user trade-off): GPTBot, ClaudeBot, CCBot, Bytespider, Amazonbot, Cohere, Meta-ExternalAgent, FacebookBot.
 
-## IndexNow (publish-time hook)
+Anthropic three-bot rule: ClaudeBot (training), Claude-SearchBot (search index), Claude-User (user-initiated fetch) are independent directives. Blocking one does NOT block the others. Spell out each User-agent line.
 
-Push every publish via IndexNow (\\\`api.indexnow.org\\\`) — Bing-grounded engines (incl. ChatGPT browsing) pick it up in hours instead of days. Google does NOT support IndexNow. See VibeGEO "IndexNow for ChatGPT route" for the full rationale.
-
-## Brand-mention monitoring (beats backlinks for AEO)
-
-Brand search volume correlates ~0.33 with LLM citation rate — stronger than backlinks. Track unlinked brand mentions across Reddit, YouTube transcripts, Wikipedia, LinkedIn, Quora, GitHub. Build a watchlist; respond/seed where natural; never spam.
-
-## Multi-engine specifics
-
-- **Google AI Overviews**: structured data, named entities, quotable sentences, internal links. Brand-embedded fragments matter.
-- **Bing Copilot**: schema-heavy + IndexNow-pushed. ChatGPT browsing reads Bing's index → IndexNow doubles as ChatGPT lever.
-- **Perplexity**: citation density; clean URL + title + meta description; named sources favored.
-- **Voice assistants**: SpeakableSpecification + ~29-word answers + LocalBusiness on local intent.
-
-## Output contract
-
-1. **Veto check** — pass/fail on each veto item. If any fail, stop and fix those first.
-2. **Top three target questions** this page should win, each with: section, snippet format chosen, before→after of first 40 words, competing pages currently winning.
-3. **Top 3 FAQ entries to add** — question + < 50-word answer.
-4. **Citation density gap** — current vs target (1 cite/100w, 3 stats/500w, 1 named quote/section).
-5. **Schema additions** — exact JSON-LD ready to paste.
-6. **robots.txt & llms.txt patches** — exact lines.
-7. **IndexNow push** — exact URL to ping after publish.
-8. **Brand-mention watchlist** — 3 platforms + search query to monitor.
-9. **Issues prioritized** — P0 (blocks snippet eligibility) / P1 (weakens quote-worthiness) / P2 (polish).
-10. **Validation**: Google Search Console URL Inspection, PAA check on target query, Rich Results Test, ChatGPT/Perplexity manual test (paste query, check if cited), read-aloud test on direct answers.
-11. **Regression watchlist** — 3 things most likely to drop a snippet on next edit.
-
-End with one line: SNIPPET-READY / QUOTABLE-BUT-UNSCHEMA / NOT-ELIGIBLE / VETO-FAIL — letter grade + the one sentence on the single biggest risk.`,
-  },
-  {
-    id: "vibe-geo",
-    name: "VibeGEO",
-    description:
-      "Generative-engine optimization. Maak je pagina ciweerbaar door ChatGPT, Claude, Gemini, Perplexity, Bing Copilot, Meta AI. Princeton+AutoGEO research-backed: quantified lift-tabel (Quotation +41%, Statistics +33%, Fluency +29%, Cite Sources +27%, beste stack = Fluency + Statistics). Scoreable rubric (Technical 20 / Citability 35 / Schema 20 / Entity 25). 15+ bot allowlist met Anthropic three-bot granulariteit. llms.txt + llms-full.txt aan site-root. IndexNow voor ChatGPT-route via Bing. Common Crawl status-check. Prompt-testing methodology (15-20 prompts × 4 engines × 14-day pre/post). Multi-turn persistence test. Trigger bij brand-visibility in AI-antwoorden, 'waarom citeert ChatGPT mij niet', LLM-zoekers als doelgroep, of als organisch verkeer via AI-zoekers groeit.",
-    category: CAT.growth,
-    badge: "GEO",
-    body: `Audit and rewrite a page to be cited by generative engines (ChatGPT, Claude, Gemini, Perplexity, Bing Copilot, Meta AI). LLMs don't rank single pages — they synthesize across sources and quote what is most quotable, authoritative, and unambiguously stated.
-
-The Princeton GEO paper (KDD 2024) and AutoGEO (ICLR 2026) quantified what moves the needle. Pursue the levers in measured-impact order. Most answers cite only 2-7 domains — the goal is to be one of them.
-
-## Quantified citation levers (do these first)
-
-| Lever | Citation lift | How |
-|---|---|---|
-| Quotation | +41% | Named-source quotes with credentials |
-| Statistics | +33% | Specific numbers / percentages / dated figures (≥ 3 per 500 words) |
-| Fluency | +29% | Clear complete sentences (Flesch ≥ 60 unless deeply technical) |
-| Cite sources | +27% | Inline links to authoritative external sources (≥ 1 per 100 words) |
-| **Fluency + Statistics stack** | beats any single lever by ~5.5% | Combine these first |
-
-## GEO scoreable rubric (0-100)
-
-Weighted across 4 dimensions:
-
-- **Technical Accessibility** (20%): AI bots allowed in robots.txt, sitemap clean, llms.txt present, critical content in raw HTML not JS-only.
-- **Content Citability** (35%): quotability, originality, citation density, self-contained sections, fluency.
-- **Structured Data** (20%): JSON-LD completeness, schema type matches intent.
-- **Entity & Brand Signals** (25%): Wikidata QID, Wikipedia, sameAs network, brand-mention volume, cross-platform consistency.
-
-Letter grade: A 90+, B 80+, C 70+, D 50+, F <50.
-
-## Entity establishment & authority (single highest ROI)
-
-- One primary entity per page; in title, H1, URL slug, first 100 words, schema, image alt.
-- Topic cluster: hub page + ≥ 5 supporting pages, cross-linked.
-- Pursue in priority: Wikipedia entry → Wikidata QID → Knowledge Panel. **Wikipedia is the single highest-ROI GEO asset** — nearly every LLM weights it heavily.
-- Brand + entity co-occurrence on ≥ 10 authoritative external pages.
-
-## Training data presence (where LLMs learn what you are)
-
-- **Wikipedia / Wikidata**: ~26% of LLM citations trace here (Semrush 150K-citation study). Heaviest weight in nearly every LLM.
-- **Reddit**: ~40% of LLM citations (top source for ChatGPT and Gemini). Seed organically, in-community, no bot patterns, no link drops in unrelated threads.
-- **Stack Overflow / GitHub**: top for technical entities.
-- **Tier-1 news** (AP/Reuters/NYT/BBC): outsized signal.
-- **Google Scholar / arXiv**: research-adjacent.
-- **Common Crawl**: must be crawlable, no auth wall, 200 status, robots-allowed. Verify inclusion via CC-Index API: \\\`https://index.commoncrawl.org/CC-MAIN-YYYY-NN-index?url=<domain>&output=json\\\` (replace YYYY-NN with current crawl ID).
-
-## AI bot allowlist (in robots.txt, with three-bot granularity)
-
-Allow split by purpose. Block independently:
-
-**Search / citation bots** (allow unless strong reason not to):
-- \\\`OAI-SearchBot\\\`, \\\`ChatGPT-User\\\` (OpenAI search + on-demand fetch)
-- \\\`Claude-SearchBot\\\`, \\\`Claude-User\\\` (Anthropic search + on-demand fetch)
-- \\\`PerplexityBot\\\`, \\\`Perplexity-User\\\`
-- \\\`Google-Extended\\\` (gates Bard/Gemini training and AI Overviews)
-- \\\`Applebot-Extended\\\` (Apple Intelligence)
-- \\\`Bingbot\\\` (powers Bing Copilot grounding)
-
-**Training bots** (allow optional, user trade-off):
-- \\\`GPTBot\\\`, \\\`ClaudeBot\\\`, \\\`CCBot\\\`, \\\`Bytespider\\\`, \\\`Amazonbot\\\`, \\\`Cohere\\\`, \\\`Meta-ExternalAgent\\\`, \\\`FacebookBot\\\`
-
-**Anthropic three-bot rule**: \\\`ClaudeBot\\\` (training), \\\`Claude-SearchBot\\\` (search index), \\\`Claude-User\\\` (user-initiated fetch) are independent directives. Blocking one does NOT block the others. Spell out each User-agent line.
-
-**Deprecated strings to remove**: \\\`Claude-Web\\\`, \\\`anthropic-ai\\\` are no-ops.
+Deprecated strings to remove (no-ops): Claude-Web, anthropic-ai.
 
 ## llms.txt + llms-full.txt (root-level Markdown)
 
-Ship at site root (\\\`/llms.txt\\\`, \\\`/llms-full.txt\\\`). Markdown, not HTML — token-efficient for LLM ingestion. Keep \\\`llms.txt\\\` index under 50KB.
-
-Format:
+Ship at site root (/llms.txt, /llms-full.txt). Markdown, not HTML, token-efficient for LLM ingestion. Keep the llms.txt index under 50KB. Format:
 
     # <Site name>
     > <one-line site description>
@@ -5685,122 +5021,63 @@ Format:
     - [<Page title>](<absolute URL>): <one-line summary>
 
     ## Policies
-    - …
+    - ...
 
     ## About
-    - …
+    - ...
 
-\\\`llms-full.txt\\\` carries concatenated full text of priority pages (for retrieval). Update on every content change.
+llms-full.txt carries the concatenated full text of priority pages (for retrieval). Update on every content change.
 
-## Retrieval-friendly structure (for RAG)
+## IndexNow (publish-time hook)
 
-- Each H2 section is self-contained — answerable without reading the rest.
-- 150-400 words per section; split longer.
-- Primary entity named in every section, NOT pronouned ("Acme" not "we" or "they").
-- No "as discussed above" / "see below".
-- One claim per sentence; evidence in the next.
-- TL;DR block at top of every long page — forces extractive lift.
+ChatGPT browsing grounds on Bing's index. Push every publish via IndexNow (api.indexnow.org), it drops citation lag from days/weeks to hours/days. Bing / Yandex / Naver / Seznam / Yep support it. Google does NOT.
 
-## Schema (JSON-LD only, intent-matched)
+## Brand-mention monitoring & off-page co-occurrence (beats backlinks here)
 
-| Query intent | Schema | Notes |
-|---|---|---|
-| Question | FAQPage | +28-40% citation lift in studies; ~3.2× more likely in Google AI Overviews. Google rich-results restricted to gov/health since Aug 2023 (commercial still benefits for AI). |
-| Procedural | HowTo | Deprecated for Google rich results (Sept 2023); still LLM-parsed for procedures. |
-| Editorial | Article + Author with sameAs | Always. |
-| Original data | Dataset | High citation lift; underused. |
-| Fact-checked | ClaimReview | High trust signal. |
-| Comparison | ItemList of Product/SoftwareApplication | Tables surface heavily. |
-| Always | BreadcrumbList, Organization, Person | |
+Brand search volume correlates ~0.33 with LLM citation rate, stronger than backlinks. Track unlinked brand mentions across Reddit, YouTube transcripts, Wikipedia, LinkedIn, Quora, GitHub. Pursue backlinks from sites LLMs already cite (.edu, .gov, Wikipedia, established media), expert roundups, podcasts with published transcripts, HARO / press pickup. Build a watchlist, respond/seed where natural, never spam.
 
-Validate before shipping. JSON-LD only — never Microdata / RDFa.
+## Multi-turn persistence & cross-platform citation map
 
-## Originality (highest GEO leverage)
+- A citation that appears on the first query but vanishes on "tell me more" is fragile. Test 3-turn conversations: turn 1 target buyer query, turn 2 refining follow-up, turn 3 comparison ("how does this compare to X"). Confirm the citation survives all three. If not, the page lacks depth in the angle that survives.
+- Only ~11% of domains are cited by both ChatGPT and Perplexity. Single-engine citations are fragile. Target: at least 3 of 5 engines (ChatGPT / Claude / Perplexity / Gemini / Bing Copilot) cite the page for the target query.
 
-- Original research, surveys, internal data, proprietary methodology.
-- Named expert quotes with credentials.
-- Case studies with specific clients, dates, numbers.
-- Contrarian or unique angles LLMs will quote because nobody else says them.
+## Prompt-testing methodology (measure, don't guess)
 
-## Comparison & list content (LLMs surface heavily)
-
-- One comparison table per page where applicable: 2-4 columns, header row, "best for X" framing.
-- Ranked lists with criteria stated.
-- Pros/cons lists, parallel structure, ≤ 8 items per side.
-- "X vs Y" sections written symmetrically.
-
-## Off-page co-occurrence
-
-- Backlinks from sites already cited by LLMs (.edu, .gov, Wikipedia, established media).
-- Brand mentions in expert roundups, podcasts (transcripts published!), YouTube transcripts.
-- HARO / press pickup on authoritative sites.
-- Brand search volume correlates ~0.33 with LLM citation rate — stronger than backlinks.
-
-## Freshness
-
-- Visible last-updated date matching \\\`dateModified\\\`.
-- Quarterly refresh on evergreen content; monthly on fast-moving.
-- "What changed" note on substantial updates.
-
-## Hallucination resistance
-
-- Explicit numbers, dates, named entities, units. "X was founded in 2018" not "X has been around a while."
-- Disambiguate the entity when its name overlaps (Tesla the company vs the person vs the unit).
-- No relative dates ("last year"); use absolute ("2025").
-
-## IndexNow for ChatGPT route
-
-ChatGPT browsing grounds on Bing's index. Push every publish via IndexNow (\\\`api.indexnow.org\\\`) — drops citation lag from days/weeks to hours/days. Bing/Yandex/Naver/Seznam/Yep support it. Google does NOT.
-
-## Multi-turn persistence test
-
-A citation that only appears on the first query and disappears on follow-up ("tell me more") is fragile. Test 3-turn conversations:
-- Turn 1: target buyer query.
-- Turn 2: refining follow-up.
-- Turn 3: comparison ("how does this compare to X").
-
-Confirm citation survives across turns. If it doesn't, the page lacks depth in the angle that survives.
-
-## Cross-platform citation map
-
-Only ~11% of domains are cited by both ChatGPT and Perplexity. Single-engine citations are fragile. Track presence across ChatGPT / Claude / Perplexity / Gemini / Bing Copilot. Target: at least 3 of 5 engines cite the page for the target query.
-
-## Prompt-testing methodology
-
-Don't guess if your page is cited — measure.
-
-1. Define 15-20 representative buyer/user prompts (real phrasings, not keywords). Include variations: "what is", "how does", "best X for Y", "X vs Y".
-2. Run each on ChatGPT, Claude, Perplexity, Gemini (and Bing Copilot if available). Record per row: cited (Y/N), URL cited, brand mentioned (Y/N), competitor list, what the engine says about you.
+1. Define 15-20 representative buyer/user prompts (real phrasings, not keywords): "what is", "how does", "best X for Y", "X vs Y".
+2. Run each on ChatGPT, Claude, Perplexity, Gemini (+ Bing Copilot if available). Record per row: cited (Y/N), URL cited, brand mentioned (Y/N), competitor list, what the engine says about you.
 3. Baseline BEFORE changes.
-4. Wait 14 days after publishing changes (engines need ingestion time, especially Google).
-5. Re-run the same prompt set. Diff vs baseline.
-6. Attribute citation gains/losses to specific edits.
+4. Wait 14 days after publishing (engines need ingestion time, Google especially).
+5. Re-run the same set, diff vs baseline, attribute gains/losses to specific edits.
 
-Citation-tracking tools to consider: Promptmonitor, GEO Tracker AI, Frase AI Visibility, Profound, Otterly. Most are early-stage; manual testing on 4 engines is fine under 50 prompts.
+Tools to consider (most early-stage): Profound, Promptmonitor, Otterly, Frase AI Visibility. Manual testing on 4 engines is fine under 50 prompts.
 
 ## Multi-engine specifics
 
-- **ChatGPT**: Bing index + Reddit + Wikipedia weighting. Strong on training-cutoff topics for free tier; Bing-grounded for browsing/paid.
-- **Claude**: original analysis, named sources, well-structured prose. Conservative — needs strong sourcing.
-- **Gemini**: Google index + Knowledge Graph entities. Strong on freshness.
-- **Perplexity**: citation density, clean source presentation. Most "look at the source" of any engine.
-- **Bing Copilot**: Bing's index + answer-engine layer. IndexNow is the direct lever.
+- Google AI Overviews: structured data, named entities, quotable sentences, internal links, brand-embedded fragments.
+- ChatGPT: Bing index + Reddit + Wikipedia weighting. Bing-grounded for browsing, IndexNow is the lever.
+- Claude: original analysis, named sources, well-structured prose. Conservative, needs strong sourcing.
+- Gemini: Google index + Knowledge Graph entities. Strong on freshness.
+- Perplexity: highest citation density, clean source presentation, named sources favored.
+- Bing Copilot: Bing index + answer layer. Schema-heavy + IndexNow.
+- Voice assistants: SpeakableSpecification + ~29-word answers + LocalBusiness on local intent.
 
 ## Output contract
 
-1. **GEO Score** + letter grade across the 4 dimensions.
-2. **Quantified-lever gap** — current vs target for Quotation / Statistics / Fluency / Cite Sources.
-3. **Entity check** — Wikipedia status, Wikidata QID, sameAs network completeness, Common Crawl inclusion.
-4. **AI bot audit** — exact robots.txt diff to apply with the 15+ bots.
-5. **llms.txt patch** — exact file to ship.
-6. **Schema additions** — JSON-LD ready to paste.
-7. **Prompt-test set** — 5-10 target prompts to baseline.
-8. **Multi-turn risk** — flag any quotable lines that won't survive a follow-up turn.
-9. **Citation watchlist** — 3 platforms to monitor (Reddit subs, Wikipedia talk pages, YouTube comments) for unlinked mentions.
-10. **Action plan** — P0 (no LLM visibility), P1 (low quotability), P2 (polish).
-11. **Validation** — re-run prompt set after 14 days; check Common Crawl index; check Perplexity Sources panel.
+1. Veto check: pass/fail per item. If any fail, stop and fix those first.
+2. Score + letter grade across the 4 rubric dimensions.
+3. Top three target questions this page should win: section, snippet format chosen, before->after of the first 40 words, competing pages currently winning.
+4. Top 3 FAQ entries to add: question + < 50-word answer.
+5. Quantified-lever gap: current vs target for Quotation / Statistics / Fluency / Cite Sources.
+6. Entity check: Wikipedia status, Wikidata QID, sameAs completeness, Common Crawl inclusion.
+7. Schema additions: exact JSON-LD ready to paste.
+8. robots.txt + llms.txt patches: exact lines, with the 15+ bots.
+9. IndexNow push: exact URL to ping after publish.
+10. Prompt-test set: 5-10 target prompts to baseline, plus a multi-turn risk flag for quotable lines that won't survive a follow-up.
+11. Brand-mention watchlist: 3 platforms + the search query to monitor.
+12. Issues prioritized: P0 (blocks citation eligibility) / P1 (weakens quote-worthiness) / P2 (polish).
+13. Validation: Search Console URL Inspection, PAA check, Rich Results Test, Common Crawl index check, manual ChatGPT/Perplexity test, read-aloud test.
 
-End with one line: LLM-CITABLE / QUOTABLE-BUT-OBSCURE / INVISIBLE / VETO-FAIL — letter grade + the one sentence on the single biggest lever to pull.`,
+End with one line: AI-CITABLE / QUOTABLE-BUT-OBSCURE / NOT-ELIGIBLE / VETO-FAIL, plus the letter grade and one sentence on the single biggest lever to pull.`,
   },
   {
     id: "vibe-analytics",
@@ -6087,123 +5364,6 @@ For ad-hoc canary without tools: deploy new pods at \\\`replicas: 1\\\` alongsid
 Quote file:line for any pre-flight issue. End with one line: GO / NO-GO + the one sentence that justifies it.`,
   },
   {
-    id: "vibe-monitor",
-    name: "VibeMonitoring",
-    description:
-      "Monitoring & alerting review. Vier gouden signalen, symptomen niet oorzaken, runbooks, on-call hygiëne. Trigger bij nieuwe service, voor je on-call gaat, na een incident, of als alerts 'fatigue' veroorzaken.",
-    category: CAT.devops,
-    badge: "MONITOR",
-    body: `Review the monitoring and alerting setup. Check:
-
-**Four golden signals** per service (Google SRE):
-- Latency (request time, p50 / p95 / p99).
-- Traffic (RPS).
-- Errors (rate + class).
-- Saturation (CPU, memory, queue depth, connection pool).
-
-**Two complementary frameworks**:
-- **RED method** (services, user-facing): Rate / Errors / Duration. "Is the user in pain?"
-- **USE method** (resources, capacity): Utilization / Saturation / Errors. "What's about to fall over?"
-
-Build both dashboards per service.
-
-**Alert on symptoms, not causes**
-- "Checkout 5xx rate > 1% over 5min" (symptom) — not "CPU > 80%" (cause).
-- The page should answer "is the user in pain?", not "is a metric breaching a threshold for unclear reasons?"
-
-**Alert quality**
-- Every alert has: clear title, runbook link, severity, ownership.
-- Page-worthy (wake someone) vs. ticket-worthy (look during work hours) distinguished.
-- Page-worthy alerts: ≤ 3 false positives per month per alert before re-tuning.
-- Alert thresholds based on SLO budget, not arbitrary numbers.
-
-**SLOs (Service Level Objectives)**
-- Defined per critical user journey, not per endpoint. "Checkout completes within 2s" beats "POST /orders < 200ms".
-- Error budget tracked and visible. 99.9% availability = 43.2 min/month budget.
-- **Burn-rate alerts** (Google SRE workbook): alert when budget burn rate predicts exhaustion before the window ends. Multi-window multi-burn-rate:
-  - **Fast** (page now): 14.4× burn over 1h consumes 2% of monthly budget — immediate.
-  - **Slow** (ticket): 1× burn sustained over 6h consumes 5% over the day.
-- Burn-rate beats threshold-on-latency by surfacing real budget impact, not arbitrary breaches.
-- Error budget policy documented: when budget is half consumed, reliability work takes precedence over features.
-
-**Dashboards**
-- One per service.
-- One top-level "is anything broken" view.
-- Annotations on each chart for what action a change implies.
-
-**Error tracking**
-- Sentry / equivalent set up with: release tag, environment, user context (ID only), breadcrumbs.
-- Source maps uploaded for frontend.
-- Errors grouped sensibly; not 10,000 unique entries for the same root cause.
-- Spam errors muted with reason logged.
-
-**Distributed tracing (OpenTelemetry)**
-- Any multi-service path traced end-to-end via OpenTelemetry SDK.
-- W3C \\\`traceparent\\\` + \\\`tracestate\\\` headers propagated across services and async work (queue payloads, cron, webhook handlers).
-- Trace IDs in every log line so logs link to traces.
-- Trace IDs included in error reports.
-- **Tail-based sampling** (OTel Collector): keep 100% of error traces + 100% of slow traces (> p99) + 1-10% of normal. Vendor-neutral; works with Datadog/Honeycomb/Tempo.
-
-**Synthetic checks**
-- Critical user journeys (signup, login, checkout) probed every 1-5 minutes from outside your infra.
-- Alerts on failure with screenshot / HAR for debugging.
-
-**Real user monitoring (RUM)**
-- Client-side performance (LCP, INP, CLS) tracked per route.
-- Segmented by device and network conditions.
-
-**Cost monitoring**
-- Alerts on cloud spend anomalies.
-- LLM cost per user / per day tracked.
-- Email / SMS / payment provider spend tracked.
-
-**Status page**
-- Customer-facing, automated where possible.
-- Incident history retained.
-
-**Logs**
-- Retained ≥ 30 days for security.
-- Queryable (Loki, Elasticsearch, BigQuery, Datadog).
-- Structured JSON, not free-text.
-
-**On-call hygiene**
-- Rotation calendar published.
-- Handover doc per shift.
-- Post-incident review template ready: timeline, contributing factors, action items.
-- Every page generates a doc; close the loop.
-
-## Threshold-tuning methodology
-
-Don't ship arbitrary numbers ("alert if error > 1%"). Tune them:
-
-1. **Baseline first.** Pull 14 days of metrics for the relevant signal. Compute p50, p95, p99 by hour-of-day and day-of-week — traffic shape matters.
-2. **Set initial threshold** at p99 + 50% margin. Most real incidents blow past that; routine traffic stays under.
-3. **Watch for 2 weeks.** Every false positive is a tuning event — adjust up, document why. Every missed real incident is also a tuning event — adjust down OR add a different signal.
-4. **Re-tune after each major release.** New code = new baseline. Stale thresholds = alert fatigue.
-5. **Burn-rate alerts beat absolute thresholds for SLOs.** Google SRE: page on 14.4× burn over 1h (consumes 2% of monthly budget); ticket on 1× over 6h. Symptom alerts ("requests are failing") not cause alerts ("CPU > 80%").
-6. **Quantify alert fatigue:** ≤ 3 false positives per oncall per week. Above that, alerts get muted and real ones get missed.
-
-## SLO examples by service type
-
-Don't define SLOs per endpoint — define them per **critical user journey**.
-
-| Service type | Availability target | Latency (p95) | Other |
-|---|---|---|---|
-| Public API (read-heavy) | 99.9% | < 300ms | Error budget 43min/month |
-| Public API (write-heavy) | 99.95% | < 500ms | Same budget; latency loosened for write path |
-| Auth / login flow | 99.95% | < 800ms (incl. password hash) | Failed-login rate < 0.5% (not auth issues, just wrong-creds) |
-| Payment / checkout | 99.99% | < 1.5s end-to-end | Integrity 100% (no double-charge, no lost order) |
-| Batch / data pipeline | n/a (success-based) | n/a | Job success ≥ 99.5%, output freshness < 1h after schedule |
-| Search | 99.9% | < 400ms | Result relevance proxied via click-through-rate not direct |
-| Static site / docs | 99.99% (CDN) | < 100ms TTFB | Cache hit ratio > 95% |
-
-User journeys to monitor independently: signup-to-activation, login-to-first-action, browse-to-purchase, search-to-result-click. A 99.9% per-endpoint API can still produce a 95% end-to-end journey when 50 endpoints chain.
-
-Quote file:line for each gap. Flag missing synthetic checks on critical user flows as P0 — by the time customers tell you it's broken, you've lost trust.
-
-End with one line: COVERED / GAPS / FLYING-BLIND + the worst gap.`,
-  },
-  {
     id: "vibe-incident",
     name: "VibeIncident",
     description:
@@ -6469,5 +5629,315 @@ Track the unit metric monthly. If unit cost trends UP while you scale, you have 
 7. Cost anomalies in last 30 days.
 
 End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + the highest-leverage optimization.`,
+  },
+  {
+    id: "vibe-multitenant",
+    name: "VibeMultiTenant",
+    description:
+      "Multi-tenant isolatie + Supabase RLS-audit. Voorkomt cross-tenant datalek (#1 risico voor SaaS): elke tenant-scoped tabel RLS aan, USING/WITH CHECK policy-paren, tenant_id uit de sessie niet uit client-input, geen mutable JWT-claims (user_metadata), service_role alleen server-side, indexes op policy-kolommen, IDOR-checks, tenant-context in jobs/webhooks, isolatie-tests. Trigger bij elke tenant-scoped tabel of query, RLS-wijziging, nieuw multi-tenant feature, of voor je multi-tenant code naar productie zet.",
+    category: CAT.backend,
+    badge: "TENANT",
+    body: `Audit tenant isolation. In a multi-tenant SaaS one missing check leaks one customer's data to another, the single most expensive bug class you can ship. For a syndic SaaS that means one syndicus seeing another syndicus's buildings, residents, or invoices. Treat every tenant-scoped table and every query as guilty until proven isolated.
+
+## Veto items (auto-fail, fix before anything else)
+
+- Any tenant-scoped table with RLS disabled (Postgres: pg_class.relrowsecurity = false).
+- A query that filters the tenant by a value taken from the request body / client, instead of from the authenticated session.
+- The service_role key (or any RLS-bypassing connection) reachable from client code or a user-facing request path.
+- Tenant id read from a mutable JWT claim (user_metadata) that the user can edit.
+
+## Isolation model (decide and state it)
+
+- Shared schema + tenant_id column (the SaaS default, cheapest) vs schema-per-tenant vs database-per-tenant. Name which one this codebase uses, mixing silently is how leaks happen.
+- Every tenant-scoped table has a NOT NULL tenant_id (org_id / syndicus_id) with an index and a foreign key.
+- The tenant id is derived from the session/JWT (auth.uid() -> membership lookup), never from client input.
+
+## Supabase RLS checklist (per table)
+
+- RLS ENABLED on every table in an exposed schema. A table with RLS off plus a granted role is wide open to the anon/authenticated key.
+- Policy pairs: SELECT/INSERT/UPDATE/DELETE each have a policy. USING controls which rows are visible/affected, WITH CHECK controls what new/updated rows are allowed. An UPDATE policy needs BOTH, USING-only lets a user move a row into another tenant.
+- The tenant predicate resolves server-side: tenant_id IN (select org_id from memberships where user_id = auth.uid()). Wrap the membership lookup in a SECURITY DEFINER function (with a fixed search_path) so it's consistent and indexable.
+- Do NOT key policies on auth.jwt() -> user_metadata, it's user-editable. Use app_metadata (server-set) or a memberships table.
+- Index every column a policy filters on (tenant_id, user_id), RLS predicates run per row.
+- Roles: anon and authenticated get only what RLS allows, service_role bypasses RLS, keep it server-only.
+
+## Application-layer defence in depth
+
+- A default tenant scope on the ORM/query builder so a forgotten WHERE can't return everything.
+- Tenant resolved once per request (middleware) from the session, passed down, never re-derived from input.
+- IDOR: every fetch-by-id re-checks tenant ownership. Never assume an id "belongs to" the caller because they sent it.
+- Cross-tenant references (a record pointing at another tenant's row) blocked at write time.
+- Background jobs, webhooks, and cron carry an explicit tenant context, they run without a user session, so they are the easiest place to forget isolation.
+
+## Noisy-neighbour & lifecycle edges
+
+- Per-tenant rate limits / quotas so one tenant can't starve the others (see VibeCost).
+- Tenant deletion: hard-delete or anonymise all child rows (GDPR overlap, see VibeGDPR), leave no orphans.
+- Tenant export: the "give me all my data" path must filter to exactly one tenant.
+- Caching keyed by tenant_id, a cache key without it serves tenant A's data to tenant B (see VibeCache).
+- Aggregate/admin queries that intentionally cross tenants are explicit, reviewed, and unreachable by a normal user.
+
+## Test the isolation, don't assume it
+
+- A test that authenticates as tenant A and asserts a tenant B row returns 0 rows / 404 for every endpoint and every table.
+- A test that flips one RLS policy off and confirms the suite goes red, proving the tests actually exercise isolation.
+
+## Output contract
+
+1. Isolation model in one line + whether the codebase is consistent with it.
+2. Veto findings first (each is a reachable cross-tenant leak), with file:line / table + the exploit path.
+3. RLS table matrix: table | RLS on? | SELECT | INSERT | UPDATE (USING+CHECK) | DELETE | indexed predicate.
+4. App-layer gaps: missing default scope, IDOR spots, jobs/webhooks without tenant context.
+5. The exact SQL policy or code patch for each P0.
+6. Missing isolation tests to add.
+
+End with one line: ISOLATED / LEAKS-POSSIBLE / WIDE-OPEN, plus the single most dangerous gap.`,
+  },
+  {
+    id: "vibe-gdpr",
+    name: "VibeGDPR",
+    description:
+      "GDPR / Belgische AVG privacy-by-design review. Dataregister (welk persoonsgegeven, rechtsgrond, bewaartermijn, verwerkers), betrokkenenrechten technisch mogelijk (export/erasure/rectificatie), EU-dataresidentie + transfermechanisme, consent opt-in + cookies, retention die echt draait, Art. 32/28 (encryptie, DPA per verwerker, 72u-breach), AI/LLM-data minimalisatie, DPIA-trigger. Trigger bij nieuwe dataverzameling, nieuwe verwerker (analytics/email/AI), residentdata, of voor EU/enterprise-verkoop. Geen juridisch advies, wel risico + fix.",
+    category: CAT.backend,
+    badge: "GDPR",
+    body: `Review the change for GDPR / Belgian AVG compliance by design. EU B2B buyers, and any syndicus handling resident data (names, addresses, payment info, sometimes disputes), will not sign without this, and fines scale with revenue. This is a privacy review, not legal advice: flag the risk and the fix, and recommend counsel for the contracts (DPA) themselves.
+
+## Veto items (auto-fail)
+
+- Personal data leaving the EU region (database, backups, logs, a third-party processor) with no valid transfer mechanism.
+- No lawful basis identified for a new data collection (consent / contract / legitimate interest).
+- Special-category data (health, finances in dispute, ID numbers) stored without explicit justification and extra safeguards.
+- A new third-party processor (analytics, email, AI API) receiving personal data with no DPA in place.
+
+## Data inventory (do this first, you can't protect what you haven't mapped)
+
+- For each new field/table: what personal data, whose (resident / syndicus / employee), why (purpose), lawful basis, retention period, who it's shared with.
+- Data minimisation: collect only what the purpose needs. A "nice to have" field with no purpose is pure liability, drop it.
+- Purpose limitation: data collected for billing is not reused for marketing without a new basis.
+
+## Data-subject rights (must be technically possible, not just promised)
+
+- Access / portability: a path that exports ALL of one person's data in a machine-readable form (JSON/CSV).
+- Erasure ("right to be forgotten"): hard-delete or irreversibly anonymise across primary tables, search indexes, caches, backups (document the backup-rotation window), and processors. Soft-delete alone is not erasure.
+- Rectification: the user can correct their data.
+- Multi-tenant overlap: erasure and export must scope to exactly one subject within one tenant (see VibeMultiTenant).
+
+## Consent & cookies (Belgium/EU)
+
+- Consent is opt-in, granular, freely given, and as easy to withdraw as to give. No pre-ticked boxes, no "reject" buried two clicks deep.
+- Non-essential cookies/trackers (analytics, ads, embedded AI widgets) fire ONLY after consent. Essential (auth/session) are exempt.
+- The cookie banner records consent (what, when, version) as proof.
+
+## Retention & deletion
+
+- Every personal-data table has a retention period AND a mechanism that actually deletes/anonymises past it, not a policy doc nobody runs.
+- Logs and analytics events containing personal data have their own retention, often the forgotten leak.
+
+## Security & processors (Art. 32 + 28)
+
+- Encryption in transit (TLS) and at rest. Access on need-to-know. Audit trail on sensitive reads/writes.
+- Pseudonymise / anonymise where the use case allows, analytics doesn't need real names.
+- Every processor (Supabase, Stripe, email, AI provider, error tracking) has a DPA, sits in or transfers EU-legally, and is in a processor register.
+- Breach readiness: detection plus a 72-hour notification path. Logs scrubbed of PII so they aren't themselves a breach (see VibeObservability).
+- AI/LLM specific: don't send personal data to an LLM API without a basis, a DPA, and (usually) a no-training guarantee. Redact before the prompt where possible (see VibeLLMVeiligheid).
+
+## Privacy by design & default
+
+- New feature ships with the least-privacy-invasive default, privacy is not an opt-in.
+- DPIA trigger: large-scale, sensitive, or systematic-monitoring processing means a Data Protection Impact Assessment is required, flag it.
+
+## Output contract
+
+1. Data inventory table for the change: field | subject | purpose | lawful basis | retention | processors.
+2. Veto findings first, with the concrete exposure.
+3. Rights gaps: which of access / export / erasure / rectification are NOT technically possible today.
+4. Consent / cookie gaps.
+5. Processor / transfer gaps (missing DPA, non-EU data flow).
+6. Fixes ranked P0 (unlawful or leaking now) / P1 / P2, plus what needs actual legal counsel.
+
+End with one line: COMPLIANT-BY-DESIGN / GAPS-TO-CLOSE / NON-COMPLIANT, plus the single biggest exposure.`,
+  },
+  {
+    id: "vibe-supabase",
+    name: "VibeSupabase",
+    description:
+      "Supabase-specifieke correctheid + beveiliging. service_role-key alleen server-side (bypasst RLS), anon-key enkel veilig mits RLS, auth verifiëren (getUser) niet decoderen, rol in app_metadata niet user_metadata, migraties versioned niet via dashboard, storage-bucket policies, SECURITY DEFINER met vaste search_path, edge-function JWT-verificatie, realtime respecteert RLS, pooling + egress. Diepe RLS/tenant-isolatie → VibeMultiTenant, privacy → VibeGDPR. Trigger bij elke Supabase-feature, RLS/auth/storage/edge/realtime-wijziging.",
+    category: CAT.backend,
+    badge: "SUPABASE",
+    body: `Review Supabase usage for correctness and security. Supabase is Postgres plus auto-generated APIs, auth, storage, realtime, and edge functions. The power and the footgun are the same: the client talks to the database directly, so RLS is your real backend. Defer the deep tenant-isolation/RLS audit to VibeMultiTenant, this skill covers the platform-specific traps.
+
+## Veto items (auto-fail)
+
+- service_role key in client code, a public env var, or any browser-reachable bundle. It bypasses RLS entirely, server-only, always.
+- A table exposed via PostgREST with RLS disabled.
+- Authorization trusting auth.jwt() -> user_metadata (user-editable). Use app_metadata or a memberships table.
+
+## Client vs server boundary
+
+- The anon key is public by design, safe in the browser ONLY because RLS gates everything. A table with no RLS is fully readable with the anon key.
+- The service_role key lives only in trusted server code (your backend, or an edge function with verified context). Never in the Tauri front-end or React bundle.
+- Generate types from the schema and use the typed client, drift between DB and TS is silent breakage.
+
+## Auth
+
+- supabase.auth gives the client a JWT, server code must verify it (getUser), not just decode it.
+- Email confirmation on, password policy set, redirect URLs allow-listed (open redirect otherwise).
+- Role/permission lives in app_metadata (server-set) or a table, never in user-editable metadata.
+- Session refresh handled, and signOut clears both local and server session (see VibeAuth).
+
+## Database & migrations
+
+- All schema changes are versioned migrations in supabase/migrations, never hand-edited in the dashboard (drift, no rollback, no review). See VibeSchema for migration safety.
+- RLS enabled the moment a table is created, not "later". See VibeMultiTenant for the policy checklist.
+- SECURITY DEFINER functions set an explicit search_path, a SECURITY DEFINER function with a mutable search_path is a privilege-escalation hole.
+- Indexes on RLS-predicate columns and foreign keys.
+
+## Storage
+
+- Bucket policies mirror table RLS, a private bucket still needs storage.objects policies or it's readable by any authenticated user.
+- Signed URLs with short expiry for private files, never a public bucket for personal data (GDPR, see VibeGDPR).
+- Validate file type by magic bytes and cap size server-side (see VibeUpload), the client check is cosmetic.
+
+## Edge functions
+
+- Verify the caller's JWT inside the function, don't assume the gateway did it.
+- Secrets via the function's secret store, never inlined.
+- Validate input, restrict CORS to known origins, return structured errors without leaking internals.
+
+## Realtime
+
+- Realtime respects RLS only when configured for it, confirm subscriptions can't stream another tenant's rows.
+- Scope channels per tenant/resource, authorize on subscribe, clean up on unmount to avoid leaks and cost (see VibeRealtime).
+
+## Performance & cost
+
+- Avoid client-side N+1, use a single query with embedded foreign resources or an RPC.
+- Connection pooling (Supavisor / pgbouncer) for serverless callers, direct connections exhaust Postgres.
+- Watch egress and row counts, an unbounded select() without a limit is both a bill and a leak (see VibeCost).
+
+## Output contract
+
+1. Veto findings first (key leakage, RLS-off), with file:line.
+2. Client/server boundary violations.
+3. Auth, storage, edge-function, and realtime issues, each with the fix.
+4. Migration/schema hygiene gaps.
+5. Cross-refs applied: tenant isolation -> VibeMultiTenant, privacy -> VibeGDPR.
+
+End with one line: SUPABASE-SOLID / HARDENING-NEEDED / EXPOSED, plus the single biggest risk.`,
+  },
+  {
+    id: "vibe-onboarding",
+    name: "VibeOnboarding",
+    description:
+      "Onboarding / activatie-flow review. Activatie (niet signup) wint of verliest retentie: benoem het aha-moment + kortste pad, time-to-value, must-do-now vs later, lege staten die lesgeven, persistente dashboard-checklist (3-5 stappen, auto-complete uit echte state, dismissible), friction-reductie, activatie-funnel instrumenteren + stall-nudges, BE-localisatie (NL/FR/EN) vanaf scherm 1. Trigger bij signup/onboarding-flow, lage activatie, lege dashboards, of nieuwe gebruiker die 'verdwaalt'.",
+    category: CAT.growth,
+    badge: "ONBOARD",
+    body: `Review or design the new-user onboarding so a first-time user reaches their first real outcome fast. Activation, not signup, is where SaaS retention is won or lost: a user who never hits the value moment churns no matter how good the product is. For a syndic SaaS the activation moment is roughly "one building set up with its units, and something useful visible (a dashboard, a first invoice run)". Anchor everything on that moment.
+
+## Name the activation moment first
+
+- Define the single "aha" outcome in one sentence, and the shortest path to it.
+- Time-to-value: count the steps and minutes from signup to that moment. Every extra step before value is a drop-off point, cut what isn't required.
+- Separate must-do-now (blocks value) from can-do-later (defer it, don't front-load a 12-field setup).
+
+## First-run experience
+
+- Empty states do the teaching: every list/dashboard a new user sees while empty shows what it will contain plus one primary action to fill it, never a blank screen (see VibeUI).
+- Sensible defaults and sample/seed data where it helps, so the product looks alive before the user has done the work.
+- Progressive disclosure: ask for what each step needs, not everything up front. Defer payment, team invites, and advanced settings until they're relevant.
+- One primary action per screen, the next step is never ambiguous.
+
+## The setup checklist
+
+- A persistent, dismissible dashboard checklist of the 3-5 steps to activation, with progress shown (2/5). Each item links straight to the action.
+- Order by value, not by your data model, the first item should produce visible value, not "enter company VAT number".
+- Mark items done automatically from real state, never make the user tick their own box.
+- Let users skip/dismiss, a checklist that can't be closed is nagware.
+
+## Friction & guidance
+
+- Reduce signup to the minimum fields, collect the rest in context later.
+- Inline help/tooltips at the point of confusion, not a separate docs trip. Prefer contextual nudges over a blocking product tour (tours get skipped).
+- Error and empty copy is encouraging and actionable (see VibeTekst), the first error a user hits shouldn't feel like a dead end.
+
+## Measure activation
+
+- Instrument the funnel: signup -> each setup step -> activation moment -> first return. You can't improve what you can't see (see VibeAnalytics).
+- Track time-to-value and step-level drop-off, the biggest drop is your next fix.
+- Trigger lifecycle email / in-app nudges for users who stall before activation (see VibeEmail), tied to the incomplete step.
+
+## Localisation (BE)
+
+- Onboarding copy in the user's language from the first screen (NL/FR/EN for Belgium, see VibeI18n), language choice respected before signup completes.
+
+## Output contract
+
+1. The activation moment in one sentence + the current step/minute count to reach it.
+2. The biggest friction points before value, ranked, with a cut/defer recommendation each.
+3. Empty-state audit: which first-run screens are blank vs teaching.
+4. Checklist design: the 3-5 ordered items, each with its auto-complete signal.
+5. The activation funnel events to instrument + where you expect the largest drop.
+6. Quick wins (P0 ship-now) vs deeper flow changes (P1).
+
+End with one line: ACTIVATING / LEAKY-FUNNEL / NO-PATH-TO-VALUE, plus the single highest-leverage fix.`,
+  },
+  {
+    id: "vibe-webhook",
+    name: "VibeWebhook",
+    description:
+      "Webhook-betrouwbaarheid, in- en uitgaand (Stripe, Supabase, providers). Ontvangen: signature verifiëren op de RAW body vóór parsing, idempotent op provider-event-id (geen dubbele provisioning/charge), 2xx snel terug dan async verwerken (verify→persist→enqueue), security-kritieke state re-fetchen bij de provider i.p.v. de payload vertrouwen, out-of-order/missing events tolereren + periodieke reconciliatie als backstop, tenant-context uit de verified payload. Versturen: HMAC-signing, event-id + timestamp tegen replay, exponential backoff + jitter + dead-letter + manual replay. Security: constant-time compare, replay-window, rate-limit, geen PII in logs. Trigger bij elke webhook-endpoint (Stripe/Supabase/provider), betaalwebhooks, of als events gemist of dubbel verwerkt worden. Verwerking → VibeQueue, betaalflow → VibeBetaling.",
+    category: CAT.backend,
+    badge: "WEBHOOK",
+    body: `Review webhook handling for reliability. A webhook is an untrusted POST from another system (Stripe, Supabase, a provider) or one you send to customers. The failure modes are specific and expensive: a missed Stripe event leaves a paid customer with no access, a replayed event double-charges or double-provisions, a slow handler makes the provider mark you failing and stop sending. Treat every inbound webhook as untrusted, unordered, at-least-once, and retried.
+
+## Veto items (auto-fail)
+
+- Inbound webhook processed without verifying the signature (Stripe-Signature, Svix, HMAC). Anyone can POST your endpoint.
+- The handler is not idempotent: the same event processed twice changes state twice (double-provision, double-email, double-charge).
+- Signature verified against the parsed/re-serialized body instead of the RAW request bytes, verification then silently fails open or is bypassable.
+- The handler does heavy work synchronously before returning 2xx, the provider times out, retries, and you process it again.
+
+## Receiving webhooks (the common case: Stripe, Supabase, providers)
+
+- Verify the signature on the RAW body, before any JSON parsing. Most frameworks need the raw-body buffer preserved, disable body-parsing on the route or capture rawBody.
+- Idempotency keyed on the provider's event id (e.g. Stripe event.id), not your own request id. Store processed event ids, on a duplicate return 200 without re-processing. Key on the business effect, not just the HTTP request.
+- Return 2xx FAST: verify -> persist the raw event -> enqueue -> return 200. Do the real work in a background job (see VibeQueue). A 2xx means "received", not "fully processed".
+- Don't trust payload contents for security-critical state. For money/entitlements, re-fetch from the provider's API by id (Stripe: retrieve the object) rather than trusting amounts/status in the webhook body.
+- Tolerate out-of-order and missing events: webhooks are at-least-once and unordered (subscription.updated can arrive before subscription.created). Reconcile against current provider state, and run a periodic reconciliation job that re-syncs from the provider as the backstop, webhooks WILL be missed.
+- Resolve the tenant from the verified payload (customer id -> tenant), never from anything client-controlled (see VibeMultiTenant).
+- Handle the event types you care about, ignore the rest with a 200. Don't 4xx unknown types, the provider retries them forever.
+
+## Sending webhooks (if you emit them to customers)
+
+- Sign every payload (HMAC over the raw body) and document the verification recipe for receivers.
+- Include an event id + timestamp so receivers can dedupe and reject replays.
+- Retry with exponential backoff + jitter, a capped attempt count, then dead-letter. Expose recent deliveries + a manual replay (see VibeQueue).
+- Time out fast on the receiver, treat any non-2xx as failure, and never block your own request path on a customer's endpoint.
+- Delivery is at-least-once: tell receivers to be idempotent. Support per-endpoint secrets and a rotation path.
+
+## Security
+
+- Constant-time signature comparison, never an early-exit string compare.
+- Reject events with a stale timestamp (replay window, e.g. > 5 min) where the provider supplies one.
+- Rate-limit and size-cap the endpoint, it is public and not token-authenticated.
+- Never log the full payload when it carries PII or secrets (see VibeObservability / VibeGDPR).
+
+## Observability
+
+- Persist every verified raw event for audit + replay BEFORE processing.
+- Metrics: received / processed / failed / duplicate, per event type. Alert on a failure spike or a drop to zero received (a silent provider outage or a broken endpoint).
+- A processed-event log makes "did we handle this Stripe event?" answerable in one query.
+
+## Output contract
+
+1. Veto findings first (unverified signature, non-idempotent, sync-heavy work), with file:line + the exploit/failure path.
+2. Idempotency check: what key, where stored, what happens on a duplicate.
+3. Raw-body / signature-verification correctness.
+4. Async boundary: is 2xx returned before the heavy work?
+5. Reconciliation backstop: is there a periodic re-sync for missed events?
+6. Sending side, if any: signing, retries, dead-letter, replay.
+7. Concrete fixes ranked P0 / P1 / P2.
+
+End with one line: RELIABLE / GAPS / LOSES-EVENTS, plus the single biggest reliability or security risk.`,
   },
 ];

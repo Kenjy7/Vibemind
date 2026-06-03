@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { PanePreset, PersistedState, Skill, Task } from "../types";
 import { useStore, SKILLS_VERSION } from "./index";
-import { listSkills, saveSkill } from "../lib/skillsApi";
+import { deleteSkill, listSkills, saveSkill } from "../lib/skillsApi";
 import { listTasks } from "../lib/tasksApi";
 import { listPresets, savePresets } from "../lib/presetsApi";
 
@@ -54,7 +54,25 @@ export async function bootstrapSkills(
         }
       }
     }
-    if (wroteAny) disk = await listSkills();
+
+    // Prune defaults that were removed from the library in a version bump.
+    // Custom user skills get nanoid ids (no "vibe-" prefix) and are never
+    // touched; only seeded defaults (vibe-*) that are absent from the current
+    // DEFAULT_SKILLS are deleted, so removals actually reach existing installs.
+    const defaultIds = new Set(DEFAULT_SKILLS.map((s) => s.id));
+    let prunedAny = false;
+    for (const s of disk) {
+      if (s.id.startsWith("vibe-") && !defaultIds.has(s.id)) {
+        try {
+          await deleteSkill(s.id);
+          prunedAny = true;
+        } catch (err) {
+          console.error("stale default skill prune failed", s.id, err);
+        }
+      }
+    }
+
+    if (wroteAny || prunedAny) disk = await listSkills();
   }
 
   return disk;
