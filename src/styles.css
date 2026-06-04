@@ -20,6 +20,78 @@
   box-sizing: border-box;
 }
 
+/* "Nieuwe versie beschikbaar" banner — floats top-center, overlays the app. */
+.update-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(640px, calc(100vw - 24px));
+  padding: 7px 8px 7px 14px;
+  background: var(--bg-elev-2);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  animation: update-banner-in 0.22s ease-out;
+}
+@keyframes update-banner-in {
+  from {
+    transform: translate(-50%, -16px);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+}
+.update-banner__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6);
+  animation: update-pulse 1.8s ease-out infinite;
+}
+@keyframes update-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+.update-banner__text {
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.update-banner__detail {
+  color: var(--text-dim);
+}
+.update-banner__close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.update-banner__close:hover {
+  color: var(--text);
+}
+
 html,
 body,
 #root {
@@ -171,6 +243,24 @@ button {
 }
 .btn--ghost {
   background: transparent;
+}
+.btn--cta {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #062018;
+  font-weight: 600;
+  box-shadow: 0 1px 6px rgba(52, 211, 153, 0.35);
+}
+.btn--cta:hover {
+  background: #2ee0a6;
+  border-color: #2ee0a6;
+  box-shadow: 0 1px 10px rgba(52, 211, 153, 0.5);
+}
+.btn--cta:disabled {
+  background: var(--accent-soft);
+  border-color: rgba(52, 211, 153, 0.25);
+  color: var(--text-muted);
+  box-shadow: none;
 }
 
 .icon-btn {
@@ -1027,6 +1117,237 @@ button {
 .task-card__action:hover {
   color: var(--accent);
   background: rgba(255, 255, 255, 0.04);
+}
+.task-card__assignee {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+/* Round initials badge used for people everywhere. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 8px;
+  font-weight: 700;
+  color: #062018;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+/* People bar inside the task drawer. */
+.task-people {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  flex-shrink: 0;
+}
+.task-people__label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-right: 2px;
+}
+.task-people__empty {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.task-people__input {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 3px 10px;
+  width: 110px;
+  outline: none;
+}
+.person-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.person-chip--active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.person-chip__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 11px;
+  padding: 3px 4px 3px 5px;
+  cursor: pointer;
+}
+.person-chip__main:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.person-chip__count {
+  min-width: 15px;
+  text-align: center;
+  background: var(--bg-elev);
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-dim);
+  padding: 1px 4px;
+}
+.person-chip__remove {
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 7px;
+  align-self: stretch;
+  cursor: pointer;
+}
+.person-chip__remove:hover {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* Board / Per persoon segmented toggle in the drawer header. */
+.view-toggle {
+  display: inline-flex;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.view-toggle__btn {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.view-toggle__btn:hover {
+  color: var(--text);
+}
+.view-toggle__btn--active {
+  background: var(--accent-soft);
+  color: #d1fae5;
+}
+
+/* "Wie doet wat" overview — vertical, scrollable list of people. */
+.task-drawer__body--people {
+  display: block;
+  overflow-y: auto;
+}
+.people-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.person-group {
+  background: var(--bg-elev-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.person-group__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+  margin-bottom: 6px;
+}
+.avatar--lg {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.avatar--none {
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  border: 1px dashed var(--line);
+}
+.person-group__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.person-group__meta {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.person-group__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.person-group__empty {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 4px 2px;
+}
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 6px;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+.task-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.task-row__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.task-row__title {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-row__status {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
 }
 
 .pane__task {

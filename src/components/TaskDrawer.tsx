@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 
 import { useStore } from "../store";
-import type { Task, TaskStatus } from "../types";
+import type { Member, Task, TaskStatus } from "../types";
 import { TaskEditor } from "./TaskEditor";
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
@@ -12,15 +12,33 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
+const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
+  todo: { label: "Todo", color: "#94a3b8" },
+  doing: { label: "Doing", color: "#fbbf24" },
+  review: { label: "Review", color: "#60a5fa" },
+  done: { label: "Done", color: "#34d399" },
+};
+
 interface CardProps {
   task: Task;
   onEdit: (task: Task) => void;
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function TaskCard({ task, onEdit }: CardProps) {
   const panes = useStore((s) => s.panes);
+  const members = useStore((s) => s.members);
   const assigned = task.assignedPaneId
     ? panes.find((p) => p.id === task.assignedPaneId)
+    : undefined;
+  const assignee = task.assigneeId
+    ? members.find((m) => m.id === task.assigneeId)
     : undefined;
 
   const { attributes, listeners, setNodeRef, transform, isDragging } =
@@ -49,6 +67,20 @@ function TaskCard({ task, onEdit }: CardProps) {
         </div>
       )}
       <div className="task-card__footer" onPointerDown={stop} onMouseDown={stop}>
+        {assignee && (
+          <span
+            className="task-card__assignee"
+            title={`Toegewezen aan ${assignee.name}`}
+          >
+            <span
+              className="avatar"
+              style={{ background: assignee.color }}
+            >
+              {initials(assignee.name)}
+            </span>
+            {assignee.name}
+          </span>
+        )}
         {assigned && (
           <span className="task-card__pane" title="Assigned pane">
             ● {assigned.title}
@@ -103,20 +135,118 @@ function Column({ status, label, tasks, onEdit }: ColumnProps) {
   );
 }
 
+interface PersonGroupProps {
+  // Member, or null for the "unassigned" bucket.
+  member: Member | null;
+  tasks: Task[];
+  onEdit: (task: Task) => void;
+}
+
+function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
+  // Open tasks (everything not done) come first, newest first within a status.
+  const order: TaskStatus[] = ["doing", "review", "todo", "done"];
+  const sorted = [...tasks].sort(
+    (a, b) =>
+      order.indexOf(a.status) - order.indexOf(b.status) ||
+      b.updatedAt - a.updatedAt
+  );
+  const openCount = tasks.filter((t) => t.status !== "done").length;
+
+  return (
+    <div className="person-group">
+      <div className="person-group__header">
+        {member ? (
+          <span
+            className="avatar avatar--lg"
+            style={{ background: member.color }}
+          >
+            {initials(member.name)}
+          </span>
+        ) : (
+          <span className="avatar avatar--lg avatar--none">?</span>
+        )}
+        <span className="person-group__name">
+          {member ? member.name : "Niet toegewezen"}
+        </span>
+        <span className="person-group__meta">
+          {openCount} open · {tasks.length} totaal
+        </span>
+      </div>
+      <div className="person-group__tasks">
+        {sorted.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className="task-row"
+            onClick={() => onEdit(t)}
+            title="Bewerk taak"
+          >
+            <span
+              className="task-row__dot"
+              style={{ background: STATUS_META[t.status].color }}
+            />
+            <span className="task-row__title">{t.title}</span>
+            <span
+              className="task-row__status"
+              style={{ color: STATUS_META[t.status].color }}
+            >
+              {STATUS_META[t.status].label}
+            </span>
+          </button>
+        ))}
+        {tasks.length === 0 && (
+          <div className="person-group__empty">Geen taken</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 type EditorState = { kind: "new" } | { kind: "edit"; task: Task } | null;
 
 export function TaskDrawer() {
   const open = useStore((s) => s.taskDrawerOpen);
   const setOpen = useStore((s) => s.setTaskDrawerOpen);
   const tasks = useStore((s) => s.tasks);
+  const allMembers = useStore((s) => s.members);
+  const addMember = useStore((s) => s.addMember);
+  const removeMember = useStore((s) => s.removeMember);
   const activeWorkspaceId = useStore((s) => s.activeWorkspaceId);
   const refreshTasks = useStore((s) => s.refreshTasksFromDisk);
   const [editor, setEditor] = useState<EditorState>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [filterMemberId, setFilterMemberId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [view, setView] = useState<"board" | "people">("board");
+
+  // Only the active workspace's team is shown — members are per-workspace.
+  const members = useMemo(
+    () =>
+      activeWorkspaceId
+        ? allMembers.filter((m) => m.workspaceId === activeWorkspaceId)
+        : [],
+    [allMembers, activeWorkspaceId]
+  );
+
+  // Count tasks per member in the active workspace (for the people bar badges).
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of tasks) {
+      if (activeWorkspaceId && t.workspaceId !== activeWorkspaceId) continue;
+      if (!t.assigneeId) continue;
+      map.set(t.assigneeId, (map.get(t.assigneeId) ?? 0) + 1);
+    }
+    return map;
+  }, [tasks, activeWorkspaceId]);
 
   const grouped = useMemo(() => {
     const filtered = activeWorkspaceId
-      ? tasks.filter((t) => t.workspaceId === activeWorkspaceId)
+      ? tasks.filter(
+          (t) =>
+            t.workspaceId === activeWorkspaceId &&
+            (!filterMemberId || t.assigneeId === filterMemberId)
+        )
       : [];
     const map: Record<TaskStatus, Task[]> = {
       todo: [],
@@ -130,9 +260,36 @@ export function TaskDrawer() {
       map[key].sort((a, b) => b.updatedAt - a.updatedAt);
     }
     return map;
-  }, [tasks, activeWorkspaceId]);
+  }, [tasks, activeWorkspaceId, filterMemberId]);
+
+  // "Wie doet wat": every workspace task bucketed by assignee, plus an
+  // unassigned group. Members with no tasks still show (so you can see who's
+  // free); the unassigned bucket only shows when it has tasks.
+  const byPerson = useMemo(() => {
+    const wsTasks = activeWorkspaceId
+      ? tasks.filter((t) => t.workspaceId === activeWorkspaceId)
+      : [];
+    const groups = members.map((m) => ({
+      member: m as Member | null,
+      tasks: wsTasks.filter((t) => t.assigneeId === m.id),
+    }));
+    const unassigned = wsTasks.filter(
+      (t) => !t.assigneeId || !members.some((m) => m.id === t.assigneeId)
+    );
+    if (unassigned.length > 0) {
+      groups.push({ member: null, tasks: unassigned });
+    }
+    return groups;
+  }, [tasks, members, activeWorkspaceId]);
 
   if (!open) return null;
+
+  function commitNewMember() {
+    const name = newName.trim();
+    if (name && activeWorkspaceId) addMember(activeWorkspaceId, name);
+    setNewName("");
+    setAdding(false);
+  }
 
   return (
     <div className="task-drawer">
@@ -140,7 +297,7 @@ export function TaskDrawer() {
         <span className="task-drawer__title">Tasks</span>
         <button
           type="button"
-          className="btn btn--ghost btn--small"
+          className="btn btn--cta"
           onClick={() => setEditor({ kind: "new" })}
           disabled={!activeWorkspaceId}
         >
@@ -162,9 +319,27 @@ export function TaskDrawer() {
         >
           {refreshing ? "…" : "↻"}
         </button>
+        <div className="view-toggle">
+          <button
+            type="button"
+            className={`view-toggle__btn ${view === "board" ? "view-toggle__btn--active" : ""}`}
+            onClick={() => setView("board")}
+          >
+            Board
+          </button>
+          <button
+            type="button"
+            className={`view-toggle__btn ${view === "people" ? "view-toggle__btn--active" : ""}`}
+            onClick={() => setView("people")}
+          >
+            Per persoon
+          </button>
+        </div>
         <div className="task-drawer__spacer" />
         <span className="task-drawer__hint">
-          Drag a task onto a pane to assign it
+          {view === "board"
+            ? "Drag a task onto a pane to assign it"
+            : "Klik een taak om toe te wijzen of te bewerken"}
         </span>
         <button
           type="button"
@@ -175,13 +350,90 @@ export function TaskDrawer() {
           ×
         </button>
       </div>
-      <div className="task-drawer__body">
+      <div className="task-people">
+        <span className="task-people__label">Mensen</span>
+        {members.length === 0 && (
+          <span className="task-people__empty">
+            Voeg mensen toe en wijs ze taken toe
+          </span>
+        )}
+        {members.map((m) => {
+          const active = filterMemberId === m.id;
+          return (
+            <span
+              key={m.id}
+              className={`person-chip ${active ? "person-chip--active" : ""}`}
+            >
+              <button
+                type="button"
+                className="person-chip__main"
+                title={
+                  active
+                    ? "Toon alle taken"
+                    : `Toon alleen taken van ${m.name}`
+                }
+                onClick={() => setFilterMemberId(active ? null : m.id)}
+              >
+                <span className="avatar" style={{ background: m.color }}>
+                  {initials(m.name)}
+                </span>
+                {m.name}
+                <span className="person-chip__count">
+                  {counts.get(m.id) ?? 0}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="person-chip__remove"
+                title={`Verwijder ${m.name}`}
+                onClick={() => {
+                  if (filterMemberId === m.id) setFilterMemberId(null);
+                  removeMember(m.id);
+                }}
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+        {adding ? (
+          <input
+            className="task-people__input"
+            value={newName}
+            autoFocus
+            placeholder="Naam…"
+            onChange={(e) => setNewName(e.target.value)}
+            onBlur={commitNewMember}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitNewMember();
+              if (e.key === "Escape") {
+                setNewName("");
+                setAdding(false);
+              }
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            className="btn btn--ghost btn--small"
+            onClick={() => setAdding(true)}
+          >
+            + Persoon
+          </button>
+        )}
+      </div>
+      <div
+        className={`task-drawer__body ${
+          view === "people" ? "task-drawer__body--people" : ""
+        }`}
+      >
         {!activeWorkspaceId && (
           <div className="task-drawer__empty">
             Select a workspace to see its tasks.
           </div>
         )}
         {activeWorkspaceId &&
+          view === "board" &&
           COLUMNS.map((col) => (
             <Column
               key={col.id}
@@ -191,6 +443,23 @@ export function TaskDrawer() {
               onEdit={(task) => setEditor({ kind: "edit", task })}
             />
           ))}
+        {activeWorkspaceId && view === "people" && (
+          <div className="people-overview">
+            {members.length === 0 && byPerson.length === 0 && (
+              <div className="task-drawer__empty">
+                Voeg mensen toe en wijs ze taken toe om te zien wie wat doet.
+              </div>
+            )}
+            {byPerson.map((g) => (
+              <PersonGroup
+                key={g.member ? g.member.id : "__unassigned"}
+                member={g.member}
+                tasks={g.tasks}
+                onEdit={(task) => setEditor({ kind: "edit", task })}
+              />
+            ))}
+          </div>
+        )}
       </div>
       {editor && (
         <TaskEditor

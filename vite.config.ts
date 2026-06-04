@@ -1,12 +1,29 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { execSync } from "node:child_process";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
+// Bake the git commit this bundle was built from. The running app compares it
+// against the latest commit on GitHub to detect that a newer deploy is live.
+function buildCommit(): string {
+  // @ts-expect-error process is a nodejs global
+  const fromEnv = process.env.VITE_BUILD_COMMIT;
+  if (fromEnv) return fromEnv;
+  try {
+    return execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
+  define: {
+    __APP_COMMIT__: JSON.stringify(buildCommit()),
+  },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

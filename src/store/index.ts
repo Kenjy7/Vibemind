@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import type { MosaicNode } from "react-mosaic-component";
 
 import type {
+  Member,
   Pane,
   PaneId,
   PanePreset,
@@ -34,6 +35,7 @@ interface StoreState {
   panes: Pane[];
   skills: Skill[];
   tasks: Task[];
+  members: Member[];
   presets: PanePreset[];
   activeWorkspaceId: string | null;
   focusedPaneId: PaneId | null;
@@ -62,6 +64,10 @@ interface StoreActions {
   removeTask: (id: string) => Promise<void>;
   setTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
   assignTaskToPane: (taskId: string, paneId: string) => Promise<void>;
+  assignTaskToMember: (taskId: string, memberId: string | null) => Promise<void>;
+  addMember: (workspaceId: string, name: string) => Member;
+  removeMember: (id: string) => Promise<void>;
+  renameMember: (id: string, name: string) => void;
   setTaskDrawerOpen: (open: boolean) => void;
   refreshTasksFromDisk: () => Promise<void>;
   markTaskInjected: (taskId: string, paneId: PaneId) => void;
@@ -101,6 +107,7 @@ export const useStore = create<Store>((set, get) => ({
   panes: [],
   skills: [],
   tasks: [],
+  members: [],
   presets: [],
   activeWorkspaceId: null,
   focusedPaneId: null,
@@ -140,6 +147,7 @@ export const useStore = create<Store>((set, get) => ({
       skills,
       tasks,
       presets,
+      members: state.members ?? [],
       injectedTaskAssignments: injected,
       activeWorkspaceId: state.activeWorkspaceId ?? null,
       hydrated: true,
@@ -208,6 +216,7 @@ export const useStore = create<Store>((set, get) => ({
       return {
         workspaces: remainingWorkspaces,
         panes: remainingPanes,
+        members: s.members.filter((m) => m.workspaceId !== id),
         activeWorkspaceId: next,
         focusedPaneId: nextFocus,
       };
@@ -372,6 +381,7 @@ export const useStore = create<Store>((set, get) => ({
       body,
       status: "todo",
       assignedPaneId: null,
+      assigneeId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -401,6 +411,48 @@ export const useStore = create<Store>((set, get) => ({
   assignTaskToPane: async (taskId, paneId) => {
     await get().updateTask(taskId, { assignedPaneId: paneId, status: "doing" });
   },
+
+  assignTaskToMember: async (taskId, memberId) => {
+    await get().updateTask(taskId, { assigneeId: memberId });
+  },
+
+  addMember: (workspaceId, name) => {
+    // Colour cycles within the workspace's own team so each person stands out.
+    const inWorkspace = get().members.filter(
+      (m) => m.workspaceId === workspaceId
+    );
+    const color =
+      WORKSPACE_COLORS[inWorkspace.length % WORKSPACE_COLORS.length];
+    const member: Member = {
+      id: nanoid(8),
+      workspaceId,
+      name: name.trim(),
+      color,
+    };
+    set((s) => ({ members: [...s.members, member] }));
+    return member;
+  },
+
+  removeMember: async (id) => {
+    set((s) => ({ members: s.members.filter((m) => m.id !== id) }));
+    // Unassign this person from any task that referenced them.
+    const affected = get().tasks.filter((t) => t.assigneeId === id);
+    if (affected.length > 0) {
+      set((s) => ({
+        tasks: s.tasks.map((t) =>
+          t.assigneeId === id ? { ...t, assigneeId: null, updatedAt: Date.now() } : t
+        ),
+      }));
+      await saveTasks(get().tasks);
+    }
+  },
+
+  renameMember: (id, name) =>
+    set((s) => ({
+      members: s.members.map((m) =>
+        m.id === id ? { ...m, name: name.trim() } : m
+      ),
+    })),
 
   setTaskDrawerOpen: (open) => set({ taskDrawerOpen: open }),
 
@@ -442,6 +494,7 @@ export const useStore = create<Store>((set, get) => ({
       workspaces: s.workspaces,
       panes: s.panes.map((p) => ({ ...p, ptyId: null, exited: false })),
       skills: [],
+      members: s.members,
       activeWorkspaceId: s.activeWorkspaceId,
       version: 1,
       skillsVersion: SKILLS_VERSION,
