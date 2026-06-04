@@ -41,6 +41,16 @@ export interface Skill {
 
 export type TaskStatus = "todo" | "doing" | "review" | "done";
 
+// A person on the team. Tasks can be assigned to a member so everyone knows
+// what they're responsible for. Distinct from a Pane (a terminal session).
+// Members are scoped to a workspace — each project has its own team.
+export interface Member {
+  id: string;
+  workspaceId: string;
+  name: string;
+  color: string;
+}
+
 export interface Task {
   id: string;
   workspaceId: string;
@@ -48,6 +58,8 @@ export interface Task {
   body: string;
   status: TaskStatus;
   assignedPaneId: string | null;
+  // Person responsible for this task (Member.id), or null if unassigned.
+  assigneeId: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -56,6 +68,7 @@ export interface PersistedState {
   workspaces: Workspace[];
   panes: Pane[];
   skills: Skill[];
+  members: Member[];
   activeWorkspaceId: string | null;
   version: number;
   skillsVersion?: number;

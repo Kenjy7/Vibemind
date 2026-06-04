@@ -17,6 +17,7 @@ import { SkillPicker } from "./components/SkillPicker";
 import { PresetEditor } from "./components/PresetEditor";
 import { TaskDrawer } from "./components/TaskDrawer";
 import { TopBar } from "./components/TopBar";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
 import { useStore } from "./store";
 import { useAuthStore } from "./store/auth";
@@ -262,5 +263,10 @@ export default function App() {
     );
   }
 
-  return <ConfirmProvider>{inner}</ConfirmProvider>;
+  return (
+    <ConfirmProvider>
+      <UpdateBanner />
+      {inner}
+    </ConfirmProvider>
+  );
 }

@@ -70,6 +70,7 @@ function serverToLocalTask(s: ServerTask): Task {
     body: s.body,
     status: s.status,
     assignedPaneId: s.assigned_pane_id,
+    assigneeId: s.assignee_id,
     createdAt: new Date(s.created_at).getTime(),
     updatedAt: new Date(s.updated_at).getTime(),
   };
@@ -83,6 +84,7 @@ function localToServerTask(t: Task) {
     body: t.body,
     status: t.status,
     assigned_pane_id: t.assignedPaneId,
+    assignee_id: t.assigneeId,
   };
 }
 
