@@ -12,7 +12,7 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
-const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
+export const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
   todo: { label: "Todo", color: "#94a3b8" },
   doing: { label: "Doing", color: "#fbbf24" },
   review: { label: "Review", color: "#60a5fa" },
@@ -24,7 +24,7 @@ interface CardProps {
   onEdit: (task: Task) => void;
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -142,7 +142,7 @@ interface PersonGroupProps {
   onEdit: (task: Task) => void;
 }
 
-function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
+export function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
   // Open tasks (everything not done) come first, newest first within a status.
   const order: TaskStatus[] = ["doing", "review", "todo", "done"];
   const sorted = [...tasks].sort(

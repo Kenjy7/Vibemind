@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useStore } from "../store";
 import { useConfirm } from "./ConfirmModal";
-import type { Task } from "../types";
+import type { Task, TaskStatus } from "../types";
+
+const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
+  { value: "todo", label: "Todo" },
+  { value: "doing", label: "Doing" },
+  { value: "review", label: "Review" },
+  { value: "done", label: "Done" },
+];
 
 type Mode = { kind: "new" } | { kind: "edit"; task: Task };
 
@@ -16,7 +23,6 @@ export function TaskEditor({ mode, onClose }: Props) {
   const addTask = useStore((s) => s.addTask);
   const updateTask = useStore((s) => s.updateTask);
   const removeTask = useStore((s) => s.removeTask);
-  const assignTaskToMember = useStore((s) => s.assignTaskToMember);
   // Select the stable array reference and filter in a memo. Filtering INSIDE
   // the selector would return a new array each render → infinite re-render loop.
   const allMembers = useStore((s) => s.members);
@@ -29,13 +35,19 @@ export function TaskEditor({ mode, onClose }: Props) {
   const initial =
     mode.kind === "edit"
       ? mode.task
-      : { title: "", body: "", assigneeId: null as string | null };
+      : {
+          title: "",
+          body: "",
+          assigneeId: null as string | null,
+          status: "todo" as TaskStatus,
+        };
 
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
   const [assigneeId, setAssigneeId] = useState<string | null>(
     initial.assigneeId ?? null
   );
+  const [status, setStatus] = useState<TaskStatus>(initial.status ?? "todo");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,7 +69,7 @@ export function TaskEditor({ mode, onClose }: Props) {
     setSaving(true);
     try {
       if (mode.kind === "edit") {
-        await updateTask(mode.task.id, { title: t, body: b, assigneeId });
+        await updateTask(mode.task.id, { title: t, body: b, assigneeId, status });
       } else {
         if (!activeWorkspaceId) {
           setError("No active workspace");
@@ -65,7 +77,10 @@ export function TaskEditor({ mode, onClose }: Props) {
           return;
         }
         const created = await addTask(activeWorkspaceId, t, b);
-        if (assigneeId) await assignTaskToMember(created.id, assigneeId);
+        const patch: Partial<Task> = {};
+        if (assigneeId) patch.assigneeId = assigneeId;
+        if (status !== "todo") patch.status = status;
+        if (Object.keys(patch).length > 0) await updateTask(created.id, patch);
       }
       onClose();
     } catch (err) {
@@ -166,9 +181,24 @@ export function TaskEditor({ mode, onClose }: Props) {
             </select>
             {members.length === 0 && (
               <span className="field__hint">
-                Nog geen mensen. Voeg ze toe in de Tasks-balk onderaan.
+                Nog geen mensen. Voeg ze toe in de Mensen-balk.
               </span>
             )}
+          </label>
+
+          <label className="field">
+            <span className="field__label">Status</span>
+            <select
+              className="field__input"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as TaskStatus)}
+            >
+              {STATUS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
 
