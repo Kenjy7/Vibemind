@@ -148,7 +148,10 @@ function localToServerWorkspace(w: Workspace, teamId: string) {
 function applyServerState(
   workspaces: ServerWorkspace[],
   tasks: ServerTask[],
-  members: ServerMember[]
+  members: ServerMember[],
+  // Local-only members to keep (e.g. created on desktop before member-sync
+  // existed and just uploaded) so applyServerState doesn't wipe them.
+  extraLocalMembers: Member[] = []
 ): void {
   const existing = new Map(
     useStore.getState().workspaces.map((w) => [w.id, w])
@@ -157,12 +160,40 @@ function applyServerState(
     serverToLocalWorkspace(s, existing.get(s.id))
   );
   const mappedTasks = tasks.map(serverToLocalTask);
-  const mappedMembers = members.map(serverToLocalMember);
+  const byId = new Map<string, Member>();
+  for (const m of members) byId.set(m.id, serverToLocalMember(m));
+  for (const m of extraLocalMembers) if (!byId.has(m.id)) byId.set(m.id, m);
   useStore.setState({
     workspaces: mappedWs,
     tasks: mappedTasks,
-    members: mappedMembers,
+    members: [...byId.values()],
   });
+}
+
+// Members created locally before member-sync existed won't be on the server.
+// Upload them so they aren't lost and appear on other devices. Returns the
+// local-only members (already uploaded) so the caller can keep them in state.
+async function uploadLocalOnlyMembers(
+  serverMembers: ServerMember[],
+  workspaceIds: string[]
+): Promise<Member[]> {
+  if (!supabase) return [];
+  const serverIds = new Set(serverMembers.map((m) => m.id));
+  const wsIds = new Set(workspaceIds);
+  const localOnly = useStore
+    .getState()
+    .members.filter((m) => !serverIds.has(m.id) && wsIds.has(m.workspaceId));
+  if (localOnly.length === 0) return [];
+  for (const m of localOnly) markSelfPush(`member:${m.id}`);
+  const { error } = await supabase
+    .from("members")
+    .upsert(localOnly.map(localToServerMember));
+  if (error) {
+    console.error("[sync] upload local-only members failed", error);
+    return [];
+  }
+  console.log(`[sync] uploaded ${localOnly.length} local-only members`);
+  return localOnly;
 }
 
 async function migrateLocalToServer(
@@ -528,7 +559,12 @@ export async function startSync(): Promise<void> {
       serverTasks = (tData ?? []) as ServerTask[];
       serverMembers = await pullMembers(ids);
     }
-    applyServerState(serverWs, serverTasks, serverMembers);
+    // Keep desktop members that predate member-sync: upload, then preserve.
+    const uploaded = await uploadLocalOnlyMembers(
+      serverMembers,
+      serverWs.map((w) => w.id)
+    );
+    applyServerState(serverWs, serverTasks, serverMembers, uploaded);
   }
 
   // 2. Realtime subscription
