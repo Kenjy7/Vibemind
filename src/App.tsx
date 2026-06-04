@@ -6,7 +6,8 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen } from "./lib/tauri";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import { Sidebar } from "./components/Sidebar";
 import { ConfirmProvider } from "./components/ConfirmModal";

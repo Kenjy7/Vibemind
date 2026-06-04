@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./tauri";
 import type { Task } from "../types";
 
 export async function listTasks(): Promise<Task[]> {

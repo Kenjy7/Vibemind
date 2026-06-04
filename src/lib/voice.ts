@@ -1,7 +1,7 @@
 // Voice-to-text via MediaRecorder + OpenAI Whisper.
 // API key (OPENAI_API_KEY) stays in the shell env; only Rust touches it.
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./tauri";
 
 export interface VoiceSession {
   // Stop recording and return the transcribed text. May reject with an error.

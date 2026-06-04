@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "../lib/tauri";
 import type { PanePreset, PersistedState, Skill, Task } from "../types";
 import { useStore, SKILLS_VERSION } from "./index";
 import { deleteSkill, listSkills, saveSkill } from "../lib/skillsApi";
@@ -21,6 +21,12 @@ export async function loadPersisted(): Promise<PersistedState | null> {
 export async function bootstrapSkills(
   persisted: PersistedState | null
 ): Promise<Skill[]> {
+  // On the web there's no disk-backed skill store; show the bundled defaults
+  // so the panel renders instead of crashing on the Tauri invoke.
+  if (!isTauri()) {
+    const { DEFAULT_SKILLS } = await import("../lib/skills");
+    return DEFAULT_SKILLS;
+  }
   let disk = await listSkills();
 
   // Legacy migration: previous versions stored skills inside vibemind.json.

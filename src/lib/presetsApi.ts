@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./tauri";
 import type { PanePreset } from "../types";
 
 export async function listPresets(): Promise<PanePreset[]> {

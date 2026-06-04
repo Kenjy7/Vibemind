@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./tauri";
 import type { Skill } from "../types";
 
 export function listSkills(): Promise<Skill[]> {

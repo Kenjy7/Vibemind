@@ -42,12 +42,21 @@ function isBenignDomError(msg: string): boolean {
   );
 }
 
+// Tauri commands are unavailable on the web; a stray rejection from one
+// shouldn't show the fatal screen — the app degrades gracefully without them.
+function isTauriUnavailable(x: unknown): boolean {
+  const name = (x as { name?: string })?.name;
+  const msg = (x as { message?: string })?.message ?? String(x);
+  return name === "TauriUnavailableError" || /unavailable in the browser/.test(msg);
+}
+
 window.addEventListener("error", (e) => {
   if (isBenignDomError(e.message)) return;
   showFatal(`window.error\n\n${e.message}\n\n${e.error?.stack ?? ""}`);
 });
 window.addEventListener("unhandledrejection", (e) => {
   const r = e.reason;
+  if (isTauriUnavailable(r)) return;
   showFatal(`unhandledrejection\n\n${r?.message ?? String(r)}\n\n${r?.stack ?? ""}`);
 });
 
