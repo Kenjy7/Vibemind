@@ -17,7 +17,7 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/
 import { supabase } from "../lib/supabase";
 import { useAuthStore } from "./auth";
 import { useStore } from "./index";
-import type { Task, TaskStatus, Workspace } from "../types";
+import type { Member, Task, TaskStatus, Workspace } from "../types";
 
 interface ServerTask {
   id: string;
@@ -25,9 +25,20 @@ interface ServerTask {
   title: string;
   body: string;
   status: TaskStatus;
-  assignee_id: string | null;
+  // Lightweight assignee → public.members.id (text). Distinct from assignee_id
+  // (uuid → auth.users), which this app's people feature does not use.
+  member_id: string | null;
   assigned_pane_id: string | null;
   injected_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ServerMember {
+  id: string;
+  workspace_id: string;
+  name: string;
+  color: string;
   created_at: string;
   updated_at: string;
 }
@@ -70,7 +81,7 @@ function serverToLocalTask(s: ServerTask): Task {
     body: s.body,
     status: s.status,
     assignedPaneId: s.assigned_pane_id,
-    assigneeId: s.assignee_id,
+    assigneeId: s.member_id,
     createdAt: new Date(s.created_at).getTime(),
     updatedAt: new Date(s.updated_at).getTime(),
   };
@@ -84,7 +95,25 @@ function localToServerTask(t: Task) {
     body: t.body,
     status: t.status,
     assigned_pane_id: t.assignedPaneId,
-    assignee_id: t.assigneeId,
+    member_id: t.assigneeId,
+  };
+}
+
+function serverToLocalMember(s: ServerMember): Member {
+  return {
+    id: s.id,
+    workspaceId: s.workspace_id,
+    name: s.name,
+    color: s.color,
+  };
+}
+
+function localToServerMember(m: Member) {
+  return {
+    id: m.id,
+    workspace_id: m.workspaceId,
+    name: m.name,
+    color: m.color,
   };
 }
 
@@ -118,7 +147,8 @@ function localToServerWorkspace(w: Workspace, teamId: string) {
 
 function applyServerState(
   workspaces: ServerWorkspace[],
-  tasks: ServerTask[]
+  tasks: ServerTask[],
+  members: ServerMember[]
 ): void {
   const existing = new Map(
     useStore.getState().workspaces.map((w) => [w.id, w])
@@ -127,17 +157,23 @@ function applyServerState(
     serverToLocalWorkspace(s, existing.get(s.id))
   );
   const mappedTasks = tasks.map(serverToLocalTask);
-  useStore.setState({ workspaces: mappedWs, tasks: mappedTasks });
+  const mappedMembers = members.map(serverToLocalMember);
+  useStore.setState({
+    workspaces: mappedWs,
+    tasks: mappedTasks,
+    members: mappedMembers,
+  });
 }
 
 async function migrateLocalToServer(
   teamId: string,
   workspaces: Workspace[],
-  tasks: Task[]
+  tasks: Task[],
+  members: Member[]
 ): Promise<void> {
   if (!supabase) return;
   console.log(
-    `[sync] migrating ${workspaces.length} workspaces + ${tasks.length} tasks to team ${teamId}`
+    `[sync] migrating ${workspaces.length} workspaces + ${members.length} members + ${tasks.length} tasks to team ${teamId}`
   );
   const wsRows = workspaces.map((w) => localToServerWorkspace(w, teamId));
   const { error: wsErr } = await supabase.from("workspaces").upsert(wsRows);
@@ -146,6 +182,17 @@ async function migrateLocalToServer(
     return;
   }
   for (const w of workspaces) markSelfPush(`ws:${w.id}`);
+
+  // Members before tasks so a task's member_id has something to point at.
+  if (members.length > 0) {
+    const memberRows = members.map(localToServerMember);
+    const { error: mErr } = await supabase.from("members").upsert(memberRows);
+    if (mErr) {
+      console.error("[sync] migrate members failed", mErr);
+      return;
+    }
+    for (const m of members) markSelfPush(`member:${m.id}`);
+  }
 
   if (tasks.length > 0) {
     const taskRows = tasks.map(localToServerTask);
@@ -156,6 +203,20 @@ async function migrateLocalToServer(
     }
     for (const t of tasks) markSelfPush(`task:${t.id}`);
   }
+}
+
+// Pull all members for a set of workspaces.
+async function pullMembers(workspaceIds: string[]): Promise<ServerMember[]> {
+  if (!supabase || workspaceIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from("members")
+    .select("*")
+    .in("workspace_id", workspaceIds);
+  if (error) {
+    console.error("[sync] pull members failed", error);
+    return [];
+  }
+  return (data ?? []) as ServerMember[];
 }
 
 async function fullPull(teamId: string): Promise<void> {
@@ -171,21 +232,21 @@ async function fullPull(teamId: string): Promise<void> {
   const serverWs = (wsData ?? []) as ServerWorkspace[];
 
   let serverTasks: ServerTask[] = [];
+  let serverMembers: ServerMember[] = [];
   if (serverWs.length > 0) {
+    const ids = serverWs.map((w) => w.id);
     const { data: tData, error: tErr } = await supabase
       .from("tasks")
       .select("*")
-      .in(
-        "workspace_id",
-        serverWs.map((w) => w.id)
-      );
+      .in("workspace_id", ids);
     if (tErr) {
       console.error("[sync] pull tasks failed", tErr);
       return;
     }
     serverTasks = (tData ?? []) as ServerTask[];
+    serverMembers = await pullMembers(ids);
   }
-  applyServerState(serverWs, serverTasks);
+  applyServerState(serverWs, serverTasks, serverMembers);
 }
 
 function handleTaskChange(
@@ -263,14 +324,86 @@ function handleWorkspaceChange(
   }
 }
 
+function handleMemberChange(
+  payload: RealtimePostgresChangesPayload<ServerMember>
+): void {
+  const event = payload.eventType;
+  const newRow =
+    "new" in payload && payload.new && Object.keys(payload.new).length > 0
+      ? (payload.new as ServerMember)
+      : undefined;
+  const oldRow =
+    "old" in payload && payload.old && Object.keys(payload.old).length > 0
+      ? (payload.old as ServerMember)
+      : undefined;
+  const id = newRow?.id ?? oldRow?.id;
+  if (!id) return;
+  if (isSelfEcho(`member:${id}`)) return;
+
+  if (event === "DELETE" && oldRow) {
+    useStore.setState((s) => ({
+      members: s.members.filter((m) => m.id !== oldRow.id),
+    }));
+    return;
+  }
+  if ((event === "INSERT" || event === "UPDATE") && newRow) {
+    const local = serverToLocalMember(newRow);
+    useStore.setState((s) => {
+      const idx = s.members.findIndex((m) => m.id === local.id);
+      if (idx >= 0) {
+        const next = s.members.slice();
+        next[idx] = local;
+        return { members: next };
+      }
+      return { members: [...s.members, local] };
+    });
+  }
+}
+
 function taskFieldsChanged(a: Task, b: Task): boolean {
   return (
     a.title !== b.title ||
     a.body !== b.body ||
     a.status !== b.status ||
     a.assignedPaneId !== b.assignedPaneId ||
+    a.assigneeId !== b.assigneeId ||
     a.workspaceId !== b.workspaceId
   );
+}
+
+function memberFieldsChanged(a: Member, b: Member): boolean {
+  return a.name !== b.name || a.color !== b.color || a.workspaceId !== b.workspaceId;
+}
+
+function pushMemberDiffs(prev: Member[], next: Member[]): void {
+  if (!supabase) return;
+  const prevMap = new Map(prev.map((m) => [m.id, m]));
+  const nextMap = new Map(next.map((m) => [m.id, m]));
+
+  for (const m of next) {
+    const p = prevMap.get(m.id);
+    if (!p || memberFieldsChanged(p, m)) {
+      markSelfPush(`member:${m.id}`);
+      void supabase
+        .from("members")
+        .upsert(localToServerMember(m))
+        .then(({ error }) => {
+          if (error) console.error("[sync] push member failed", m.id, error);
+        });
+    }
+  }
+  for (const p of prev) {
+    if (!nextMap.has(p.id)) {
+      markSelfPush(`member:${p.id}`);
+      void supabase
+        .from("members")
+        .delete()
+        .eq("id", p.id)
+        .then(({ error }) => {
+          if (error) console.error("[sync] delete member failed", p.id, error);
+        });
+    }
+  }
 }
 
 function pushTaskDiffs(prev: Task[], next: Task[]): void {
@@ -374,27 +507,28 @@ export async function startSync(): Promise<void> {
     await migrateLocalToServer(
       teamId,
       localState.workspaces,
-      localState.tasks
+      localState.tasks,
+      localState.members
     );
     await fullPull(teamId);
   } else {
-    // Server is the source of truth; pull tasks for the existing workspaces
+    // Server is the source of truth; pull tasks + members for the workspaces
     let serverTasks: ServerTask[] = [];
+    let serverMembers: ServerMember[] = [];
     if (serverWs.length > 0) {
+      const ids = serverWs.map((w) => w.id);
       const { data: tData, error: tErr } = await supabase
         .from("tasks")
         .select("*")
-        .in(
-          "workspace_id",
-          serverWs.map((w) => w.id)
-        );
+        .in("workspace_id", ids);
       if (tErr) {
         console.error("[sync] initial tasks pull failed", tErr);
         return;
       }
       serverTasks = (tData ?? []) as ServerTask[];
+      serverMembers = await pullMembers(ids);
     }
-    applyServerState(serverWs, serverTasks);
+    applyServerState(serverWs, serverTasks, serverMembers);
   }
 
   // 2. Realtime subscription
@@ -415,6 +549,11 @@ export async function startSync(): Promise<void> {
       { event: "*", schema: "public", table: "tasks" },
       handleTaskChange
     )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "members" },
+      handleMemberChange
+    )
     .subscribe((status) => {
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.error("[sync] realtime subscribe error:", status);
@@ -430,7 +569,11 @@ export async function startSync(): Promise<void> {
     if (state.workspaces === prev.workspaces) return;
     pushWorkspaceDiffs(prev.workspaces, state.workspaces, teamId);
   });
-  storeUnsubs = [unsubTasks, unsubWs];
+  const unsubMembers = useStore.subscribe((state, prev) => {
+    if (state.members === prev.members) return;
+    pushMemberDiffs(prev.members, state.members);
+  });
+  storeUnsubs = [unsubTasks, unsubWs, unsubMembers];
 
   running = true;
 }
