@@ -20,8 +20,6 @@ import { TaskDrawer } from "./components/TaskDrawer";
 import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
-import { WebTaskView } from "./components/WebTaskView";
-import { isTauri } from "./lib/tauri";
 import { useStore } from "./store";
 import { useAuthStore } from "./store/auth";
 import { startSync, stopSync } from "./store/sync";
@@ -240,9 +238,6 @@ export default function App() {
     inner = <div className="app app--loading" />;
   } else if (authStatus !== "signed-in") {
     inner = <LoginScreen />;
-  } else if (!isTauri()) {
-    // Web (vibemind.jukecoding.be): task management only — no terminals/code.
-    inner = <WebTaskView />;
   } else {
     inner = (
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
