@@ -1,27 +1,46 @@
 import { useEffect, useState } from "react";
 
 import { useTasksStore } from "../store/tasks";
-import type { Task } from "../lib/types";
+import type { Member, Task, TaskStatus } from "../lib/types";
+
+const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
+  { value: "todo", label: "Todo" },
+  { value: "doing", label: "Doing" },
+  { value: "review", label: "Review" },
+  { value: "done", label: "Done" },
+];
 
 type Mode =
-  | { kind: "new"; workspaceId: string }
+  | { kind: "new"; workspaceId: string; status?: TaskStatus }
   | { kind: "edit"; task: Task };
 
 interface Props {
   mode: Mode;
+  members: Member[];
   onClose: () => void;
 }
 
-export function TaskEditor({ mode, onClose }: Props) {
+export function TaskEditor({ mode, members, onClose }: Props) {
   const createTask = useTasksStore((s) => s.createTask);
   const updateTask = useTasksStore((s) => s.updateTask);
   const deleteTask = useTasksStore((s) => s.deleteTask);
 
   const initial =
-    mode.kind === "edit" ? mode.task : { title: "", body: "" };
+    mode.kind === "edit"
+      ? mode.task
+      : {
+          title: "",
+          body: "",
+          assigneeId: null as string | null,
+          status: (mode.status ?? "todo") as TaskStatus,
+        };
 
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
+  const [assigneeId, setAssigneeId] = useState<string | null>(
+    initial.assigneeId ?? null
+  );
+  const [status, setStatus] = useState<TaskStatus>(initial.status ?? "todo");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,9 +61,14 @@ export function TaskEditor({ mode, onClose }: Props) {
     setError(null);
     try {
       if (mode.kind === "edit") {
-        await updateTask(mode.task.id, { title: t, body: body.trim() });
+        await updateTask(mode.task.id, {
+          title: t,
+          body: body.trim(),
+          status,
+          assigneeId,
+        });
       } else {
-        await createTask(mode.workspaceId, t, body.trim());
+        await createTask(mode.workspaceId, t, body.trim(), { status, assigneeId });
       }
       onClose();
     } catch (err) {
@@ -110,11 +134,46 @@ export function TaskEditor({ mode, onClose }: Props) {
             <textarea
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              rows={10}
+              rows={8}
               placeholder="What should be done..."
               className="resize-y rounded-md border border-[var(--color-line)] bg-[var(--color-bg)] px-3 py-2 font-mono text-xs leading-relaxed outline-none focus:border-[var(--color-accent)]"
             />
           </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] uppercase tracking-wider text-[var(--color-text-dim)]">
+                Toegewezen aan
+              </span>
+              <select
+                value={assigneeId ?? ""}
+                onChange={(e) => setAssigneeId(e.target.value || null)}
+                className="rounded-md border border-[var(--color-line)] bg-[var(--color-bg)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]"
+              >
+                <option value="">— Niemand —</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] uppercase tracking-wider text-[var(--color-text-dim)]">
+                Status
+              </span>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as TaskStatus)}
+                className="rounded-md border border-[var(--color-line)] bg-[var(--color-bg)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]"
+              >
+                {STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
         {error && (
           <div className="border-t border-[var(--color-line-soft)] px-4 py-3 text-xs text-[#fca5a5]">
