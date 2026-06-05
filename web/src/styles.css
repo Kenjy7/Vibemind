@@ -88,12 +88,12 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1a2230;
+  background: var(--color-bg-elev-2);
   border-radius: 6px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2a3548;
+  background: var(--color-line);
   background-clip: padding-box;
 }
