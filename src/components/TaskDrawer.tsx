@@ -107,9 +107,10 @@ interface ColumnProps {
   label: string;
   tasks: Task[];
   onEdit: (task: Task) => void;
+  onAdd: (status: TaskStatus) => void;
 }
 
-function Column({ status, label, tasks, onEdit }: ColumnProps) {
+function Column({ status, label, tasks, onEdit, onAdd }: ColumnProps) {
   const { isOver, setNodeRef } = useDroppable({
     id: `task-col:${status}`,
     data: { kind: "task-col", status },
@@ -122,13 +123,27 @@ function Column({ status, label, tasks, onEdit }: ColumnProps) {
       <div className="task-col__header">
         <span className="task-col__label">{label}</span>
         <span className="task-col__count">{tasks.length}</span>
+        <button
+          type="button"
+          className="task-col__add"
+          title={`Nieuwe taak in ${label}`}
+          onClick={() => onAdd(status)}
+        >
+          +
+        </button>
       </div>
       <div className="task-col__body">
         {tasks.map((t) => (
           <TaskCard key={t.id} task={t} onEdit={onEdit} />
         ))}
         {tasks.length === 0 && (
-          <div className="task-col__empty">Drop or add a task</div>
+          <button
+            type="button"
+            className="task-col__empty task-col__empty--add"
+            onClick={() => onAdd(status)}
+          >
+            + Taak toevoegen
+          </button>
         )}
       </div>
     </div>
@@ -202,7 +217,10 @@ export function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
   );
 }
 
-type EditorState = { kind: "new" } | { kind: "edit"; task: Task } | null;
+type EditorState =
+  | { kind: "new"; status?: TaskStatus }
+  | { kind: "edit"; task: Task }
+  | null;
 
 export function TaskDrawer() {
   const open = useStore((s) => s.taskDrawerOpen);
@@ -441,6 +459,7 @@ export function TaskDrawer() {
               label={col.label}
               tasks={grouped[col.id]}
               onEdit={(task) => setEditor({ kind: "edit", task })}
+              onAdd={(status) => setEditor({ kind: "new", status })}
             />
           ))}
         {activeWorkspaceId && view === "people" && (
@@ -463,7 +482,11 @@ export function TaskDrawer() {
       </div>
       {editor && (
         <TaskEditor
-          mode={editor.kind === "new" ? { kind: "new" } : { kind: "edit", task: editor.task }}
+          mode={
+            editor.kind === "new"
+              ? { kind: "new", status: editor.status }
+              : { kind: "edit", task: editor.task }
+          }
           onClose={() => setEditor(null)}
         />
       )}

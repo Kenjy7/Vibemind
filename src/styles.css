@@ -1045,6 +1045,27 @@ button {
   flex-direction: column;
   gap: 6px;
 }
+.task-col__add {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.task-col__add:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .task-col__empty {
   font-size: 11px;
   color: var(--text-muted);
@@ -1052,6 +1073,18 @@ button {
   padding: 16px 8px;
   border: 1px dashed var(--line-soft);
   border-radius: 6px;
+}
+/* Clickable empty-state that adds a task into this column. */
+.task-col__empty--add {
+  width: 100%;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s;
+}
+.task-col__empty--add:hover {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .task-card {

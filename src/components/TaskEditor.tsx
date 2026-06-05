@@ -11,7 +11,7 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: "done", label: "Done" },
 ];
 
-type Mode = { kind: "new" } | { kind: "edit"; task: Task };
+type Mode = { kind: "new"; status?: TaskStatus } | { kind: "edit"; task: Task };
 
 interface Props {
   mode: Mode;
@@ -39,7 +39,7 @@ export function TaskEditor({ mode, onClose }: Props) {
           title: "",
           body: "",
           assigneeId: null as string | null,
-          status: "todo" as TaskStatus,
+          status: (mode.status ?? "todo") as TaskStatus,
         };
 
   const [title, setTitle] = useState(initial.title);

@@ -18,7 +18,10 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
-type EditorState = { kind: "new" } | { kind: "edit"; task: Task } | null;
+type EditorState =
+  | { kind: "new"; status?: TaskStatus }
+  | { kind: "edit"; task: Task }
+  | null;
 
 function WebCard({
   task,
@@ -275,6 +278,14 @@ export function WebTaskView() {
               <div className="task-col__header">
                 <span className="task-col__label">{col.label}</span>
                 <span className="task-col__count">{grouped[col.id].length}</span>
+                <button
+                  type="button"
+                  className="task-col__add"
+                  title={`Nieuwe taak in ${col.label}`}
+                  onClick={() => setEditor({ kind: "new", status: col.id })}
+                >
+                  +
+                </button>
               </div>
               <div className="task-col__body">
                 {grouped[col.id].map((t) => (
@@ -286,7 +297,13 @@ export function WebTaskView() {
                   />
                 ))}
                 {grouped[col.id].length === 0 && (
-                  <div className="task-col__empty">Geen taken</div>
+                  <button
+                    type="button"
+                    className="task-col__empty task-col__empty--add"
+                    onClick={() => setEditor({ kind: "new", status: col.id })}
+                  >
+                    + Taak toevoegen
+                  </button>
                 )}
               </div>
             </div>
@@ -313,7 +330,11 @@ export function WebTaskView() {
 
       {editor && (
         <TaskEditor
-          mode={editor.kind === "new" ? { kind: "new" } : { kind: "edit", task: editor.task }}
+          mode={
+            editor.kind === "new"
+              ? { kind: "new", status: editor.status }
+              : { kind: "edit", task: editor.task }
+          }
           onClose={() => setEditor(null)}
         />
       )}
