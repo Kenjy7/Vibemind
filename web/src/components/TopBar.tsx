@@ -1,5 +1,6 @@
 import { useAuthStore } from "../store/auth";
 import { useTasksStore } from "../store/tasks";
+import { ThemeMenu } from "./ThemeMenu";
 
 interface Props {
   workspaceId: string | null;
@@ -56,6 +57,7 @@ export function TopBar({
         + New workspace
       </button>
       <div className="flex-1" />
+      <ThemeMenu />
       <button
         type="button"
         onClick={onInvite}

@@ -15,11 +15,66 @@
   --color-danger: #f87171;
 }
 
+/* ---- Themes ---- dark = base (above). Others override the palette at runtime
+   via data-theme on <html>. A custom accent is applied as an inline style and
+   wins over all of these. */
+:root[data-theme="midnight"] {
+  --color-bg: #0a0f1f;
+  --color-bg-elev: #111831;
+  --color-bg-elev-2: #182241;
+  --color-line: #26314f;
+  --color-line-soft: #1c2640;
+  --color-text: #e6ecf7;
+  --color-text-dim: #93a0bd;
+  --color-text-muted: #5f6d8c;
+  --color-accent: #60a5fa;
+  --color-accent-soft: rgba(96, 165, 250, 0.18);
+}
+:root[data-theme="carbon"] {
+  --color-bg: #000000;
+  --color-bg-elev: #0b0b0d;
+  --color-bg-elev-2: #151518;
+  --color-line: #2a2a30;
+  --color-line-soft: #1d1d22;
+  --color-text: #ededed;
+  --color-text-dim: #9a9aa2;
+  --color-text-muted: #66666e;
+  --color-accent: #f59e0b;
+  --color-accent-soft: rgba(245, 158, 11, 0.18);
+}
+:root[data-theme="dusk"] {
+  --color-bg: #0e0a16;
+  --color-bg-elev: #160f24;
+  --color-bg-elev-2: #1f1733;
+  --color-line: #312646;
+  --color-line-soft: #251c3a;
+  --color-text: #ece6f7;
+  --color-text-dim: #a294c0;
+  --color-text-muted: #6f6190;
+  --color-accent: #a78bfa;
+  --color-accent-soft: rgba(167, 139, 250, 0.18);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f6f7f9;
+  --color-bg-elev: #ffffff;
+  --color-bg-elev-2: #eef1f5;
+  --color-line: #d9dee6;
+  --color-line-soft: #e6eaf0;
+  --color-text: #1a2230;
+  --color-text-dim: #5a6478;
+  --color-text-muted: #8b95a5;
+  --color-accent: #2563eb;
+  --color-accent-soft: rgba(37, 99, 235, 0.12);
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     sans-serif;
 }

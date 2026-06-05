@@ -1,6 +1,7 @@
 import { useStore } from "../store";
 import { SavedIndicator } from "./SavedIndicator";
 import { SpawnMenu } from "./SpawnMenu";
+import { ThemeMenu } from "./ThemeMenu";
 
 interface Props {
   onOpenVoice: () => void;
@@ -67,6 +68,7 @@ export function TopBar({ onOpenVoice, onEditPresets }: Props) {
           )}
         </button>
         <SavedIndicator />
+        <ThemeMenu />
         {workspace && workspace.cwd && (
           <SpawnMenu
             workspaceId={workspace.id}

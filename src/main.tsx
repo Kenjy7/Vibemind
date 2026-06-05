@@ -63,6 +63,8 @@ window.addEventListener("unhandledrejection", (e) => {
 (async () => {
   try {
     await import("./styles.css");
+    const { initTheme } = await import("./lib/theme");
+    initTheme();
     const { default: App } = await import("./App");
     ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
       <React.StrictMode>
