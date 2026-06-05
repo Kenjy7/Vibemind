@@ -334,6 +334,51 @@ fn save_tasks(app: AppHandle, tasks: serde_json::Value) -> Result<(), String> {
     Ok(())
 }
 
+// ---- Project file explorer ----------------------------------------------
+// Lets the user browse and edit the files of a workspace folder from inside
+// the app. Lazy: read_dir returns one level so big trees (node_modules) only
+// load on expand.
+
+#[derive(Serialize)]
+struct FsEntry {
+    name: String,
+    path: String,
+    is_dir: bool,
+}
+
+#[tauri::command]
+fn read_dir(path: String) -> Result<Vec<FsEntry>, String> {
+    let mut entries: Vec<FsEntry> = std::fs::read_dir(&path)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok())
+        .map(|e| {
+            let p = e.path();
+            FsEntry {
+                name: e.file_name().to_string_lossy().to_string(),
+                path: p.to_string_lossy().to_string(),
+                is_dir: p.is_dir(),
+            }
+        })
+        .collect();
+    // Folders first, then files; alphabetical (case-insensitive) within each.
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(entries)
+}
+
+#[tauri::command]
+fn read_text_file(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn write_text_file(path: String, content: String) -> Result<(), String> {
+    std::fs::write(&path, content).map_err(|e| e.to_string())
+}
+
 fn state_file(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
@@ -881,6 +926,9 @@ pub fn run() {
             save_pane_buffer,
             clear_pane_buffer,
             start_oauth_listener,
+            read_dir,
+            read_text_file,
+            write_text_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

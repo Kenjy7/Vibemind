@@ -6,9 +6,16 @@ import { ThemeMenu } from "./ThemeMenu";
 interface Props {
   onOpenVoice: () => void;
   onEditPresets: () => void;
+  filesOpen: boolean;
+  onToggleFiles: () => void;
 }
 
-export function TopBar({ onOpenVoice, onEditPresets }: Props) {
+export function TopBar({
+  onOpenVoice,
+  onEditPresets,
+  filesOpen,
+  onToggleFiles,
+}: Props) {
   const workspace = useStore((s) =>
     s.workspaces.find((w) => w.id === s.activeWorkspaceId)
   );
@@ -55,6 +62,14 @@ export function TopBar({ onOpenVoice, onEditPresets }: Props) {
           onClick={onOpenVoice}
         >
           🎙
+        </button>
+        <button
+          type="button"
+          className={`btn btn--ghost btn--small ${filesOpen ? "btn--active" : ""}`}
+          title="Bestanden"
+          onClick={onToggleFiles}
+        >
+          Files
         </button>
         <button
           type="button"

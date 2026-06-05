@@ -20,6 +20,8 @@ import { TaskDrawer } from "./components/TaskDrawer";
 import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
+import { FileExplorer } from "./components/FileExplorer";
+import { FileEditor } from "./components/FileEditor";
 import { useStore } from "./store";
 import { useAuthStore } from "./store/auth";
 import { startSync, stopSync } from "./store/sync";
@@ -42,6 +44,8 @@ export default function App() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [presetEditorOpen, setPresetEditorOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [editingFile, setEditingFile] = useState<string | null>(null);
 
   useEffect(() => {
     bootstrapAuth().catch((err) =>
@@ -245,9 +249,17 @@ export default function App() {
           <TopBar
           onOpenVoice={() => setVoiceOpen(true)}
           onEditPresets={() => setPresetEditorOpen(true)}
+          filesOpen={filesOpen}
+          onToggleFiles={() => setFilesOpen((v) => !v)}
         />
           <div className="app__body">
             <Sidebar />
+            {filesOpen && (
+              <FileExplorer
+                onOpenFile={setEditingFile}
+                activePath={editingFile}
+              />
+            )}
             <main className="app__main">
               <PaneGrid />
               <TaskDrawer />
@@ -258,6 +270,12 @@ export default function App() {
           {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
           {presetEditorOpen && (
             <PresetEditor onClose={() => setPresetEditorOpen(false)} />
+          )}
+          {editingFile && (
+            <FileEditor
+              path={editingFile}
+              onClose={() => setEditingFile(null)}
+            />
           )}
         </div>
       </DndContext>
