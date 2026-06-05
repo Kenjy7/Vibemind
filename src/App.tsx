@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import {
   DndContext,
   MouseSensor,
@@ -21,7 +21,11 @@ import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
 import { FileExplorer } from "./components/FileExplorer";
-import { FileEditor } from "./components/FileEditor";
+
+// CodeMirror is heavy; only load the editor (and it) when a file is opened.
+const FileEditor = lazy(() =>
+  import("./components/FileEditor").then((m) => ({ default: m.FileEditor }))
+);
 import { useStore } from "./store";
 import { useAuthStore } from "./store/auth";
 import { startSync, stopSync } from "./store/sync";
@@ -272,10 +276,12 @@ export default function App() {
             <PresetEditor onClose={() => setPresetEditorOpen(false)} />
           )}
           {editingFile && (
-            <FileEditor
-              path={editingFile}
-              onClose={() => setEditingFile(null)}
-            />
+            <Suspense fallback={null}>
+              <FileEditor
+                path={editingFile}
+                onClose={() => setEditingFile(null)}
+              />
+            </Suspense>
           )}
         </div>
       </DndContext>

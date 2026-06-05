@@ -1,4 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import CodeMirror from "@uiw/react-codemirror";
+import { keymap } from "@codemirror/view";
+import { indentWithTab } from "@codemirror/commands";
+import { oneDark } from "@codemirror/theme-one-dark";
+import { javascript } from "@codemirror/lang-javascript";
+import { css } from "@codemirror/lang-css";
+import { html } from "@codemirror/lang-html";
+import { json } from "@codemirror/lang-json";
+import { markdown } from "@codemirror/lang-markdown";
+import { rust } from "@codemirror/lang-rust";
+import { python } from "@codemirror/lang-python";
+import { sql } from "@codemirror/lang-sql";
 
 import { readTextFile, writeTextFile } from "../lib/fs";
 
@@ -7,17 +19,51 @@ interface Props {
   onClose: () => void;
 }
 
-// Minimal in-app editor: load a file, edit in a monospace textarea, save to
-// disk (Cmd/Ctrl+S). Warns before closing with unsaved changes.
+// Pick a CodeMirror language extension from the file extension.
+function langFor(name: string) {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  switch (ext) {
+    case "js":
+    case "jsx":
+    case "mjs":
+    case "cjs":
+      return [javascript({ jsx: true })];
+    case "ts":
+      return [javascript({ typescript: true })];
+    case "tsx":
+      return [javascript({ jsx: true, typescript: true })];
+    case "css":
+      return [css()];
+    case "html":
+    case "htm":
+      return [html()];
+    case "json":
+      return [json()];
+    case "md":
+    case "markdown":
+      return [markdown()];
+    case "rs":
+      return [rust()];
+    case "py":
+      return [python()];
+    case "sql":
+      return [sql()];
+    default:
+      return [];
+  }
+}
+
+// In-app editor with CodeMirror syntax highlighting. Loads a file, edits it,
+// saves to disk (Cmd/Ctrl+S). Warns before closing with unsaved changes.
 export function FileEditor({ path, onClose }: Props) {
   const [content, setContent] = useState<string | null>(null);
   const [original, setOriginal] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const taRef = useRef<HTMLTextAreaElement>(null);
 
   const name = path.split("/").filter(Boolean).pop() ?? path;
   const dirty = content !== null && content !== original;
+  const isLight = document.documentElement.dataset.theme === "light";
 
   useEffect(() => {
     let cancelled = false;
@@ -68,25 +114,9 @@ export function FileEditor({ path, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, original, saving]);
 
-  function onTextKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const ta = e.currentTarget;
-      const { selectionStart: s, selectionEnd: en, value } = ta;
-      const next = value.slice(0, s) + "  " + value.slice(en);
-      setContent(next);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = s + 2;
-      });
-    }
-  }
-
   return (
     <div className="modal-backdrop" onClick={tryClose}>
-      <div
-        className="file-editor"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="file-editor" onClick={(e) => e.stopPropagation()}>
         <div className="file-editor__header">
           <span className="file-editor__name">
             {name}
@@ -115,13 +145,14 @@ export function FileEditor({ path, onClose }: Props) {
         {content === null && !error ? (
           <div className="file-editor__loading">Laden…</div>
         ) : (
-          <textarea
-            ref={taRef}
-            className="file-editor__textarea"
+          <CodeMirror
+            className="file-editor__cm"
             value={content ?? ""}
-            spellCheck={false}
-            onChange={(e) => setContent(e.target.value)}
-            onKeyDown={onTextKey}
+            height="100%"
+            theme={isLight ? "light" : oneDark}
+            extensions={[keymap.of([indentWithTab]), ...langFor(name)]}
+            onChange={(v) => setContent(v)}
+            basicSetup={{ tabSize: 2 }}
           />
         )}
       </div>
