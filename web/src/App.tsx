@@ -9,6 +9,7 @@ import { Kanban } from "./components/Kanban";
 import { LoginScreen } from "./components/LoginScreen";
 import { NewWorkspaceModal } from "./components/NewWorkspaceModal";
 import { TopBar } from "./components/TopBar";
+import { UpdateBanner } from "./components/UpdateBanner";
 
 export function App() {
   const path = window.location.pathname;
@@ -18,7 +19,12 @@ export function App() {
   if (path.startsWith("/join")) {
     return <JoinPage />;
   }
-  return <AppShell />;
+  return (
+    <>
+      <UpdateBanner />
+      <AppShell />
+    </>
+  );
 }
 
 function AppShell() {
