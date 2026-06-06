@@ -134,7 +134,35 @@ async function loadTeams(
   type Member = { team_id: string; role: string };
   const members = (memberships as Member[] | null) ?? [];
   if (members.length === 0) {
-    set({ status: "signed-in", teams: [], currentTeamId: null });
+    // New user: provision a personal, isolated team so they're never in
+    // someone else's data and the app isn't empty. (A Supabase trigger does
+    // this too; this is the fallback for accounts made before the trigger.)
+    const user = get().user;
+    if (!user) {
+      set({ status: "signed-in", teams: [], currentTeamId: null });
+      return;
+    }
+    const name =
+      (user.user_metadata?.user_name as string | undefined) ??
+      user.email?.split("@")[0] ??
+      "My team";
+    const { data: team, error: cErr } = await supabase
+      .from("teams")
+      .insert({ name, created_by: user.id })
+      .select("id, name")
+      .single();
+    if (cErr || !team) {
+      set({
+        status: "error",
+        errorMessage: cErr?.message ?? "Kon geen team aanmaken",
+      });
+      return;
+    }
+    set({
+      status: "signed-in",
+      teams: [{ id: team.id, name: team.name, role: "owner" }],
+      currentTeamId: team.id,
+    });
     return;
   }
 
