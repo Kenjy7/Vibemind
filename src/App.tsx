@@ -21,6 +21,7 @@ import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
 import { FileExplorer } from "./components/FileExplorer";
+import { AccessGate } from "./components/AccessGate";
 
 // CodeMirror is heavy; only load the editor (and it) when a file is opened.
 const FileEditor = lazy(() =>
@@ -44,6 +45,7 @@ import type { Skill, Task, TaskStatus } from "./types";
 export default function App() {
   const hydrated = useStore((s) => s.hydrated);
   const authStatus = useAuthStore((s) => s.status);
+  const hasAccess = useAuthStore((s) => s.hasAccess);
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -246,6 +248,8 @@ export default function App() {
     inner = <div className="app app--loading" />;
   } else if (authStatus !== "signed-in") {
     inner = <LoginScreen />;
+  } else if (!hasAccess) {
+    inner = <AccessGate />;
   } else {
     inner = (
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
