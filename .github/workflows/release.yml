@@ -1,0 +1,55 @@
+name: release
+
+# Builds the macOS desktop app and publishes it as a (draft) GitHub release.
+# Triggered by pushing a version tag (v1.2.3) or manually via "Run workflow".
+# UNSIGNED: testers get a Gatekeeper warning — right-click → Open the first time.
+# Signing/notarization is added later once an Apple Developer account is set up.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Baked into the frontend at build time (Vite). The anon key is safe to
+          # ship — RLS protects the data. Add these as repo secrets.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_POSTHOG_KEY: ${{ secrets.VITE_POSTHOG_KEY }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Vibemind ${{ github.ref_name }}"
+          releaseDraft: true
+          prerelease: false
+          # Universal binary → runs on both Apple Silicon and Intel Macs.
+          args: --target universal-apple-darwin
