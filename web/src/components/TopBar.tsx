@@ -1,6 +1,7 @@
 import { useAuthStore } from "../store/auth";
 import { useTasksStore } from "../store/tasks";
 import { ThemeMenu } from "./ThemeMenu";
+import { FeedbackButton } from "./FeedbackButton";
 
 interface Props {
   workspaceId: string | null;
@@ -57,6 +58,7 @@ export function TopBar({
         + New workspace
       </button>
       <div className="flex-1" />
+      <FeedbackButton />
       <ThemeMenu />
       <button
         type="button"

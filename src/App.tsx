@@ -23,6 +23,7 @@ import { VoiceOverlay } from "./components/VoiceOverlay";
 import { FileExplorer } from "./components/FileExplorer";
 import { AccessGate } from "./components/AccessGate";
 import { Onboarding } from "./components/Onboarding";
+import { identify } from "./lib/analytics";
 
 // CodeMirror is heavy; only load the editor (and it) when a file is opened.
 const FileEditor = lazy(() =>
@@ -47,6 +48,7 @@ export default function App() {
   const hydrated = useStore((s) => s.hydrated);
   const workspaceCount = useStore((s) => s.workspaces.length);
   const authStatus = useAuthStore((s) => s.status);
+  const authUserId = useAuthStore((s) => s.user?.id ?? null);
   const hasAccess = useAuthStore((s) => s.hasAccess);
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -55,6 +57,13 @@ export default function App() {
   const [filesOpen, setFilesOpen] = useState(false);
   const [editingFile, setEditingFile] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+
+  // Identify the user for retention analytics (no-op without a PostHog key).
+  useEffect(() => {
+    if (authStatus === "signed-in" && authUserId) {
+      identify(authUserId);
+    }
+  }, [authStatus, authUserId]);
 
   // First run: guide a new tester through setup once.
   useEffect(() => {

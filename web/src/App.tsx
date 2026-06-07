@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "./store/auth";
 import { useTasksStore } from "./store/tasks";
 import { AccessGate } from "./components/AccessGate";
+import { identify } from "./lib/analytics";
 import { AuthCallback } from "./components/AuthCallback";
 import { InviteModal } from "./components/InviteModal";
 import { JoinPage } from "./components/JoinPage";
@@ -31,6 +32,7 @@ export function App() {
 function AppShell() {
   const status = useAuthStore((s) => s.status);
   const hasAccess = useAuthStore((s) => s.hasAccess);
+  const userId = useAuthStore((s) => s.user?.id ?? null);
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const workspaces = useTasksStore((s) => s.workspaces);
@@ -46,6 +48,10 @@ function AppShell() {
   useEffect(() => {
     bootstrap().catch((err) => console.error("auth bootstrap failed", err));
   }, [bootstrap]);
+
+  useEffect(() => {
+    if (status === "signed-in" && userId) identify(userId);
+  }, [status, userId]);
 
   useEffect(() => {
     if (status !== "signed-in" || !currentTeamId) return;

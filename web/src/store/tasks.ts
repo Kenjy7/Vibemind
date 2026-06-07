@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 import { supabase } from "../lib/supabase";
+import { track } from "../lib/analytics";
 import type { Member, Task, TaskStatus, Workspace } from "../lib/types";
 
 const MEMBER_COLORS = [
@@ -244,6 +245,7 @@ export const useTasksStore = create<TasksState & TasksActions>((set, get) => ({
         },
       ],
     }));
+    track("task_created");
   },
 
   updateTask: async (id, patch) => {
@@ -304,6 +306,7 @@ export const useTasksStore = create<TasksState & TasksActions>((set, get) => ({
     set((s) => ({
       members: [...s.members, { id, workspaceId, name: name.trim(), color }],
     }));
+    track("member_added");
   },
 
   deleteMember: async (id) => {

@@ -17,6 +17,7 @@ import { clearSkills, deleteSkill, saveSkill } from "../lib/skillsApi";
 import { listTasks, saveTasks } from "../lib/tasksApi";
 import { savePresets } from "../lib/presetsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
+import { track } from "../lib/analytics";
 
 export const SKILLS_VERSION = 11;
 
@@ -256,6 +257,7 @@ export const useStore = create<Store>((set, get) => ({
         focusedPaneId: id,
       };
     });
+    track("agent_spawned", { command: pane.command });
     return pane;
   },
 
@@ -345,6 +347,7 @@ export const useStore = create<Store>((set, get) => ({
     const created: Skill = { id: nanoid(8), ...skill };
     await saveSkill(created);
     set((s) => ({ skills: [...s.skills, created] }));
+    track("skill_created", { category: created.category });
     return created;
   },
 
@@ -387,6 +390,7 @@ export const useStore = create<Store>((set, get) => ({
     };
     set((s) => ({ tasks: [...s.tasks, task] }));
     await saveTasks(get().tasks);
+    track("task_created");
     return task;
   },
 

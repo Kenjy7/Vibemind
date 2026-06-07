@@ -2,6 +2,7 @@ import { useStore } from "../store";
 import { SavedIndicator } from "./SavedIndicator";
 import { SpawnMenu } from "./SpawnMenu";
 import { ThemeMenu } from "./ThemeMenu";
+import { FeedbackButton } from "./FeedbackButton";
 
 interface Props {
   onOpenVoice: () => void;
@@ -92,6 +93,7 @@ export function TopBar({
         >
           Setup
         </button>
+        <FeedbackButton />
         <SavedIndicator />
         <ThemeMenu />
         {workspace && workspace.cwd && (
