@@ -17,7 +17,11 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/
 import { supabase } from "../lib/supabase";
 import { useAuthStore } from "./auth";
 import { useStore } from "./index";
-import type { Member, Task, TaskStatus, Workspace } from "../types";
+import { saveSkill, deleteSkill } from "../lib/skillsApi";
+import type { Member, Skill, Task, TaskStatus, Workspace } from "../types";
+
+// Default skills (vibe-*) ship with the app; only user-created skills sync.
+const isCustomSkill = (s: Skill) => !s.id.startsWith("vibe-");
 
 interface ServerTask {
   id: string;
@@ -39,6 +43,18 @@ interface ServerMember {
   workspace_id: string;
   name: string;
   color: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ServerSkill {
+  id: string;
+  team_id: string;
+  name: string;
+  description: string;
+  body: string;
+  category: string;
+  badge: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -115,6 +131,153 @@ function localToServerMember(m: Member) {
     name: m.name,
     color: m.color,
   };
+}
+
+function serverToLocalSkill(s: ServerSkill): Skill {
+  return {
+    id: s.id,
+    name: s.name,
+    description: s.description,
+    body: s.body,
+    category: s.category,
+    badge: s.badge ?? undefined,
+  };
+}
+
+function localToServerSkill(s: Skill, teamId: string) {
+  return {
+    id: s.id,
+    team_id: teamId,
+    name: s.name,
+    description: s.description,
+    body: s.body,
+    category: s.category,
+    badge: s.badge ?? null,
+  };
+}
+
+async function pullSkills(teamId: string): Promise<ServerSkill[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("skills")
+    .select("*")
+    .eq("team_id", teamId);
+  if (error) {
+    console.error("[sync] pull skills failed", error);
+    return [];
+  }
+  return (data ?? []) as ServerSkill[];
+}
+
+// Merge cloud custom skills with the locally-seeded defaults: upload any
+// local-only custom skills, pull down cloud ones (and cache them locally so
+// they survive offline), then set the store to defaults + the union.
+async function reconcileSkills(teamId: string): Promise<void> {
+  if (!supabase) return;
+  const cloud = (await pullSkills(teamId)).map(serverToLocalSkill);
+  const local = useStore.getState().skills;
+  const localCustom = local.filter(isCustomSkill);
+  const cloudIds = new Set(cloud.map((s) => s.id));
+
+  const localOnly = localCustom.filter((s) => !cloudIds.has(s.id));
+  if (localOnly.length > 0) {
+    for (const s of localOnly) markSelfPush(`skill:${s.id}`);
+    const { error } = await supabase
+      .from("skills")
+      .upsert(localOnly.map((s) => localToServerSkill(s, teamId)));
+    if (error) console.error("[sync] upload local-only skills failed", error);
+  }
+
+  // Cache cloud skills locally so they persist across restarts/offline.
+  const localIds = new Set(localCustom.map((s) => s.id));
+  for (const s of cloud) {
+    if (!localIds.has(s.id)) await saveSkill(s).catch(() => undefined);
+  }
+
+  const defaults = local.filter((s) => !isCustomSkill(s));
+  const customById = new Map<string, Skill>();
+  for (const s of localOnly) customById.set(s.id, s);
+  for (const s of cloud) customById.set(s.id, s); // cloud wins on conflicts
+  useStore.setState({ skills: [...defaults, ...customById.values()] });
+}
+
+function skillFieldsChanged(a: Skill, b: Skill): boolean {
+  return (
+    a.name !== b.name ||
+    a.description !== b.description ||
+    a.body !== b.body ||
+    a.category !== b.category ||
+    (a.badge ?? "") !== (b.badge ?? "")
+  );
+}
+
+function pushSkillDiffs(prev: Skill[], next: Skill[], teamId: string): void {
+  if (!supabase) return;
+  const prevMap = new Map(prev.filter(isCustomSkill).map((s) => [s.id, s]));
+  const nextMap = new Map(next.filter(isCustomSkill).map((s) => [s.id, s]));
+
+  for (const [id, s] of nextMap) {
+    const p = prevMap.get(id);
+    if (!p || skillFieldsChanged(p, s)) {
+      markSelfPush(`skill:${id}`);
+      void supabase
+        .from("skills")
+        .upsert(localToServerSkill(s, teamId))
+        .then(({ error }) => {
+          if (error) console.error("[sync] push skill failed", id, error);
+        });
+    }
+  }
+  for (const id of prevMap.keys()) {
+    if (!nextMap.has(id)) {
+      markSelfPush(`skill:${id}`);
+      void supabase
+        .from("skills")
+        .delete()
+        .eq("id", id)
+        .then(({ error }) => {
+          if (error) console.error("[sync] delete skill failed", id, error);
+        });
+    }
+  }
+}
+
+function handleSkillChange(
+  payload: RealtimePostgresChangesPayload<ServerSkill>
+): void {
+  const event = payload.eventType;
+  const newRow =
+    "new" in payload && payload.new && Object.keys(payload.new).length > 0
+      ? (payload.new as ServerSkill)
+      : undefined;
+  const oldRow =
+    "old" in payload && payload.old && Object.keys(payload.old).length > 0
+      ? (payload.old as ServerSkill)
+      : undefined;
+  const id = newRow?.id ?? oldRow?.id;
+  if (!id) return;
+  if (isSelfEcho(`skill:${id}`)) return;
+
+  if (event === "DELETE" && oldRow) {
+    void deleteSkill(oldRow.id).catch(() => undefined);
+    useStore.setState((s) => ({
+      skills: s.skills.filter((sk) => sk.id !== oldRow.id),
+    }));
+    return;
+  }
+  if ((event === "INSERT" || event === "UPDATE") && newRow) {
+    const local = serverToLocalSkill(newRow);
+    void saveSkill(local).catch(() => undefined);
+    useStore.setState((s) => {
+      const idx = s.skills.findIndex((sk) => sk.id === local.id);
+      if (idx >= 0) {
+        const next = s.skills.slice();
+        next[idx] = local;
+        return { skills: next };
+      }
+      return { skills: [...s.skills, local] };
+    });
+  }
 }
 
 function serverToLocalWorkspace(
@@ -567,6 +730,9 @@ export async function startSync(): Promise<void> {
     applyServerState(serverWs, serverTasks, serverMembers, uploaded);
   }
 
+  // Custom skills sync per account (defaults stay bundled).
+  await reconcileSkills(teamId);
+
   // 2. Realtime subscription
   channel = supabase
     .channel(`team:${teamId}:sync`)
@@ -590,6 +756,11 @@ export async function startSync(): Promise<void> {
       { event: "*", schema: "public", table: "members" },
       handleMemberChange
     )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "skills" },
+      handleSkillChange
+    )
     .subscribe((status) => {
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.error("[sync] realtime subscribe error:", status);
@@ -609,7 +780,11 @@ export async function startSync(): Promise<void> {
     if (state.members === prev.members) return;
     pushMemberDiffs(prev.members, state.members);
   });
-  storeUnsubs = [unsubTasks, unsubWs, unsubMembers];
+  const unsubSkills = useStore.subscribe((state, prev) => {
+    if (state.skills === prev.skills) return;
+    pushSkillDiffs(prev.skills, state.skills, teamId);
+  });
+  storeUnsubs = [unsubTasks, unsubWs, unsubMembers, unsubSkills];
 
   running = true;
 }
