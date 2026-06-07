@@ -19,6 +19,8 @@ interface AuthState {
   teams: TeamMembership[];
   currentTeamId: string | null;
   errorMessage: string | null;
+  // Closed beta: has this user redeemed an access code?
+  hasAccess: boolean;
 }
 
 interface AuthActions {
@@ -26,6 +28,7 @@ interface AuthActions {
   signInWithGitHub: () => Promise<void>;
   signOut: () => Promise<void>;
   setCurrentTeam: (teamId: string) => void;
+  redeemCode: (code: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
@@ -35,6 +38,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   teams: [],
   currentTeamId: null,
   errorMessage: null,
+  hasAccess: false,
 
   bootstrap: async () => {
     if (!supabase) {
@@ -112,17 +116,39 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       session: null,
       teams: [],
       currentTeamId: null,
+      hasAccess: false,
     });
   },
 
   setCurrentTeam: (teamId) => set({ currentTeamId: teamId }),
+
+  redeemCode: async (code) => {
+    if (!supabase) throw new Error("Supabase niet geconfigureerd");
+    const { data, error } = await supabase.rpc("redeem_access_code", {
+      p_code: code.trim(),
+    });
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("Ongeldige code");
+    set({ hasAccess: true });
+  },
 }));
+
+async function checkAccess(userId: string | undefined): Promise<boolean> {
+  if (!supabase || !userId) return false;
+  const { data } = await supabase
+    .from("app_access")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return !!data;
+}
 
 async function loadTeams(
   set: (partial: Partial<AuthState>) => void,
   get: () => AuthState & AuthActions
 ) {
   if (!supabase) return;
+  const access = await checkAccess(get().user?.id);
   const { data: memberships, error: mErr } = await supabase
     .from("team_members")
     .select("team_id, role")
@@ -139,7 +165,7 @@ async function loadTeams(
     // this too; this is the fallback for accounts made before the trigger.)
     const user = get().user;
     if (!user) {
-      set({ status: "signed-in", teams: [], currentTeamId: null });
+      set({ status: "signed-in", teams: [], currentTeamId: null, hasAccess: access });
       return;
     }
     const name =
@@ -162,6 +188,7 @@ async function loadTeams(
       status: "signed-in",
       teams: [{ id: team.id, name: team.name, role: "owner" }],
       currentTeamId: team.id,
+      hasAccess: access,
     });
     return;
   }
@@ -187,5 +214,5 @@ async function loadTeams(
     .filter((t): t is TeamMembership => t !== null);
 
   const current = get().currentTeamId ?? teams[0]?.id ?? null;
-  set({ status: "signed-in", teams, currentTeamId: current });
+  set({ status: "signed-in", teams, currentTeamId: current, hasAccess: access });
 }

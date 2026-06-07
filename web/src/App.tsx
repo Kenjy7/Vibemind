@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { useAuthStore } from "./store/auth";
 import { useTasksStore } from "./store/tasks";
+import { AccessGate } from "./components/AccessGate";
 import { AuthCallback } from "./components/AuthCallback";
 import { InviteModal } from "./components/InviteModal";
 import { JoinPage } from "./components/JoinPage";
@@ -29,6 +30,7 @@ export function App() {
 
 function AppShell() {
   const status = useAuthStore((s) => s.status);
+  const hasAccess = useAuthStore((s) => s.hasAccess);
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const workspaces = useTasksStore((s) => s.workspaces);
@@ -73,6 +75,9 @@ function AppShell() {
   }
   if (status !== "signed-in") {
     return <LoginScreen />;
+  }
+  if (!hasAccess) {
+    return <AccessGate />;
   }
 
   return (
