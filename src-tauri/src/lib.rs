@@ -118,6 +118,15 @@ fn spawn_pty(
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
 
+    // Forward API keys the user set in-app (secrets.env) so spawned agents
+    // (Claude Code, Aider, …) can authenticate. Read fresh so changes apply to
+    // new panes without a restart.
+    if let Ok(path) = secrets_path(&app) {
+        for (k, v) in read_secrets_map(&path) {
+            cmd.env(k, v);
+        }
+    }
+
     let child = pair
         .slave
         .spawn_command(cmd)
@@ -885,6 +894,63 @@ fn load_secrets_env(app: &AppHandle) {
     }
 }
 
+fn secrets_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| format!("app_config_dir: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.join("secrets.env"))
+}
+
+// Parse secrets.env (KEY=VALUE lines) into a map. Used both to forward keys to
+// spawned agents and to edit them from the UI.
+fn read_secrets_map(path: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    let mut map = std::collections::BTreeMap::new();
+    if let Ok(raw) = std::fs::read_to_string(path) {
+        for line in raw.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = line.split_once('=') {
+                map.insert(k.trim().to_string(), v.trim().to_string());
+            }
+        }
+    }
+    map
+}
+
+// Key names present in secrets.env (values are never sent to the UI).
+#[tauri::command]
+fn list_secret_keys(app: AppHandle) -> Result<Vec<String>, String> {
+    let path = secrets_path(&app)?;
+    Ok(read_secrets_map(&path).into_keys().collect())
+}
+
+// Upsert (or remove, if value is empty) a secret. Takes effect for newly
+// spawned panes immediately (spawn_pty reads the file fresh).
+#[tauri::command]
+fn set_secret(app: AppHandle, key: String, value: String) -> Result<(), String> {
+    let key = key.trim().to_string();
+    if key.is_empty() {
+        return Err("lege sleutel".into());
+    }
+    let path = secrets_path(&app)?;
+    let mut map = read_secrets_map(&path);
+    if value.trim().is_empty() {
+        map.remove(&key);
+    } else {
+        map.insert(key, value.trim().to_string());
+    }
+    let mut out = String::from("# Vibemind secrets — beheerd via de app.\n");
+    for (k, v) in &map {
+        out.push_str(&format!("{k}={v}\n"));
+    }
+    std::fs::write(&path, out).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     load_dotenv();
@@ -929,6 +995,8 @@ pub fn run() {
             read_dir,
             read_text_file,
             write_text_file,
+            list_secret_keys,
+            set_secret,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

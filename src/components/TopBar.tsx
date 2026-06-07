@@ -8,6 +8,7 @@ interface Props {
   onEditPresets: () => void;
   filesOpen: boolean;
   onToggleFiles: () => void;
+  onOpenSetup: () => void;
 }
 
 export function TopBar({
@@ -15,6 +16,7 @@ export function TopBar({
   onEditPresets,
   filesOpen,
   onToggleFiles,
+  onOpenSetup,
 }: Props) {
   const workspace = useStore((s) =>
     s.workspaces.find((w) => w.id === s.activeWorkspaceId)
@@ -81,6 +83,14 @@ export function TopBar({
           {tasksTodoCount > 0 && (
             <span className="topbar__taskcount">{tasksTodoCount}</span>
           )}
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          title="Setup & API-keys"
+          onClick={onOpenSetup}
+        >
+          Setup
         </button>
         <SavedIndicator />
         <ThemeMenu />

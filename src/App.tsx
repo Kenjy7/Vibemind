@@ -22,6 +22,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
 import { FileExplorer } from "./components/FileExplorer";
 import { AccessGate } from "./components/AccessGate";
+import { Onboarding } from "./components/Onboarding";
 
 // CodeMirror is heavy; only load the editor (and it) when a file is opened.
 const FileEditor = lazy(() =>
@@ -44,6 +45,7 @@ import type { Skill, Task, TaskStatus } from "./types";
 
 export default function App() {
   const hydrated = useStore((s) => s.hydrated);
+  const workspaceCount = useStore((s) => s.workspaces.length);
   const authStatus = useAuthStore((s) => s.status);
   const hasAccess = useAuthStore((s) => s.hasAccess);
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
@@ -52,6 +54,20 @@ export default function App() {
   const [presetEditorOpen, setPresetEditorOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [editingFile, setEditingFile] = useState<string | null>(null);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+
+  // First run: guide a new tester through setup once.
+  useEffect(() => {
+    if (
+      hydrated &&
+      authStatus === "signed-in" &&
+      hasAccess &&
+      workspaceCount === 0 &&
+      !localStorage.getItem("vibemind-onboarded")
+    ) {
+      setOnboardingOpen(true);
+    }
+  }, [hydrated, authStatus, hasAccess, workspaceCount]);
 
   useEffect(() => {
     bootstrapAuth().catch((err) =>
@@ -259,6 +275,7 @@ export default function App() {
           onEditPresets={() => setPresetEditorOpen(true)}
           filesOpen={filesOpen}
           onToggleFiles={() => setFilesOpen((v) => !v)}
+          onOpenSetup={() => setOnboardingOpen(true)}
         />
           <div className="app__body">
             <Sidebar />
@@ -286,6 +303,14 @@ export default function App() {
                 onClose={() => setEditingFile(null)}
               />
             </Suspense>
+          )}
+          {onboardingOpen && (
+            <Onboarding
+              onClose={() => {
+                localStorage.setItem("vibemind-onboarded", "1");
+                setOnboardingOpen(false);
+              }}
+            />
           )}
         </div>
       </DndContext>
