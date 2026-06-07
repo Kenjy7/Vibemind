@@ -18,11 +18,19 @@ function buildCommit(): string {
   }
 }
 
+// The released version (git tag), passed by CI as VITE_APP_VERSION. Empty for
+// local/dev builds → the update banner stays hidden there.
+function appVersion(): string {
+  // @ts-expect-error process is a nodejs global
+  return process.env.VITE_APP_VERSION ?? "";
+}
+
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
   define: {
     __APP_COMMIT__: JSON.stringify(buildCommit()),
+    __APP_VERSION__: JSON.stringify(appVersion()),
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

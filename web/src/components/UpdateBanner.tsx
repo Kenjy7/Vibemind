@@ -2,12 +2,10 @@ import { useState } from "react";
 
 import { useUpdateCheck } from "../lib/updateCheck";
 
-// Floating banner: a newer version is deployed. "Herladen" reloads to pull it;
-// "wat is er nieuw" shows the commit messages since the running build.
+// Floating banner: a newer web deploy is live. "Herladen" reloads to pull it.
 export function UpdateBanner() {
-  const { available, changes } = useUpdateCheck();
+  const { available } = useUpdateCheck();
   const [dismissed, setDismissed] = useState(false);
-  const [open, setOpen] = useState(false);
 
   if (!available || dismissed) return null;
 
@@ -16,15 +14,6 @@ export function UpdateBanner() {
       <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--color-accent)]" />
       <span className="text-[12px] text-[var(--color-text)]">
         Er is een nieuwe versie beschikbaar
-        {changes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="ml-1.5 text-[11px] text-[var(--color-accent)] underline"
-          >
-            {open ? "verberg" : `wat is er nieuw (${changes.length})`}
-          </button>
-        )}
       </span>
       <button
         type="button"
@@ -41,18 +30,6 @@ export function UpdateBanner() {
       >
         ×
       </button>
-      {open && changes.length > 0 && (
-        <ul className="max-h-44 w-full list-none overflow-y-auto rounded-lg border border-[var(--color-line-soft)] bg-[var(--color-bg)] px-2.5 py-2">
-          {changes.slice(0, 12).map((c, i) => (
-            <li
-              key={i}
-              className="border-b border-[var(--color-line-soft)] py-1 text-[11px] text-[var(--color-text-dim)] last:border-none"
-            >
-              {c}
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

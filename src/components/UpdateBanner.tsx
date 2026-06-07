@@ -1,12 +1,12 @@
 import { useState } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 import { useUpdateCheck } from "../lib/updateCheck";
 
-// Notifies (desktop app) that a newer version exists on GitHub, with an
-// automatic "what's new" list from the commit messages. The desktop bundle
-// can't self-update, so this links to GitHub rather than reloading.
+// Notifies (desktop) that a newer version is available, with the changelog from
+// version.json. The bundle can't self-update yet, so "Download" opens the site.
 export function UpdateBanner() {
-  const { available, changes, url } = useUpdateCheck();
+  const { available, version, notes, url } = useUpdateCheck();
   const [dismissed, setDismissed] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -16,25 +16,24 @@ export function UpdateBanner() {
     <div className="update-banner" role="status">
       <span className="update-banner__dot" />
       <span className="update-banner__text">
-        Er is een nieuwe versie beschikbaar
-        {changes.length > 0 && (
+        Nieuwe versie {version} beschikbaar
+        {notes.length > 0 && (
           <button
             type="button"
             className="update-banner__more"
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? "verberg" : `wat is er nieuw (${changes.length})`}
+            {open ? "verberg" : "wat is er nieuw"}
           </button>
         )}
       </span>
-      <a
+      <button
+        type="button"
         className="btn btn--cta btn--small"
-        href={url}
-        target="_blank"
-        rel="noreferrer"
+        onClick={() => void openUrl(url)}
       >
-        Bekijk op GitHub
-      </a>
+        Download
+      </button>
       <button
         type="button"
         className="update-banner__close"
@@ -43,10 +42,10 @@ export function UpdateBanner() {
       >
         ×
       </button>
-      {open && changes.length > 0 && (
+      {open && notes.length > 0 && (
         <ul className="update-banner__changes">
-          {changes.slice(0, 12).map((c, i) => (
-            <li key={i}>{c}</li>
+          {notes.map((n, i) => (
+            <li key={i}>{n}</li>
           ))}
         </ul>
       )}

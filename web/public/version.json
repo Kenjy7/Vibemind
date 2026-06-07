@@ -1,0 +1,10 @@
+{
+  "desktop": {
+    "version": "v0.1.0-beta.1",
+    "url": "https://vibemind.jukecoding.be",
+    "notes": ["Eerste besloten beta."]
+  },
+  "web": {
+    "commit": ""
+  }
+}

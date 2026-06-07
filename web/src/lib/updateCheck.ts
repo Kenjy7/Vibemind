@@ -1,65 +1,31 @@
 import { useEffect, useState } from "react";
 
-// Polls GitHub for new commits on the default branch and compares them to the
-// commit this build was made from (__APP_COMMIT__). When the latest differs a
-// newer version is deployed; the commit messages in between are the automatic
-// "what's new". On the web a reload pulls the new deploy.
+// Detects a newer web deploy by polling the build-stamped /version.json
+// (web.commit) and comparing to this build's commit. No GitHub API (private
+// repo). A reload pulls the new deploy.
 
-const GITHUB_REPO = "Kenjy7/Vibemind";
-const BRANCH = "main";
+const VERSION_URL = "/version.json";
 const POLL_MS = 15 * 60 * 1000;
 const MIN_GAP_MS = 5 * 60 * 1000;
 
-export interface UpdateInfo {
-  available: boolean;
-  changes: string[];
-  latestSha: string;
-  url: string;
-}
-
-async function fetchUpdate(built: string): Promise<UpdateInfo | null> {
-  const res = await fetch(
-    `https://api.github.com/repos/${GITHUB_REPO}/commits?sha=${BRANCH}&per_page=30`,
-    { headers: { Accept: "application/vnd.github+json" } }
-  );
-  if (!res.ok) throw new Error(`GitHub ${res.status}`);
-  const data = await res.json();
-  if (!Array.isArray(data) || data.length === 0) return null;
-
-  const latestSha: string = data[0]?.sha ?? "";
-  const repoUrl = `https://github.com/${GITHUB_REPO}`;
-  if (!latestSha || latestSha === built) {
-    return { available: false, changes: [], latestSha, url: repoUrl };
-  }
-
-  const idx = data.findIndex((c: { sha: string }) => c.sha === built);
-  const newer = idx === -1 ? data : data.slice(0, idx);
-  const changes = newer
-    .map((c: { commit?: { message?: string } }) =>
-      (c.commit?.message ?? "").split("\n")[0].trim()
-    )
-    .filter((m: string) => m && !/^Merge /.test(m));
-
-  return {
-    available: true,
-    changes,
-    latestSha,
-    url: built ? `${repoUrl}/compare/${built.slice(0, 7)}...${BRANCH}` : repoUrl,
-  };
-}
-
-export function useUpdateCheck(): UpdateInfo {
-  const [info, setInfo] = useState<UpdateInfo>({
-    available: false,
-    changes: [],
-    latestSha: "",
-    url: `https://github.com/${GITHUB_REPO}`,
+async function fetchAvailable(current: string): Promise<boolean> {
+  const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, {
+    cache: "no-store",
   });
+  if (!res.ok) throw new Error(`version.json ${res.status}`);
+  const data = await res.json();
+  const c: string | undefined = data?.web?.commit;
+  return !!current && !!c && c !== current;
+}
 
-  const built = typeof __APP_COMMIT__ === "string" ? __APP_COMMIT__ : "";
+export function useUpdateCheck(): { available: boolean } {
+  const [available, setAvailable] = useState(false);
+  const current = (
+    typeof __APP_COMMIT__ === "string" ? __APP_COMMIT__ : ""
+  ).slice(0, 7);
 
   useEffect(() => {
-    if (!built) return;
+    if (!current) return;
 
     let cancelled = false;
     let lastAt = 0;
@@ -69,8 +35,8 @@ export function useUpdateCheck(): UpdateInfo {
       if (now - lastAt < MIN_GAP_MS) return;
       lastAt = now;
       try {
-        const result = await fetchUpdate(built);
-        if (!cancelled && result) setInfo(result);
+        const a = await fetchAvailable(current);
+        if (!cancelled) setAvailable(a);
       } catch (err) {
         console.debug("update check failed", err);
       }
@@ -88,7 +54,7 @@ export function useUpdateCheck(): UpdateInfo {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [built]);
+  }, [current]);
 
-  return info;
+  return { available };
 }
