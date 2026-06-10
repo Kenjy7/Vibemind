@@ -6,6 +6,13 @@ export interface FsEntry {
   isDir: boolean;
 }
 
+// Registreer de toegestane workspace-roots in de Rust-backend. De fs-commands
+// weigeren elk pad buiten deze mappen, dus dit moet aangeroepen worden vóór de
+// bestandenverkenner of editor iets leest/schrijft.
+export function registerFsRoots(roots: string[]): Promise<void> {
+  return invoke("register_fs_roots", { roots });
+}
+
 export async function readDir(path: string): Promise<FsEntry[]> {
   const raw = await invoke<{ name: string; path: string; is_dir: boolean }[]>(
     "read_dir",

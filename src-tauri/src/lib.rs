@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{Read, Write};
@@ -29,10 +29,63 @@ struct SpawnResult {
 }
 
 fn user_shell() -> String {
-    std::env::var("SHELL")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "/bin/zsh".to_string())
+    #[cfg(windows)]
+    {
+        // PowerShell zit op elke moderne Windows. Power users kunnen overschrijven
+        // met VIBEMIND_SHELL (bv. naar pwsh.exe of cmd.exe).
+        std::env::var("VIBEMIND_SHELL")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "powershell.exe".to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var("SHELL")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "/bin/zsh".to_string())
+    }
+}
+
+/// Bouw het shell-commando voor een nieuwe pane. Platform-afhankelijk: een
+/// POSIX-login-shell op macOS/Linux, PowerShell (of cmd.exe) op Windows. Een
+/// niet-leeg `command` wordt uitgevoerd waarna de shell interactief openblijft,
+/// zodat agents (Claude Code, Aider, …) zich gedragen als in een echte terminal.
+fn build_shell_command(trimmed: &str) -> CommandBuilder {
+    #[cfg(not(windows))]
+    {
+        let mut cmd = CommandBuilder::new(user_shell());
+        cmd.arg("-l");
+        cmd.arg("-i");
+        if !trimmed.is_empty() {
+            cmd.arg("-c");
+            cmd.arg(trimmed);
+        }
+        cmd
+    }
+    #[cfg(windows)]
+    {
+        let shell = user_shell();
+        let lower = shell.to_lowercase();
+        let is_powershell = lower.contains("powershell") || lower.contains("pwsh");
+        let mut cmd = CommandBuilder::new(&shell);
+        if is_powershell {
+            cmd.arg("-NoLogo");
+            if !trimmed.is_empty() {
+                // -NoExit: voer het commando uit en blijf daarna interactief.
+                cmd.arg("-NoExit");
+                cmd.arg("-Command");
+                cmd.arg(trimmed);
+            }
+        } else {
+            // cmd.exe: /K voert uit en houdt het venster open.
+            if !trimmed.is_empty() {
+                cmd.arg("/K");
+                cmd.arg(trimmed);
+            }
+        }
+        cmd
+    }
 }
 
 // Decode `pending` as UTF-8, returning whatever decodes cleanly. Trailing
@@ -91,26 +144,26 @@ fn spawn_pty(
         })
         .map_err(|e| format!("openpty: {e}"))?;
 
-    let shell = user_shell();
-    let mut cmd = CommandBuilder::new(&shell);
-    cmd.arg("-l");
-    let trimmed = command.trim();
-    if !trimmed.is_empty() {
-        cmd.arg("-i");
-        cmd.arg("-c");
-        cmd.arg(trimmed);
-    } else {
-        cmd.arg("-i");
-    }
+    let mut cmd = build_shell_command(command.trim());
 
     let resolved_cwd = if cwd.trim().is_empty() {
-        dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
+        dirs::home_dir().unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
     } else {
         PathBuf::from(&cwd)
     };
     cmd.cwd(resolved_cwd);
 
-    for var in ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "PATH"] {
+    // Forward de relevante omgevingsvariabelen. Ontbrekende vars worden
+    // overgeslagen, dus de Windows-namen schaden niets op macOS/Linux en
+    // omgekeerd.
+    for var in [
+        // POSIX
+        "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "PATH",
+        // Windows-equivalenten + vars die veel programma's nodig hebben
+        "USERPROFILE", "USERNAME", "HOMEDRIVE", "HOMEPATH", "SystemRoot",
+        "SystemDrive", "ComSpec", "PATHEXT", "TEMP", "TMP", "APPDATA",
+        "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMDATA", "WINDIR",
+    ] {
         if let Ok(v) = std::env::var(var) {
             cmd.env(var, v);
         }
@@ -347,6 +400,18 @@ fn save_tasks(app: AppHandle, tasks: serde_json::Value) -> Result<(), String> {
 // Lets the user browse and edit the files of a workspace folder from inside
 // the app. Lazy: read_dir returns one level so big trees (node_modules) only
 // load on expand.
+//
+// Security: read_dir/read_text_file/write_text_file krijgen een rauw pad van de
+// renderer. Zonder scoping zou een bug (of XSS) in de webview elk bestand op de
+// schijf kunnen lezen én OVERSCHRIJVEN. Daarom houden we een allowlist van
+// workspace-roots bij (geregistreerd door de frontend via register_fs_roots) en
+// weigeren we elk pad dat — na canonicalisatie, dus inclusief symlink- en
+// `..`-resolutie — niet onder een van die roots valt.
+
+#[derive(Default)]
+struct FsRoots {
+    roots: Mutex<HashSet<PathBuf>>,
+}
 
 #[derive(Serialize)]
 struct FsEntry {
@@ -355,9 +420,63 @@ struct FsEntry {
     is_dir: bool,
 }
 
+/// Registreer de toegestane workspace-roots. De frontend roept dit aan met de
+/// cwd van elke workspace; alleen bestanden binnen deze mappen mogen door de
+/// fs-commands gelezen/geschreven worden.
 #[tauri::command]
-fn read_dir(path: String) -> Result<Vec<FsEntry>, String> {
-    let mut entries: Vec<FsEntry> = std::fs::read_dir(&path)
+fn register_fs_roots(roots: Vec<String>, state: State<FsRoots>) -> Result<(), String> {
+    let mut set = state.roots.lock();
+    for r in roots {
+        if r.trim().is_empty() {
+            continue;
+        }
+        // Canonicaliseer zodat symlinks/`..` opgelost zijn; sla niet-bestaande
+        // roots over (een workspace kan naar een verwijderde map wijzen).
+        if let Ok(canon) = std::fs::canonicalize(&r) {
+            set.insert(canon);
+        }
+    }
+    Ok(())
+}
+
+/// Canonicaliseer `path` en verifieer dat het onder een geregistreerde root
+/// valt. Voor een nog-niet-bestaand bestand (write naar een nieuw bestand)
+/// canonicaliseren we de parent en hangen we de bestandsnaam er weer aan.
+fn resolve_within_roots(path: &str, state: &State<FsRoots>) -> Result<PathBuf, String> {
+    let requested = Path::new(path);
+    let canon = match std::fs::canonicalize(requested) {
+        Ok(c) => c,
+        Err(_) => {
+            let parent = requested
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .ok_or_else(|| "ongeldig pad".to_string())?;
+            let file = requested
+                .file_name()
+                .ok_or_else(|| "ongeldig pad".to_string())?;
+            std::fs::canonicalize(parent)
+                .map_err(|e| e.to_string())?
+                .join(file)
+        }
+    };
+    let set = state.roots.lock();
+    if set.is_empty() {
+        return Err("geen workspace-root geregistreerd".to_string());
+    }
+    if set.iter().any(|root| canon.starts_with(root)) {
+        Ok(canon)
+    } else {
+        Err(format!(
+            "pad buiten toegestane workspace-roots: {}",
+            canon.display()
+        ))
+    }
+}
+
+#[tauri::command]
+fn read_dir(path: String, state: State<FsRoots>) -> Result<Vec<FsEntry>, String> {
+    let dir = resolve_within_roots(&path, &state)?;
+    let mut entries: Vec<FsEntry> = std::fs::read_dir(&dir)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok())
         .map(|e| {
@@ -379,13 +498,15 @@ fn read_dir(path: String) -> Result<Vec<FsEntry>, String> {
 }
 
 #[tauri::command]
-fn read_text_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(&path).map_err(|e| e.to_string())
+fn read_text_file(path: String, state: State<FsRoots>) -> Result<String, String> {
+    let file = resolve_within_roots(&path, &state)?;
+    std::fs::read_to_string(&file).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn write_text_file(path: String, content: String) -> Result<(), String> {
-    std::fs::write(&path, content).map_err(|e| e.to_string())
+fn write_text_file(path: String, content: String, state: State<FsRoots>) -> Result<(), String> {
+    let file = resolve_within_roots(&path, &state)?;
+    std::fs::write(&file, content).map_err(|e| e.to_string())
 }
 
 fn state_file(app: &AppHandle) -> Result<PathBuf, String> {
@@ -959,6 +1080,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(PtyState::default())
+        .manage(FsRoots::default())
         .setup(|app| {
             let handle = app.handle().clone();
             load_secrets_env(&handle);
@@ -992,6 +1114,7 @@ pub fn run() {
             save_pane_buffer,
             clear_pane_buffer,
             start_oauth_listener,
+            register_fs_roots,
             read_dir,
             read_text_file,
             write_text_file,

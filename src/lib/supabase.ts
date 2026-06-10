@@ -8,18 +8,21 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as
   | undefined;
 
 function build(): SupabaseClient | null {
-  // Diagnostic print — shows up in Vibemind devtools console on app start.
-  // Truncated so the secret isn't fully echoed.
-  console.log(
-    "[supabase] URL:",
-    SUPABASE_URL ? JSON.stringify(SUPABASE_URL) : "MISSING"
-  );
-  console.log(
-    "[supabase] KEY:",
-    SUPABASE_ANON_KEY
-      ? `${SUPABASE_ANON_KEY.slice(0, 20)}… (len=${SUPABASE_ANON_KEY.length})`
-      : "MISSING"
-  );
+  // Diagnostic print — alleen in dev. Productiebuilds loggen niets, zodat
+  // request-URL's en response-bodies (mogelijke PII/tokens) niet in de console
+  // belanden.
+  if (import.meta.env.DEV) {
+    console.log(
+      "[supabase] URL:",
+      SUPABASE_URL ? JSON.stringify(SUPABASE_URL) : "MISSING"
+    );
+    console.log(
+      "[supabase] KEY:",
+      SUPABASE_ANON_KEY
+        ? `${SUPABASE_ANON_KEY.slice(0, 20)}… (len=${SUPABASE_ANON_KEY.length})`
+        : "MISSING"
+    );
+  }
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     console.warn(
@@ -38,36 +41,43 @@ function build(): SupabaseClient | null {
       flowType: "pkce",
       detectSessionInUrl: false,
     },
-    global: {
-      fetch: async (input, init) => {
-        const url =
-          typeof input === "string"
-            ? input
-            : input instanceof URL
-            ? input.toString()
-            : input.url;
-        const method = init?.method ?? "GET";
-        const response = await fetch(input, init);
-        const status = response.status;
-        if (!response.ok) {
-          let bodyPreview = "";
-          try {
-            const clone = response.clone();
-            bodyPreview = (await clone.text()).slice(0, 300);
-          } catch {
-            // ignored
-          }
-          console.warn(
-            `[supabase] ${method} ${status} ${url}${
-              bodyPreview ? `\n  body: ${bodyPreview}` : ""
-            }`
-          );
-        } else {
-          console.log(`[supabase] ${method} ${status} ${url}`);
+    // De request/response-logger draait alleen in dev. In productie laten we de
+    // standaard-fetch staan, zodat er geen URL's of response-bodies (mogelijke
+    // PII/tokens) in de console terechtkomen.
+    ...(import.meta.env.DEV
+      ? {
+          global: {
+            fetch: async (input, init) => {
+              const url =
+                typeof input === "string"
+                  ? input
+                  : input instanceof URL
+                  ? input.toString()
+                  : input.url;
+              const method = init?.method ?? "GET";
+              const response = await fetch(input, init);
+              const status = response.status;
+              if (!response.ok) {
+                let bodyPreview = "";
+                try {
+                  const clone = response.clone();
+                  bodyPreview = (await clone.text()).slice(0, 300);
+                } catch {
+                  // ignored
+                }
+                console.warn(
+                  `[supabase] ${method} ${status} ${url}${
+                    bodyPreview ? `\n  body: ${bodyPreview}` : ""
+                  }`
+                );
+              } else {
+                console.log(`[supabase] ${method} ${status} ${url}`);
+              }
+              return response;
+            },
+          },
         }
-        return response;
-      },
-    },
+      : {}),
   });
 }
 

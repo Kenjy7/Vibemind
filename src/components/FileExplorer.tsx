@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { useStore } from "../store";
-import { readDir, type FsEntry } from "../lib/fs";
+import { readDir, registerFsRoots, type FsEntry } from "../lib/fs";
 
 interface Props {
   onOpenFile: (path: string) => void;
@@ -27,7 +27,10 @@ export function FileExplorer({ onOpenFile, activePath }: Props) {
     let cancelled = false;
     setRoots(null);
     setError(null);
-    readDir(cwd)
+    // Registreer de cwd als toegestane root vóór de eerste read, anders weigert
+    // de backend het pad (race met de globale registratie in App).
+    registerFsRoots([cwd])
+      .then(() => readDir(cwd))
       .then((r) => !cancelled && setRoots(r))
       .catch((e) => !cancelled && setError(String(e)));
     return () => {

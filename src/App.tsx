@@ -22,6 +22,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
 import { FileExplorer } from "./components/FileExplorer";
 import { AccessGate } from "./components/AccessGate";
+import { TrialBanner } from "./components/TrialBanner";
 import { Onboarding } from "./components/Onboarding";
 import { identify } from "./lib/analytics";
 
@@ -42,6 +43,7 @@ import {
 import { destroyTerminal, injectSkill, subscribeIdle } from "./lib/terminals";
 import { clearPaneBuffer } from "./lib/paneBuffer";
 import { notifyPaneReady } from "./lib/notify";
+import { registerFsRoots } from "./lib/fs";
 import type { Skill, Task, TaskStatus } from "./types";
 
 export default function App() {
@@ -51,6 +53,7 @@ export default function App() {
   const authUserId = useAuthStore((s) => s.user?.id ?? null);
   const hasAccess = useAuthStore((s) => s.hasAccess);
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
+  const refreshAccess = useAuthStore((s) => s.refreshAccess);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [presetEditorOpen, setPresetEditorOpen] = useState(false);
@@ -64,6 +67,23 @@ export default function App() {
       identify(authUserId);
     }
   }, [authStatus, authUserId]);
+
+  // Houd de fs-allowlist in de backend in sync met de workspace-mappen. De
+  // bestandenverkenner/editor mogen alleen binnen deze roots lezen/schrijven.
+  // Join-string als dependency zodat de effect niet bij elke render herloopt.
+  const workspaceRoots = useStore((s) =>
+    s.workspaces
+      .map((w) => w.cwd)
+      .filter((c): c is string => !!c)
+      .join("\n")
+  );
+  useEffect(() => {
+    const roots = workspaceRoots.split("\n").filter(Boolean);
+    if (roots.length === 0) return;
+    registerFsRoots(roots).catch((err) =>
+      console.error("registerFsRoots failed", err)
+    );
+  }, [workspaceRoots]);
 
   // First run: guide a new tester through setup once.
   useEffect(() => {
@@ -84,12 +104,26 @@ export default function App() {
     );
   }, [bootstrapAuth]);
 
-  // Start cloud sync once signed-in; stop on sign-out.
+  // Start cloud sync alleen met geldige toegang; stop op sign-out of zodra de
+  // proefperiode verloopt. Zonder geldige toegang weigert de RLS de data toch,
+  // dus syncen zou enkel foutmeldingen opleveren.
   useEffect(() => {
-    if (authStatus !== "signed-in") return;
+    if (authStatus !== "signed-in" || !hasAccess) return;
     startSync().catch((err) => console.error("startSync failed", err));
     return () => stopSync();
-  }, [authStatus]);
+  }, [authStatus, hasAccess]);
+
+  // Hercontroleer de toegang wanneer het venster opnieuw focus krijgt, zodat een
+  // proefperiode die tijdens een lange sessie verloopt de AccessGate doet
+  // verschijnen zonder dat de gebruiker moet herstarten.
+  useEffect(() => {
+    if (authStatus !== "signed-in") return;
+    function onFocus() {
+      refreshAccess().catch(() => undefined);
+    }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [authStatus, refreshAccess]);
 
   useEffect(() => {
     let unsubscribeAutosave: (() => void) | null = null;
@@ -329,6 +363,7 @@ export default function App() {
   return (
     <ConfirmProvider>
       <UpdateBanner />
+      <TrialBanner />
       {inner}
     </ConfirmProvider>
   );

@@ -1,0 +1,48 @@
+name: build-check
+
+# Verifieert bij elke push/PR naar main dat de desktop-app COMPILEERT op zowel
+# macOS als Windows. Bouwt GEEN installers/release — het is een snelle
+# compileercheck zodat een Windows-only fout opvalt vóór je een release tagt
+# (en vóór een collega iets downloadt). De echte installers maakt release.yml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      # Frontend bouwen (maakt dist/, nodig zodat de Rust-build de assets kan
+      # embedden via generate_context!). Geen secrets nodig voor een compile.
+      - run: pnpm build
+
+      # Compileert alle Rust-targets, inclusief de #[cfg(windows)]-shell-code die
+      # niet op de Mac meecompileert. Dit is de echte Windows-test.
+      - run: cargo build --manifest-path src-tauri/Cargo.toml --locked

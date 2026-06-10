@@ -20,7 +20,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.posthog.com https://vibemind.jukecoding.be; frame-src 'none'; object-src 'none'; base-uri 'self'",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' ws://localhost:1420 http://localhost:1420 https://*.supabase.co wss://*.supabase.co https://*.posthog.com https://vibemind.jukecoding.be; frame-src 'none'; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {

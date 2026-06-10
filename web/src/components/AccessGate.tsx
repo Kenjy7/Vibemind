@@ -9,10 +9,15 @@ export function AccessGate() {
   const redeemCode = useAuthStore((s) => s.redeemCode);
   const signOut = useAuthStore((s) => s.signOut);
   const user = useAuthStore((s) => s.user);
+  const accessExpiresAt = useAuthStore((s) => s.accessExpiresAt);
 
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const expired =
+    accessExpiresAt !== null &&
+    new Date(accessExpiresAt).getTime() <= Date.now();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,11 +44,12 @@ export function AccessGate() {
           <span className="text-sm font-semibold tracking-wide">Vibemind</span>
         </div>
         <h1 className="text-2xl font-semibold leading-tight">
-          Voer je toegangscode in
+          {expired ? "Je proefperiode is verlopen" : "Voer je toegangscode in"}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
-          Vibemind is in besloten beta. Vul je toegangscode in om de app te
-          ontgrendelen.
+          {expired
+            ? "Je proefperiode is afgelopen. Heb je een nieuwe code of een licentiecode? Vul die hier in om verder te werken."
+            : "Vibemind is in besloten beta. Vul je toegangscode in om de app te ontgrendelen."}
         </p>
         <input
           value={code}

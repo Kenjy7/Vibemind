@@ -240,6 +240,18 @@ export function injectInput(paneId: string, data: string) {
   }
 }
 
+// Maak een te injecteren body veilig: normaliseer newlines en strip C0
+// control-tekens (behalve \n en \t) en DEL. Dat verwijdert o.a. ESC, zodat een
+// body — die van een MCP-taak kan komen, dus potentieel aanvaller-gestuurd —
+// geen eigen `\x1b[201~` kan bevatten om uit de bracketed-paste te breken, en
+// geen losse \r kan smokkelen die de REPL meteen laat submitten.
+function sanitizeInjectedBody(body: string): string {
+  return body
+    .replace(/\r\n?/g, "\n")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+}
+
 // Wrap the body in bracketed paste mode so REPLs (Claude Code, python, node)
 // treat it as a single paste rather than firing on each \n. We deliberately
 // do NOT append \r — the user reviews and submits.
@@ -248,7 +260,7 @@ export function injectSkill(paneId: string, body: string): boolean {
   if (!handle?.ptyId) return false;
   const PASTE_START = "\x1b[200~";
   const PASTE_END = "\x1b[201~";
-  const normalized = body.replace(/\r?\n/g, "\n");
+  const normalized = sanitizeInjectedBody(body);
   writePty(handle.ptyId, `${PASTE_START}${normalized}${PASTE_END}`).catch(
     (err) => console.error("injectSkill failed", err)
   );

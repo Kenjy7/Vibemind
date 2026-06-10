@@ -19,8 +19,11 @@ interface AuthState {
   teams: TeamMembership[];
   currentTeamId: string | null;
   errorMessage: string | null;
-  // Closed beta: has this user redeemed an access code?
+  // Heeft deze gebruiker GELDIGE toegang (code ingewisseld én niet verlopen)?
   hasAccess: boolean;
+  // Einddatum van de proefperiode (ISO-string), of null bij permanente toegang
+  // of geen toegang.
+  accessExpiresAt: string | null;
 }
 
 interface AuthActions {
@@ -29,6 +32,7 @@ interface AuthActions {
   signOut: () => Promise<void>;
   setCurrentTeam: (teamId: string) => void;
   redeemCode: (code: string) => Promise<void>;
+  refreshAccess: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
@@ -39,6 +43,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   currentTeamId: null,
   errorMessage: null,
   hasAccess: false,
+  accessExpiresAt: null,
 
   bootstrap: async () => {
     if (!supabase) {
@@ -117,6 +122,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       teams: [],
       currentTeamId: null,
       hasAccess: false,
+      accessExpiresAt: null,
     });
   },
 
@@ -129,18 +135,32 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     });
     if (error) throw new Error(error.message);
     if (!data) throw new Error("Ongeldige code");
-    set({ hasAccess: true });
+    const access = await checkAccess(get().user?.id);
+    set({ hasAccess: access.hasAccess, accessExpiresAt: access.expiresAt });
+  },
+
+  refreshAccess: async () => {
+    const access = await checkAccess(get().user?.id);
+    set({ hasAccess: access.hasAccess, accessExpiresAt: access.expiresAt });
   },
 }));
 
-async function checkAccess(userId: string | undefined): Promise<boolean> {
-  if (!supabase || !userId) return false;
+interface AccessInfo {
+  hasAccess: boolean;
+  expiresAt: string | null;
+}
+
+async function checkAccess(userId: string | undefined): Promise<AccessInfo> {
+  if (!supabase || !userId) return { hasAccess: false, expiresAt: null };
   const { data } = await supabase
     .from("app_access")
-    .select("user_id")
+    .select("expires_at")
     .eq("user_id", userId)
     .maybeSingle();
-  return !!data;
+  if (!data) return { hasAccess: false, expiresAt: null };
+  const expiresAt = (data as { expires_at: string | null }).expires_at;
+  const valid = expiresAt === null || new Date(expiresAt).getTime() > Date.now();
+  return { hasAccess: valid, expiresAt };
 }
 
 async function loadTeams(
@@ -165,7 +185,13 @@ async function loadTeams(
     // this too; this is the fallback for accounts made before the trigger.)
     const user = get().user;
     if (!user) {
-      set({ status: "signed-in", teams: [], currentTeamId: null, hasAccess: access });
+      set({
+        status: "signed-in",
+        teams: [],
+        currentTeamId: null,
+        hasAccess: access.hasAccess,
+        accessExpiresAt: access.expiresAt,
+      });
       return;
     }
     const name =
@@ -188,7 +214,8 @@ async function loadTeams(
       status: "signed-in",
       teams: [{ id: team.id, name: team.name, role: "owner" }],
       currentTeamId: team.id,
-      hasAccess: access,
+      hasAccess: access.hasAccess,
+      accessExpiresAt: access.expiresAt,
     });
     return;
   }
@@ -214,5 +241,11 @@ async function loadTeams(
     .filter((t): t is TeamMembership => t !== null);
 
   const current = get().currentTeamId ?? teams[0]?.id ?? null;
-  set({ status: "signed-in", teams, currentTeamId: current, hasAccess: access });
+  set({
+    status: "signed-in",
+    teams,
+    currentTeamId: current,
+    hasAccess: access.hasAccess,
+    accessExpiresAt: access.expiresAt,
+  });
 }
