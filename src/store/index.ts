@@ -19,7 +19,7 @@ import { savePresets } from "../lib/presetsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
 import { track } from "../lib/analytics";
 
-export const SKILLS_VERSION = 12;
+export const SKILLS_VERSION = 13;
 
 const WORKSPACE_COLORS = [
   "#60a5fa",

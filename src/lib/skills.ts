@@ -3616,7 +3616,7 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
       "Betalingsintegratie review. Stripe/provider-patronen, webhooks, idempotentie, currency handling, PCI scope, dunning. Trigger bij elke betaalintegratie, abonnementsflow, refund-pad, of voor je live betalingen accepteert.",
     category: CAT.backend,
     badge: "PAYMENT",
-    body: `Review the payment integration in this change. Check:
+    body: `Review the payment integration in this change. Scope: provider mechanics (Stripe/Adyen/Mollie), SCA, webhooks, dunning. What the app GATES on billing state (plans, entitlements, feature access) -> VibeSaaS; webhook signature/idempotency internals -> VibeWebhook. Check:
 
 **Card data**
 - Default to Stripe Checkout (hosted/embedded) unless the diff justifies a custom Payment Element. Checkout keeps you in SAQ-A with the least code and gives tax_id_collection, automatic_tax, Bancontact/SEPA, and the dunning portal for free. A hand-built Payment Element is a maintenance burden a solo team should justify — flag custom payment UI built without that reason as over-engineering.
@@ -5993,7 +5993,7 @@ End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + th
 
 ## Noisy-neighbour & lifecycle edges
 
-- Per-tenant rate limits / quotas so one tenant can't starve the others (see VibeCost).
+- Per-tenant rate limits / quotas so one tenant can't starve the others (see VibeCost). Plan/entitlement gating per tenant -> VibeSaaS.
 - Tenant deletion: hard-delete or anonymise all child rows (GDPR overlap, see VibeGDPR), leave no orphans.
 - Tenant export: the "give me all my data" path must filter to exactly one tenant.
 - Caching keyed by tenant_id, a cache key without it serves tenant A's data to tenant B (see VibeCache).
