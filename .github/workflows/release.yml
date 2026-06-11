@@ -21,10 +21,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Twee aparte macOS-builds i.p.v. universal: de universal-build lipo't
+          # alleen de hoofdbinary, waardoor bundelen van vibemind-mcp faalt
+          # ("vibemind-mcp does not exist", zie run van v0.1.0-beta.2).
           - platform: macos-latest
-            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
-            # Universal binary → draait op Apple Silicon én Intel Macs.
-            args: --target universal-apple-darwin
+            rust-targets: aarch64-apple-darwin
+            # Apple Silicon (M1 en nieuwer).
+            args: --target aarch64-apple-darwin
+          - platform: macos-latest
+            rust-targets: x86_64-apple-darwin
+            # Intel Macs.
+            args: --target x86_64-apple-darwin
           - platform: windows-latest
             rust-targets: x86_64-pc-windows-msvc
             # Standaard target; Tauri bundelt .msi + NSIS .exe-installer.
