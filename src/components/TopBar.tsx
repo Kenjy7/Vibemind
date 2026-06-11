@@ -1,15 +1,13 @@
 import { useStore } from "../store";
 import { SavedIndicator } from "./SavedIndicator";
 import { SpawnMenu } from "./SpawnMenu";
-import { ThemeMenu } from "./ThemeMenu";
-import { FeedbackButton } from "./FeedbackButton";
 
 interface Props {
   onOpenVoice: () => void;
   onEditPresets: () => void;
   filesOpen: boolean;
   onToggleFiles: () => void;
-  onOpenSetup: () => void;
+  onOpenSettings: () => void;
 }
 
 export function TopBar({
@@ -17,7 +15,7 @@ export function TopBar({
   onEditPresets,
   filesOpen,
   onToggleFiles,
-  onOpenSetup,
+  onOpenSettings,
 }: Props) {
   const workspace = useStore((s) =>
     s.workspaces.find((w) => w.id === s.activeWorkspaceId)
@@ -85,17 +83,15 @@ export function TopBar({
             <span className="topbar__taskcount">{tasksTodoCount}</span>
           )}
         </button>
+        <SavedIndicator />
         <button
           type="button"
-          className="btn btn--ghost btn--small"
-          title="Setup & API-keys"
-          onClick={onOpenSetup}
+          className="icon-btn"
+          title="Instellingen (Cmd+,)"
+          onClick={onOpenSettings}
         >
-          Setup
+          ⚙
         </button>
-        <FeedbackButton />
-        <SavedIndicator />
-        <ThemeMenu />
         {workspace && workspace.cwd && (
           <SpawnMenu
             workspaceId={workspace.id}

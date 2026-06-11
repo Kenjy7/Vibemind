@@ -24,6 +24,7 @@ import { FileExplorer } from "./components/FileExplorer";
 import { AccessGate } from "./components/AccessGate";
 import { TrialBanner } from "./components/TrialBanner";
 import { Onboarding } from "./components/Onboarding";
+import { SettingsModal } from "./components/SettingsModal";
 import { identify } from "./lib/analytics";
 
 // CodeMirror is heavy; only load the editor (and it) when a file is opened.
@@ -60,6 +61,7 @@ export default function App() {
   const [filesOpen, setFilesOpen] = useState(false);
   const [editingFile, setEditingFile] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Identify the user for retention analytics (no-op without a PostHog key).
   useEffect(() => {
@@ -193,8 +195,18 @@ export default function App() {
       if (!mod) return;
       // Don't hijack shortcuts while another modal (e.g. SkillEditor) owns input.
       const otherModalOpen =
-        !pickerOpen && !voiceOpen && document.querySelector(".modal") !== null;
+        !pickerOpen &&
+        !voiceOpen &&
+        !settingsOpen &&
+        document.querySelector(".modal") !== null;
       if (otherModalOpen) return;
+
+      if (e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen((open) => !open);
+        return;
+      }
+      if (settingsOpen) return;
 
       const state = useStore.getState();
       const wsId = state.activeWorkspaceId;
@@ -258,7 +270,7 @@ export default function App() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pickerOpen, voiceOpen]);
+  }, [pickerOpen, voiceOpen, settingsOpen]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } })
@@ -314,12 +326,12 @@ export default function App() {
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
         <div className={`app ${hydrated ? "" : "app--loading"}`}>
           <TopBar
-          onOpenVoice={() => setVoiceOpen(true)}
-          onEditPresets={() => setPresetEditorOpen(true)}
-          filesOpen={filesOpen}
-          onToggleFiles={() => setFilesOpen((v) => !v)}
-          onOpenSetup={() => setOnboardingOpen(true)}
-        />
+            onOpenVoice={() => setVoiceOpen(true)}
+            onEditPresets={() => setPresetEditorOpen(true)}
+            filesOpen={filesOpen}
+            onToggleFiles={() => setFilesOpen((v) => !v)}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
           <div className="app__body">
             <Sidebar />
             {filesOpen && (
@@ -335,6 +347,12 @@ export default function App() {
             <SkillsPanel />
           </div>
           {pickerOpen && <SkillPicker onClose={() => setPickerOpen(false)} />}
+          {settingsOpen && (
+            <SettingsModal
+              onClose={() => setSettingsOpen(false)}
+              onOpenGuide={() => setOnboardingOpen(true)}
+            />
+          )}
           {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
           {presetEditorOpen && (
             <PresetEditor onClose={() => setPresetEditorOpen(false)} />

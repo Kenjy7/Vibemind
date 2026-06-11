@@ -12,11 +12,13 @@ const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
+// CSS-variabelen zodat de kleuren op lichte thema's automatisch donkerder
+// worden (felle tinten als tekst zijn daar onleesbaar).
 const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
-  todo: { label: "Todo", color: "#94a3b8" },
-  doing: { label: "Doing", color: "#fbbf24" },
-  review: { label: "Review", color: "#60a5fa" },
-  done: { label: "Done", color: "#34d399" },
+  todo: { label: "Todo", color: "var(--status-todo)" },
+  doing: { label: "Doing", color: "var(--status-doing)" },
+  review: { label: "Review", color: "var(--status-review)" },
+  done: { label: "Done", color: "var(--status-done)" },
 };
 
 interface CardProps {

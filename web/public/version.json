@@ -1,8 +1,13 @@
 {
   "desktop": {
-    "version": "v0.1.0-beta.1",
+    "version": "v0.1.0-beta.3",
     "url": "https://vibemind.jukecoding.be",
-    "notes": ["Eerste besloten beta."]
+    "notes": [
+      "Nieuw instellingenvenster (Ctrl+,) met Account, Weergave, Sneltoetsen, API-keys en Feedback.",
+      "16 thema's met live preview-kaarten, o.a. Dracula, Nord, Tokyo Night, Catppuccin, Solarized en Gruvbox.",
+      "Leesbaarheid gefikst op lichte thema's: statuslabels, foutmeldingen en hover-effecten.",
+      "Topbar opgeruimd: thema, feedback en setup zitten nu in Instellingen."
+    ]
   },
   "web": {
     "commit": ""
