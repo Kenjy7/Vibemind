@@ -1,3 +1,5 @@
+mod mcp;
+
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
@@ -22,6 +24,13 @@ struct PtySession {
 struct PtyState {
     sessions: Mutex<HashMap<String, PtySession>>,
 }
+
+// Welke Vibemind-gebruiker (Supabase user-id) is ingelogd. Bepaalt de map
+// waarin credentials (secrets.env, accounts.json, login-dirs) leven, zodat
+// meerdere gebruikers op één machine elkaars Claude/OpenAI-accounts nooit
+// zien of gebruiken. None = legacy/globaal (vóór inloggen).
+#[derive(Default)]
+struct CredentialScope(Mutex<Option<String>>);
 
 #[derive(Serialize)]
 struct SpawnResult {
@@ -173,10 +182,27 @@ fn spawn_pty(
 
     // Forward API keys the user set in-app (secrets.env) so spawned agents
     // (Claude Code, Aider, …) can authenticate. Read fresh so changes apply to
-    // new panes without a restart.
+    // new panes without a restart. Namespaced account-keys (VIBEMIND_ACCOUNT__*)
+    // blijven binnen — alleen de canonieke key van het actieve account gaat mee.
     if let Ok(path) = secrets_path(&app) {
         for (k, v) in read_secrets_map(&path) {
+            if k.starts_with(ACCOUNT_KEY_PREFIX) {
+                continue;
+            }
             cmd.env(k, v);
+        }
+    }
+    // Actief login-account → CLI naar de per-account config-dir wijzen, zodat
+    // de juiste abonnement-credentials gebruikt worden. Onschadelijk voor
+    // panes die de var niet kennen.
+    for account in read_accounts(&app) {
+        if account.active && account.kind == "login" {
+            if let (Some(var), Ok(dir)) = (
+                provider_config_dir_env(&account.provider),
+                account_config_dir(&app, &account),
+            ) {
+                cmd.env(var, dir.to_string_lossy().to_string());
+            }
         }
     }
 
@@ -315,6 +341,15 @@ fn clear_pane_buffer(app: AppHandle, pane_id: String) -> Result<(), String> {
     if path.exists() {
         fs::remove_file(&path).map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
+
+// Wis álle scrollback-buffers. Gebruikt wanneer een andere gebruiker inlogt:
+// buffers kunnen gevoelige terminal-output van de vorige gebruiker bevatten.
+#[tauri::command]
+fn clear_all_pane_buffers(app: AppHandle) -> Result<(), String> {
+    let dir = panes_dir(&app)?;
+    fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -775,13 +810,22 @@ fn clear_skills(app: AppHandle) -> Result<(), String> {
 // touches the renderer process.
 
 #[tauri::command]
-async fn transcribe_audio(audio: Vec<u8>, mime_type: String) -> Result<String, String> {
-    let api_key = std::env::var("OPENAI_API_KEY").map_err(|_| {
-        "OPENAI_API_KEY niet gevonden. Maak een bestand `secrets.env` aan in \
-         `~/Library/Application Support/be.jukecoding.vibemind/` met daarin \
-         `OPENAI_API_KEY=sk-...` en herstart Vibemind."
-            .to_string()
-    })?;
+async fn transcribe_audio(
+    app: AppHandle,
+    audio: Vec<u8>,
+    mime_type: String,
+) -> Result<String, String> {
+    // Vers uit secrets.env zodat een account-switch direct doorwerkt; het
+    // proces-env (geladen bij start) blijft de fallback.
+    let api_key = secrets_path(&app)
+        .ok()
+        .and_then(|p| read_secrets_map(&p).get("OPENAI_API_KEY").cloned())
+        .or_else(|| std::env::var("OPENAI_API_KEY").ok())
+        .ok_or_else(|| {
+            "OPENAI_API_KEY niet gevonden. Stel een OpenAI API-key in via \
+             Instellingen → API-keys & accounts."
+                .to_string()
+        })?;
 
     let extension = match mime_type.as_str() {
         s if s.starts_with("audio/webm") => "webm",
@@ -1015,13 +1059,63 @@ fn load_secrets_env(app: &AppHandle) {
     }
 }
 
-fn secrets_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
+// Basismap voor credentials: per ingelogde gebruiker (users/<id>/) zodra de
+// scope gezet is via set_credential_scope, anders de legacy globale map.
+fn credentials_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let base = app
         .path()
         .app_config_dir()
         .map_err(|e| format!("app_config_dir: {e}"))?;
+    let scope = app.state::<CredentialScope>().0.lock().clone();
+    let dir = match scope {
+        Some(uid) => base.join("users").join(uid),
+        None => base,
+    };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    Ok(dir.join("secrets.env"))
+    Ok(dir)
+}
+
+fn sanitize_scope_id(user_id: &str) -> Option<String> {
+    let cleaned: String = user_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
+// Zet (of wis, bij None) de credential-scope voor de ingelogde gebruiker.
+// Migreert eenmalig de oude globale opslag naar de map van de eerste
+// gebruiker die inlogt — tot nu toe was de machine effectief één gebruiker.
+#[tauri::command]
+fn set_credential_scope(app: AppHandle, user_id: Option<String>) -> Result<(), String> {
+    let sanitized = user_id.as_deref().and_then(sanitize_scope_id);
+    if let Some(uid) = &sanitized {
+        let base = app
+            .path()
+            .app_config_dir()
+            .map_err(|e| format!("app_config_dir: {e}"))?;
+        let user_dir = base.join("users").join(uid);
+        std::fs::create_dir_all(&user_dir).map_err(|e| e.to_string())?;
+        for name in ["secrets.env", "accounts.json", "accounts"] {
+            let legacy = base.join(name);
+            let target = user_dir.join(name);
+            if legacy.exists() && !target.exists() {
+                if let Err(e) = std::fs::rename(&legacy, &target) {
+                    eprintln!("vibemind: credential-migratie {name} mislukt: {e}");
+                }
+            }
+        }
+    }
+    *app.state::<CredentialScope>().0.lock() = sanitized;
+    Ok(())
+}
+
+fn secrets_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(credentials_dir(app)?.join("secrets.env"))
 }
 
 // Parse secrets.env (KEY=VALUE lines) into a map. Used both to forward keys to
@@ -1049,6 +1143,17 @@ fn list_secret_keys(app: AppHandle) -> Result<Vec<String>, String> {
     Ok(read_secrets_map(&path).into_keys().collect())
 }
 
+fn write_secrets_map(
+    path: &std::path::Path,
+    map: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    let mut out = String::from("# Vibemind secrets — beheerd via de app.\n");
+    for (k, v) in map {
+        out.push_str(&format!("{k}={v}\n"));
+    }
+    std::fs::write(path, out).map_err(|e| e.to_string())
+}
+
 // Upsert (or remove, if value is empty) a secret. Takes effect for newly
 // spawned panes immediately (spawn_pty reads the file fresh).
 #[tauri::command]
@@ -1064,12 +1169,338 @@ fn set_secret(app: AppHandle, key: String, value: String) -> Result<(), String> 
     } else {
         map.insert(key, value.trim().to_string());
     }
-    let mut out = String::from("# Vibemind secrets — beheerd via de app.\n");
-    for (k, v) in &map {
-        out.push_str(&format!("{k}={v}\n"));
-    }
-    std::fs::write(&path, out).map_err(|e| e.to_string())?;
+    write_secrets_map(&path, &map)?;
+    // Houd het actieve account in sync wanneer de canonieke key via de legacy
+    // flow (Onboarding) wordt gezet — reconcile doet de rest bij list_accounts.
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Provider-accounts (meerdere API-keys / logins per provider)
+// ---------------------------------------------------------------------------
+// Metadata in <app_config>/accounts.json; key-VALUES blijven in secrets.env
+// onder namespaced sleutels VIBEMIND_ACCOUNT__<id>. Invariant: de canonieke
+// env var (ANTHROPIC_API_KEY, …) weerspiegelt altijd het actieve account —
+// bij een actief login-account wordt de canonieke key juist verwijderd zodat
+// de CLI de abonnement-login gebruikt i.p.v. de key.
+
+const ACCOUNT_KEY_PREFIX: &str = "VIBEMIND_ACCOUNT__";
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Account {
+    id: String,
+    provider: String,
+    label: String,
+    /// "api-key" of "login"
+    kind: String,
+    active: bool,
+    /// Berekend bij list_accounts (namespaced key aanwezig); niet gezaghebbend
+    /// in accounts.json.
+    #[serde(default)]
+    has_key: bool,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct AccountsFile {
+    version: u32,
+    accounts: Vec<Account>,
+}
+
+const ACCOUNT_PROVIDERS: [&str; 3] = ["anthropic", "openai", "deepseek"];
+
+fn provider_canonical_env(provider: &str) -> Option<&'static str> {
+    match provider {
+        "anthropic" => Some("ANTHROPIC_API_KEY"),
+        "openai" => Some("OPENAI_API_KEY"),
+        "deepseek" => Some("DEEPSEEK_API_KEY"),
+        _ => None,
+    }
+}
+
+// Env var waarmee de CLI van deze provider naar een per-account config-dir
+// wijst (abonnement-logins).
+fn provider_config_dir_env(provider: &str) -> Option<&'static str> {
+    match provider {
+        "anthropic" => Some("CLAUDE_CONFIG_DIR"),
+        "openai" => Some("CODEX_HOME"),
+        _ => None,
+    }
+}
+
+fn accounts_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(credentials_dir(app)?.join("accounts.json"))
+}
+
+fn read_accounts(app: &AppHandle) -> Vec<Account> {
+    let path = match accounts_path(app) {
+        Ok(p) => p,
+        Err(_) => return Vec::new(),
+    };
+    std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<AccountsFile>(&raw).ok())
+        .map(|f| f.accounts)
+        .unwrap_or_default()
+}
+
+fn write_accounts(app: &AppHandle, accounts: &[Account]) -> Result<(), String> {
+    let path = accounts_path(app)?;
+    let file = AccountsFile {
+        version: 1,
+        accounts: accounts.to_vec(),
+    };
+    let raw = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, raw).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// Per-account config-dir voor login-accounts (credentials van `claude` /
+// `codex` persisteren hier, zodat wisselen = andere dir exporteren).
+fn account_config_dir(app: &AppHandle, account: &Account) -> Result<PathBuf, String> {
+    let dir = credentials_dir(app)?
+        .join("accounts")
+        .join(&account.provider)
+        .join(&account.id);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn namespaced_key(id: &str) -> String {
+    format!("{ACCOUNT_KEY_PREFIX}{id}")
+}
+
+// Herstel de invariant: canonieke key = key van het actieve account, of
+// verwijderd bij een actief login-account / ontbrekende key.
+fn mirror_active_account(
+    secrets: &mut std::collections::BTreeMap<String, String>,
+    account: &Account,
+) {
+    let Some(canon) = provider_canonical_env(&account.provider) else {
+        return;
+    };
+    if account.kind == "login" {
+        secrets.remove(canon);
+        return;
+    }
+    match secrets.get(&namespaced_key(&account.id)).cloned() {
+        Some(v) => {
+            secrets.insert(canon.to_string(), v);
+        }
+        None => {
+            secrets.remove(canon);
+        }
+    }
+}
+
+// Idempotente migratie/sync, lazy aangeroepen vanuit list_accounts:
+// 1. Canonieke key zonder accounts voor die provider → wordt "Account 1".
+// 2. Canonieke key gewijzigd buiten de accounts-flow om (Onboarding /
+//    set_secret) → sync naar de namespaced kopie van het actieve account.
+fn reconcile_accounts(app: &AppHandle) -> Result<Vec<Account>, String> {
+    let mut accounts = read_accounts(app);
+    let secrets_file = secrets_path(app)?;
+    let mut secrets = read_secrets_map(&secrets_file);
+    let mut accounts_dirty = false;
+    let mut secrets_dirty = false;
+
+    for provider in ACCOUNT_PROVIDERS {
+        let Some(canon) = provider_canonical_env(provider) else {
+            continue;
+        };
+        let canon_value = secrets.get(canon).cloned();
+        let has_any = accounts.iter().any(|a| a.provider == provider);
+
+        if let Some(value) = canon_value {
+            if !has_any {
+                let account = Account {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    provider: provider.to_string(),
+                    label: "Account 1".to_string(),
+                    kind: "api-key".to_string(),
+                    active: true,
+                    has_key: true,
+                };
+                secrets.insert(namespaced_key(&account.id), value);
+                accounts.push(account);
+                accounts_dirty = true;
+                secrets_dirty = true;
+            } else if let Some(active) = accounts
+                .iter()
+                .find(|a| a.provider == provider && a.active && a.kind == "api-key")
+            {
+                let ns = namespaced_key(&active.id);
+                if secrets.get(&ns) != Some(&value) {
+                    secrets.insert(ns, value);
+                    secrets_dirty = true;
+                }
+            }
+        }
+    }
+
+    if accounts_dirty {
+        write_accounts(app, &accounts)?;
+    }
+    if secrets_dirty {
+        write_secrets_map(&secrets_file, &secrets)?;
+    }
+    Ok(accounts)
+}
+
+fn with_has_key(
+    mut accounts: Vec<Account>,
+    secrets: &std::collections::BTreeMap<String, String>,
+) -> Vec<Account> {
+    for a in &mut accounts {
+        a.has_key = secrets.contains_key(&namespaced_key(&a.id));
+    }
+    accounts
+}
+
+#[tauri::command]
+fn list_accounts(app: AppHandle) -> Result<Vec<Account>, String> {
+    let accounts = reconcile_accounts(&app)?;
+    let secrets = read_secrets_map(&secrets_path(&app)?);
+    Ok(with_has_key(accounts, &secrets))
+}
+
+#[tauri::command]
+fn add_account(
+    app: AppHandle,
+    provider: String,
+    label: String,
+    kind: String,
+) -> Result<Account, String> {
+    if provider_canonical_env(&provider).is_none() {
+        return Err(format!("onbekende provider: {provider}"));
+    }
+    if kind != "api-key" && kind != "login" {
+        return Err(format!("onbekend account-type: {kind}"));
+    }
+    let label = label.trim();
+    if label.is_empty() {
+        return Err("lege naam".into());
+    }
+    let mut accounts = reconcile_accounts(&app)?;
+    let first_of_provider = !accounts.iter().any(|a| a.provider == provider);
+    let account = Account {
+        id: uuid::Uuid::new_v4().to_string(),
+        provider,
+        label: label.to_string(),
+        kind,
+        active: first_of_provider,
+        has_key: false,
+    };
+    if account.kind == "login" {
+        account_config_dir(&app, &account)?;
+    }
+    if account.active {
+        let secrets_file = secrets_path(&app)?;
+        let mut secrets = read_secrets_map(&secrets_file);
+        mirror_active_account(&mut secrets, &account);
+        write_secrets_map(&secrets_file, &secrets)?;
+    }
+    accounts.push(account.clone());
+    write_accounts(&app, &accounts)?;
+    Ok(account)
+}
+
+#[tauri::command]
+fn rename_account(app: AppHandle, id: String, label: String) -> Result<(), String> {
+    let label = label.trim();
+    if label.is_empty() {
+        return Err("lege naam".into());
+    }
+    let mut accounts = read_accounts(&app);
+    let account = accounts
+        .iter_mut()
+        .find(|a| a.id == id)
+        .ok_or("account niet gevonden")?;
+    account.label = label.to_string();
+    write_accounts(&app, &accounts)
+}
+
+#[tauri::command]
+fn remove_account(app: AppHandle, id: String, delete_config_dir: bool) -> Result<(), String> {
+    let mut accounts = read_accounts(&app);
+    let idx = accounts
+        .iter()
+        .position(|a| a.id == id)
+        .ok_or("account niet gevonden")?;
+    let removed = accounts.remove(idx);
+
+    let secrets_file = secrets_path(&app)?;
+    let mut secrets = read_secrets_map(&secrets_file);
+    secrets.remove(&namespaced_key(&removed.id));
+
+    if removed.active {
+        // Promoveer het eerstvolgende account van dezelfde provider; zonder
+        // opvolger moet ook de canonieke key weg, anders zou reconcile er
+        // meteen weer een "Account 1" van maken.
+        if let Some(next) = accounts.iter_mut().find(|a| a.provider == removed.provider) {
+            next.active = true;
+            let next = next.clone();
+            mirror_active_account(&mut secrets, &next);
+        } else if let Some(canon) = provider_canonical_env(&removed.provider) {
+            secrets.remove(canon);
+        }
+    }
+
+    write_secrets_map(&secrets_file, &secrets)?;
+    write_accounts(&app, &accounts)?;
+
+    if delete_config_dir && removed.kind == "login" {
+        if let Ok(dir) = account_config_dir(&app, &removed) {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_account_key(app: AppHandle, id: String, value: String) -> Result<(), String> {
+    let accounts = read_accounts(&app);
+    let account = accounts
+        .iter()
+        .find(|a| a.id == id)
+        .ok_or("account niet gevonden")?;
+    let secrets_file = secrets_path(&app)?;
+    let mut secrets = read_secrets_map(&secrets_file);
+    let value = value.trim();
+    if value.is_empty() {
+        secrets.remove(&namespaced_key(&account.id));
+    } else {
+        secrets.insert(namespaced_key(&account.id), value.to_string());
+    }
+    if account.active {
+        mirror_active_account(&mut secrets, account);
+    }
+    write_secrets_map(&secrets_file, &secrets)
+}
+
+#[tauri::command]
+fn set_active_account(app: AppHandle, id: String) -> Result<(), String> {
+    let mut accounts = read_accounts(&app);
+    let target = accounts
+        .iter()
+        .find(|a| a.id == id)
+        .cloned()
+        .ok_or("account niet gevonden")?;
+    for a in &mut accounts {
+        if a.provider == target.provider {
+            a.active = a.id == target.id;
+        }
+    }
+    if target.kind == "login" {
+        account_config_dir(&app, &target)?;
+    }
+    let secrets_file = secrets_path(&app)?;
+    let mut secrets = read_secrets_map(&secrets_file);
+    mirror_active_account(&mut secrets, &target);
+    write_secrets_map(&secrets_file, &secrets)?;
+    write_accounts(&app, &accounts)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1081,6 +1512,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(PtyState::default())
         .manage(FsRoots::default())
+        .manage(CredentialScope::default())
         .setup(|app| {
             let handle = app.handle().clone();
             load_secrets_env(&handle);
@@ -1113,6 +1545,7 @@ pub fn run() {
             transcribe_audio,
             save_pane_buffer,
             clear_pane_buffer,
+            clear_all_pane_buffers,
             start_oauth_listener,
             register_fs_roots,
             read_dir,
@@ -1120,6 +1553,17 @@ pub fn run() {
             write_text_file,
             list_secret_keys,
             set_secret,
+            set_credential_scope,
+            list_accounts,
+            add_account,
+            rename_account,
+            remove_account,
+            set_account_key,
+            set_active_account,
+            mcp::mcp_status,
+            mcp::mcp_register,
+            mcp::mcp_unregister,
+            mcp::mcp_list_servers,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -47,6 +47,8 @@ interface StoreState {
   injectedTaskAssignments: Map<string, PaneId>;
   searchActivePaneId: PaneId | null;
   hydrated: boolean;
+  // Van wie de lokale cache (vibemind.json) is — zie PersistedState.ownerUserId.
+  ownerUserId: string | null;
 }
 
 interface StoreActions {
@@ -92,6 +94,12 @@ interface StoreActions {
   updateSkill: (id: string, patch: Partial<Skill>) => Promise<void>;
   removeSkill: (id: string) => Promise<void>;
   resetSkillsToDefault: () => Promise<void>;
+  // Claim de lokale cache voor deze gebruiker (eerste login / legacy data).
+  adoptOwner: (userId: string) => void;
+  // Een ándere gebruiker logde in: wis alle team-/werkdata uit de store en
+  // maak hem eigenaar. Panes verdwijnen → terminals worden gekilld en
+  // scrollback-buffers gewist via de bestaande store-subscription in App.tsx.
+  resetForUser: (userId: string) => void;
   snapshot: () => PersistedState;
 }
 
@@ -117,6 +125,7 @@ export const useStore = create<Store>((set, get) => ({
   injectedTaskAssignments: new Map(),
   searchActivePaneId: null,
   hydrated: false,
+  ownerUserId: null,
 
   hydrate: (state, skills, tasks, presets) => {
     // Mark currently-doing assignments as "already injected" so we don't
@@ -151,9 +160,30 @@ export const useStore = create<Store>((set, get) => ({
       members: state.members ?? [],
       injectedTaskAssignments: injected,
       activeWorkspaceId: state.activeWorkspaceId ?? null,
+      ownerUserId: state.ownerUserId ?? null,
       hydrated: true,
     });
   },
+
+  adoptOwner: (userId) => set({ ownerUserId: userId }),
+
+  resetForUser: (userId) =>
+    set((s) => ({
+      workspaces: [],
+      panes: [],
+      tasks: [],
+      members: [],
+      // Gebundelde default-skills blijven; custom skills zijn team-data van de
+      // vorige gebruiker en worden voor de nieuwe gebruiker via sync opgehaald.
+      skills: s.skills.filter((sk) => sk.id.startsWith("vibe-")),
+      activeWorkspaceId: null,
+      focusedPaneId: null,
+      idlePaneIds: new Set<PaneId>(),
+      taskDrawerOpen: false,
+      injectedTaskAssignments: new Map<string, PaneId>(),
+      searchActivePaneId: null,
+      ownerUserId: userId,
+    })),
 
   addPreset: async (preset) => {
     const created: PanePreset = { id: nanoid(8), ...preset };
@@ -502,6 +532,7 @@ export const useStore = create<Store>((set, get) => ({
       activeWorkspaceId: s.activeWorkspaceId,
       version: 1,
       skillsVersion: SKILLS_VERSION,
+      ownerUserId: s.ownerUserId,
     };
   },
 }));

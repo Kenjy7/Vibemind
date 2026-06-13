@@ -2,8 +2,9 @@ import { invoke, isTauri } from "../lib/tauri";
 import type { PanePreset, PersistedState, Skill, Task } from "../types";
 import { useStore, SKILLS_VERSION } from "./index";
 import { deleteSkill, listSkills, saveSkill } from "../lib/skillsApi";
-import { listTasks } from "../lib/tasksApi";
+import { listTasks, saveTasks } from "../lib/tasksApi";
 import { listPresets, savePresets } from "../lib/presetsApi";
+import { clearAllPaneBuffers } from "../lib/paneBuffer";
 
 export async function loadPersisted(): Promise<PersistedState | null> {
   try {
@@ -82,6 +83,34 @@ export async function bootstrapSkills(
   }
 
   return disk;
+}
+
+// Wis de lokale caches die van een ándere gebruiker zijn: taken, custom
+// skills (team-data; staan voor de eigenaar veilig op de server) en alle
+// terminal-scrollback-buffers. De gebundelde default-skills blijven staan.
+// vibemind.json zelf wordt daarna overschreven door autosave met de lege,
+// nieuw-geclaimde staat.
+export async function purgeLocalUserData(): Promise<void> {
+  try {
+    await saveTasks([]);
+  } catch (err) {
+    console.error("purge: tasks wissen mislukt", err);
+  }
+  try {
+    const disk = await listSkills();
+    await Promise.all(
+      disk
+        .filter((s) => !s.id.startsWith("vibe-"))
+        .map((s) => deleteSkill(s.id).catch(() => undefined))
+    );
+  } catch (err) {
+    console.error("purge: skills wissen mislukt", err);
+  }
+  try {
+    await clearAllPaneBuffers();
+  } catch (err) {
+    console.error("purge: pane-buffers wissen mislukt", err);
+  }
 }
 
 export async function bootstrapTasks(): Promise<Task[]> {

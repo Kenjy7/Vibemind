@@ -596,6 +596,222 @@
   line-height: 1.5;
 }
 
+/* Provider-accounts (meerdere keys/logins per provider) */
+.settings__badge--muted {
+  color: var(--text-muted);
+  background: var(--bg-elev);
+}
+.settings__badge--danger {
+  color: var(--danger-text);
+  background: var(--danger-soft);
+}
+
+/* Aan/uit-schakelaar voor instellingen-rijen */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  flex: none;
+}
+.switch input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.switch__track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--line-soft);
+  transition: background 0.15s ease;
+}
+.switch__track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.switch input:checked + .switch__track {
+  background: var(--accent-soft);
+}
+.switch input:checked + .switch__track::after {
+  transform: translateX(14px);
+  background: var(--accent);
+}
+.switch input:disabled + .switch__track {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Range-slider in instellingen (terminal-lettergrootte) */
+.settings__kv-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings__range {
+  accent-color: var(--accent);
+  width: 160px;
+}
+.settings__range-label {
+  min-width: 36px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* MCP-servers sectie */
+.settings__mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  word-break: break-all;
+}
+.settings__code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings__code-row code {
+  flex: 1;
+  color: var(--text-dim);
+}
+
+/* Abonnement & facturatie */
+.billing-plan {
+  padding: 14px 16px;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.billing-plan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.billing-plan__name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.billing-plan__price {
+  margin: 4px 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.billing-plan__price small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.billing-plan .settings__kv:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+.settings__notice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warn-text);
+}
+.billing-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px;
+  background: var(--bg-elev-2);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.billing-empty__icon {
+  font-size: 16px;
+}
+.account-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.account-row:first-of-type {
+  border-top: none;
+}
+.account-row__active {
+  padding-top: 2px;
+  cursor: pointer;
+}
+.account-row__main {
+  flex: 1;
+  min-width: 0;
+}
+.account-row__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.account-row__name {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: text;
+}
+.account-row__name:hover {
+  text-decoration: underline dotted;
+}
+.account-row__remove {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.account-row__remove:hover {
+  color: var(--danger, #f87171);
+}
+.account-restart {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+.account-restart__text {
+  font-size: 11.5px;
+  margin-bottom: 6px;
+}
+.account-restart__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.claude-setup__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+
 /* "Nieuwe versie beschikbaar" banner — floats top-center, overlays the app. */
 .update-banner {
   position: fixed;
@@ -624,6 +840,10 @@
     transform: translate(-50%, 0);
     opacity: 1;
   }
+}
+.update-banner--limit .update-banner__dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 0 color-mix(in srgb, #fbbf24 60%, transparent);
 }
 .update-banner__dot {
   width: 8px;
@@ -1214,6 +1434,22 @@ button {
 .pane--drop {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+.pane--filedrop {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pane--filedrop::after {
+  content: "Drop file to paste path";
+  position: absolute;
+  inset: 30px 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+  pointer-events: none;
 }
 .pane--drop::after {
   content: "Drop to inject skill";

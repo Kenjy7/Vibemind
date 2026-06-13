@@ -5,6 +5,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Session, User } from "@supabase/supabase-js";
 
 import { appendApiKey, supabase } from "../lib/supabase";
+import { setCredentialScope } from "../lib/accounts";
 
 export type AuthStatus =
   | "loading"
@@ -31,6 +32,11 @@ interface AuthState {
   // Einddatum van de proefperiode (ISO-string), of null bij permanente toegang
   // of geen toegang. Voor de "nog X dagen"-melding en het verlopen-scherm.
   accessExpiresAt: string | null;
+  // Soort toegang uit app_access ('beta' | 'license'), of null zonder rij.
+  // De abonnement-sectie toont hiermee het juiste plan.
+  accessType: string | null;
+  // Wanneer de toegang werd geactiveerd (ISO-string), of null zonder rij.
+  accessGrantedAt: string | null;
 }
 
 interface AuthActions {
@@ -42,6 +48,9 @@ interface AuthActions {
   // Hercontroleer de toegang (bv. bij vensterfocus) zodat een trial die
   // tijdens een lange sessie verloopt de AccessGate doet verschijnen.
   refreshAccess: () => Promise<void>;
+  // Sla in Supabase (user-metadata) op dat deze gebruiker zijn Claude-account
+  // heeft gekoppeld, zodat de eenmalige setup-status de gebruiker volgt.
+  markClaudeLinked: (kind: "login" | "api-key") => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
@@ -53,6 +62,8 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   errorMessage: null,
   hasAccess: false,
   accessExpiresAt: null,
+  accessType: null,
+  accessGrantedAt: null,
 
   bootstrap: async () => {
     if (!supabase) {
@@ -73,11 +84,15 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       return;
     }
     set({ session: data.session, user: data.session.user });
+    // Scope de credential-opslag (Claude/OpenAI-accounts) aan deze gebruiker
+    // vóór de app bruikbaar wordt, zodat panes nooit met andermans keys spawnen.
+    await setCredentialScope(data.session.user.id);
     await loadTeams(set, get);
 
     // Subscribe to auth state changes (token refresh, signOut from elsewhere)
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || !session) {
+        void setCredentialScope(null);
         set({
           status: "signed-out",
           user: null,
@@ -87,6 +102,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         });
         return;
       }
+      void setCredentialScope(session.user.id);
       set({ session, user: session.user });
     });
   },
@@ -143,6 +159,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         user: exchanged.user,
         session: exchanged.session,
       });
+      await setCredentialScope(exchanged.user?.id ?? null);
       await loadTeams(set, get);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -156,6 +173,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   signOut: async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
+    await setCredentialScope(null);
     set({
       status: "signed-out",
       user: null,
@@ -165,6 +183,8 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       errorMessage: null,
       hasAccess: false,
       accessExpiresAt: null,
+      accessType: null,
+      accessGrantedAt: null,
     });
   },
 
@@ -180,33 +200,90 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     if (!data) throw new Error("Ongeldige code");
     // Haal de (mogelijk trial-)einddatum op zodat de UI direct klopt.
     const access = await checkAccess(get().user?.id);
-    set({ hasAccess: access.hasAccess, accessExpiresAt: access.expiresAt });
+    set({
+      hasAccess: access.hasAccess,
+      accessExpiresAt: access.expiresAt,
+      accessType: access.type,
+      accessGrantedAt: access.grantedAt,
+    });
   },
 
   refreshAccess: async () => {
     const access = await checkAccess(get().user?.id);
-    set({ hasAccess: access.hasAccess, accessExpiresAt: access.expiresAt });
+    set({
+      hasAccess: access.hasAccess,
+      accessExpiresAt: access.expiresAt,
+      accessType: access.type,
+      accessGrantedAt: access.grantedAt,
+    });
+  },
+
+  markClaudeLinked: async (kind) => {
+    if (!supabase) return;
+    const current = get().user?.user_metadata?.claude_linked;
+    if (current === kind) return;
+    const { data, error } = await supabase.auth.updateUser({
+      data: { claude_linked: kind, claude_linked_at: new Date().toISOString() },
+    });
+    if (!error && data.user) set({ user: data.user });
   },
 }));
+
+// Wacht tot de auth-status bekend is (signed-in / signed-out / error), zodat
+// de lokale cache pas geladen wordt als we weten wié er is ingelogd — nodig
+// voor de eigenaar-check op vibemind.json.
+export function waitForAuthResolved(): Promise<void> {
+  return new Promise((resolve) => {
+    if (useAuthStore.getState().status !== "loading") {
+      resolve();
+      return;
+    }
+    const unsub = useAuthStore.subscribe((s) => {
+      if (s.status !== "loading") {
+        unsub();
+        resolve();
+      }
+    });
+  });
+}
 
 interface AccessInfo {
   hasAccess: boolean;
   expiresAt: string | null;
+  type: string | null;
+  grantedAt: string | null;
 }
 
+const NO_ACCESS: AccessInfo = {
+  hasAccess: false,
+  expiresAt: null,
+  type: null,
+  grantedAt: null,
+};
+
 async function checkAccess(userId: string | undefined): Promise<AccessInfo> {
-  if (!supabase || !userId) return { hasAccess: false, expiresAt: null };
+  if (!supabase || !userId) return NO_ACCESS;
   const { data } = await supabase
     .from("app_access")
-    .select("expires_at")
+    .select("type, granted_at, expires_at")
     .eq("user_id", userId)
     .maybeSingle();
-  if (!data) return { hasAccess: false, expiresAt: null };
-  const expiresAt = (data as { expires_at: string | null }).expires_at;
+  if (!data) return NO_ACCESS;
+  const row = data as {
+    type: string | null;
+    granted_at: string | null;
+    expires_at: string | null;
+  };
+  const expiresAt = row.expires_at;
   // Permanent (null) telt altijd; een trial telt zolang de einddatum in de
   // toekomst ligt.
   const valid = expiresAt === null || new Date(expiresAt).getTime() > Date.now();
-  return { hasAccess: valid, expiresAt };
+  return {
+    hasAccess: valid,
+    expiresAt,
+    type: row.type,
+    grantedAt: row.granted_at,
+  };
 }
 
 async function loadTeams(
@@ -243,6 +320,8 @@ async function loadTeams(
         currentTeamId: null,
         hasAccess: access.hasAccess,
         accessExpiresAt: access.expiresAt,
+        accessType: access.type,
+        accessGrantedAt: access.grantedAt,
       });
       return;
     }
@@ -268,6 +347,8 @@ async function loadTeams(
       currentTeamId: team.id,
       hasAccess: access.hasAccess,
       accessExpiresAt: access.expiresAt,
+      accessType: access.type,
+      accessGrantedAt: access.grantedAt,
     });
     return;
   }
@@ -300,5 +381,7 @@ async function loadTeams(
     currentTeamId: current,
     hasAccess: access.hasAccess,
     accessExpiresAt: access.expiresAt,
+    accessType: access.type,
+    accessGrantedAt: access.grantedAt,
   });
 }

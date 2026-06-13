@@ -43,6 +43,10 @@ jobs:
       # embedden via generate_context!). Geen secrets nodig voor een compile.
       - run: pnpm build
 
+      # tauri-build (build.rs) eist dat het vibemind-mcp-sidecarbestand bestaat;
+      # voor een compilecheck volstaat een placeholder (geen release-build nodig).
+      - run: node scripts/build-mcp.mjs --placeholder
+
       # Compileert alle Rust-targets, inclusief de #[cfg(windows)]-shell-code die
       # niet op de Mac meecompileert. Dit is de echte Windows-test.
       - run: cargo build --manifest-path src-tauri/Cargo.toml --locked

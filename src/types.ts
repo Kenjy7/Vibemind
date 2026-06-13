@@ -72,4 +72,8 @@ export interface PersistedState {
   activeWorkspaceId: string | null;
   version: number;
   skillsVersion?: number;
+  // Supabase user-id van wie deze lokale cache is. Logt een ándere gebruiker
+  // in op deze machine, dan wordt de cache gewist i.p.v. ingeladen — data is
+  // per gebruiker gescheiden, delen gaat uitsluitend via teams (Supabase).
+  ownerUserId?: string | null;
 }

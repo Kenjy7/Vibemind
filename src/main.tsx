@@ -65,6 +65,8 @@ window.addEventListener("unhandledrejection", (e) => {
     await import("./styles.css");
     const { initTheme } = await import("./lib/theme");
     initTheme();
+    const { initPrefs } = await import("./store/prefs");
+    initPrefs();
     const { initAnalytics } = await import("./lib/analytics");
     initAnalytics();
     const { default: App } = await import("./App");

@@ -115,6 +115,7 @@ export function TerminalPane({ paneId }: Props) {
   return (
     <div
       ref={setNodeRef}
+      data-pane-id={paneId}
       className={`pane ${isOver ? "pane--drop" : ""} ${
         focused ? "pane--focused" : ""
       } ${idle && status === "live" ? "pane--idle" : ""} pane--${status}`}

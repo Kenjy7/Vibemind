@@ -4,6 +4,8 @@ import {
   sendNotification,
 } from "@tauri-apps/plugin-notification";
 
+import { usePrefsStore } from "../store/prefs";
+
 type PermState = "unknown" | "granted" | "denied";
 let permissionState: PermState = "unknown";
 
@@ -38,6 +40,8 @@ export async function notifyPaneReady(
   paneTitle: string,
   paneId: string
 ): Promise<void> {
+  const prefs = usePrefsStore.getState().notifications;
+  if (!prefs.master || !prefs.paneReady) return;
   const now = Date.now();
   const last = lastNotifyAt.get(paneId) ?? 0;
   if (now - last < THROTTLE_MS) return;
@@ -48,6 +52,48 @@ export async function notifyPaneReady(
     sendNotification({
       title: `Vibemind — ${workspaceName}`,
       body: `${paneTitle} is awaiting input`,
+    });
+  } catch (err) {
+    console.error("sendNotification failed", err);
+  }
+}
+
+// Limiet-meldingen worden alleen door de LimitController aangeroepen wanneer
+// de app geen focus heeft; de 60s-providercooldown in limitDetector.ts
+// dedupliceert al, dus hier geen extra throttle.
+
+export async function notifyLimitReached(
+  providerLabel: string,
+  paneTitle: string | null
+): Promise<void> {
+  const prefs = usePrefsStore.getState().notifications;
+  if (!prefs.master || !prefs.limit) return;
+  const ok = await ensurePermission();
+  if (!ok) return;
+  try {
+    sendNotification({
+      title: "Vibemind — gebruikslimiet",
+      body: paneTitle
+        ? `Limiet bereikt voor ${providerLabel} in “${paneTitle}”`
+        : `Limiet bereikt voor ${providerLabel}`,
+    });
+  } catch (err) {
+    console.error("sendNotification failed", err);
+  }
+}
+
+export async function notifyAccountSwitched(
+  providerLabel: string,
+  accountLabel: string
+): Promise<void> {
+  const prefs = usePrefsStore.getState().notifications;
+  if (!prefs.master || !prefs.limit) return;
+  const ok = await ensurePermission();
+  if (!ok) return;
+  try {
+    sendNotification({
+      title: "Vibemind — gebruikslimiet",
+      body: `Gewisseld naar account “${accountLabel}” (${providerLabel})`,
     });
   } catch (err) {
     console.error("sendNotification failed", err);

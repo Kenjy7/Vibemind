@@ -13,6 +13,7 @@ import {
   onPtyData,
   onPtyExit,
 } from "./pty";
+import { clearLimitDetector, feedLimitDetector } from "./limitDetector";
 
 const THEME = {
   background: "#0c0f14",
@@ -38,16 +39,44 @@ const THEME = {
   brightWhite: "#f8fafc",
 };
 
-const TERM_OPTIONS: ITerminalOptions = {
+const BASE_OPTIONS: ITerminalOptions = {
   fontFamily:
     'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
-  fontSize: 12,
   lineHeight: 1.2,
-  cursorBlink: true,
   allowProposedApi: true,
-  scrollback: 5000,
   theme: THEME,
 };
+
+// Door de gebruiker instelbare terminal-opties (Instellingen → Terminal).
+// Gevoed via applyTerminalPrefs vanuit de prefs-store; dit bestand importeert
+// bewust niets uit de store om een import-cycle te vermijden.
+export interface TerminalPrefs {
+  fontSize: number;
+  scrollback: number;
+  cursorBlink: boolean;
+}
+
+let termPrefs: TerminalPrefs = {
+  fontSize: 12,
+  scrollback: 5000,
+  cursorBlink: true,
+};
+
+export function applyTerminalPrefs(p: TerminalPrefs) {
+  termPrefs = { ...p };
+  for (const handle of handles.values()) {
+    handle.term.options.fontSize = p.fontSize;
+    handle.term.options.scrollback = p.scrollback;
+    handle.term.options.cursorBlink = p.cursorBlink;
+    if (handle.opened) {
+      try {
+        handle.fit.fit();
+      } catch {
+        // ignored — premature fit
+      }
+    }
+  }
+}
 
 interface TerminalHandle {
   host: HTMLDivElement;
@@ -94,7 +123,7 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
     host.style.cssText = "width:100%;height:100%;";
     getOffscreen().appendChild(host);
 
-    const term = new Terminal(TERM_OPTIONS);
+    const term = new Terminal({ ...BASE_OPTIONS, ...termPrefs });
     const fit = new FitAddon();
     const search = new SearchAddon();
     term.loadAddon(fit);
@@ -127,6 +156,7 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
       handle.lastDataAt = Date.now();
       handle.everHadData = true;
       term.write(chunk);
+      feedLimitDetector(opts.paneId, chunk);
     });
     const u2 = await onPtyExit(ptyId, () => {
       handle.exited = true;
@@ -211,6 +241,7 @@ export function destroyTerminal(paneId: string) {
   if (!handle) return;
   handles.delete(paneId);
   inflight.delete(paneId);
+  clearLimitDetector(paneId);
   for (const u of handle.unlistens) {
     try {
       u();
@@ -264,6 +295,23 @@ export function injectSkill(paneId: string, body: string): boolean {
   writePty(handle.ptyId, `${PASTE_START}${normalized}${PASTE_END}`).catch(
     (err) => console.error("injectSkill failed", err)
   );
+  return true;
+}
+
+// Quote zoals een gewone terminal dat bij file-drop doet: alleen wanneer het
+// pad spaties of shell-gevoelige tekens bevat.
+function quotePath(p: string): string {
+  return /[\s"'()&;]/.test(p) ? `"${p.replace(/"/g, '\\"')}"` : p;
+}
+
+// OS file-drop op een pane: plak de paden alsof de gebruiker ze typte/plakte.
+// term.paste() regelt bracketed paste zelf (alleen als de app erom vroeg) en
+// loopt via term.onData → writePty, dus identiek aan een echte paste.
+export function pastePaths(paneId: string, paths: string[]): boolean {
+  const handle = handles.get(paneId);
+  if (!handle?.ptyId || paths.length === 0) return false;
+  handle.term.paste(paths.map(quotePath).join(" ") + " ");
+  handle.term.focus();
   return true;
 }
 

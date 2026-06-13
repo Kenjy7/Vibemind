@@ -13,35 +13,14 @@ pnpm tauri dev
 
 Vibemind ships met een MCP-server zodat Claude Code (en andere MCP-clients) live kunnen lezen welke workspaces, taken en panes je open hebt staan.
 
-### Bouwen
+### Koppelen aan Claude Code
+
+**Instellingen → MCP-servers → "Koppel aan Claude Code"** — klaar. De binary wordt als sidecar met de app meegebundeld (`scripts/build-mcp.mjs` + `externalBin`), dus er valt niets handmatig te bouwen of kopiëren.
+
+Handmatig koppelen kan nog steeds (de instellingen-sectie toont het exacte commando als de `claude` CLI niet gevonden wordt):
 
 ```bash
-cd src-tauri
-cargo build --release --bin vibemind-mcp
-```
-
-Het binary staat dan op `src-tauri/target/release/vibemind-mcp`. Kopieer het naar een vaste plek, bv.:
-
-```bash
-cp src-tauri/target/release/vibemind-mcp ~/.local/bin/vibemind-mcp
-```
-
-### Toevoegen aan Claude Code
-
-```bash
-claude mcp add vibemind ~/.local/bin/vibemind-mcp
-```
-
-Of edit handmatig je Claude Code MCP-config en voeg toe:
-
-```json
-{
-  "mcpServers": {
-    "vibemind": {
-      "command": "/Users/<jou>/.local/bin/vibemind-mcp"
-    }
-  }
-}
+claude mcp add --scope user vibemind "<pad-naar-vibemind-mcp>"
 ```
 
 ### Beschikbare tools

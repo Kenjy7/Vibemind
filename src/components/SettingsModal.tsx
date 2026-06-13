@@ -8,42 +8,50 @@ import {
   getTheme,
   type ThemeDef,
 } from "../lib/theme";
-import { listSecretKeys, setSecret } from "../lib/secrets";
 import { submitFeedback } from "../lib/feedback";
 import { track } from "../lib/analytics";
 import { useAuthStore } from "../store/auth";
+import { AccountsSection } from "./AccountsSettings";
+import { BillingSection } from "./BillingSettings";
+import { TerminalSection } from "./TerminalSettings";
+import { NotificationsSection } from "./NotificationSettings";
+import { McpSection } from "./McpSettings";
 
-type Section = "appearance" | "account" | "shortcuts" | "keys" | "feedback";
+export type Section =
+  | "appearance"
+  | "account"
+  | "billing"
+  | "terminal"
+  | "notifications"
+  | "shortcuts"
+  | "keys"
+  | "mcp"
+  | "feedback";
 
 interface Props {
   onClose: () => void;
   // Opens the first-run guide (folder + keys + spawn walkthrough).
   onOpenGuide: () => void;
+  // Open direct op een sectie (bv. "keys" vanuit de limit-toast).
+  initialSection?: Section;
 }
 
 const NAV: { id: Section; icon: string; label: string }[] = [
   { id: "account", icon: "👤", label: "Account" },
+  { id: "billing", icon: "💳", label: "Abonnement" },
   { id: "appearance", icon: "🎨", label: "Weergave" },
+  { id: "terminal", icon: "🖥️", label: "Terminal" },
+  { id: "notifications", icon: "🔔", label: "Notificaties" },
   { id: "shortcuts", icon: "⌨️", label: "Sneltoetsen" },
-  { id: "keys", icon: "🔑", label: "API-keys" },
+  { id: "keys", icon: "🔑", label: "API-keys & accounts" },
+  { id: "mcp", icon: "🔌", label: "MCP-servers" },
   { id: "feedback", icon: "💬", label: "Feedback" },
 ];
 
-const API_KEYS: { env: string; label: string; hint: string }[] = [
-  {
-    env: "ANTHROPIC_API_KEY",
-    label: "Anthropic API-key",
-    hint: "Voor Claude Code-agents. console.anthropic.com → API keys.",
-  },
-  {
-    env: "OPENAI_API_KEY",
-    label: "OpenAI API-key",
-    hint: "Voor Aider en spraak-invoer. platform.openai.com → API keys.",
-  },
-];
-
-export function SettingsModal({ onClose, onOpenGuide }: Props) {
-  const [section, setSection] = useState<Section>("appearance");
+export function SettingsModal({ onClose, onOpenGuide, initialSection }: Props) {
+  const [section, setSection] = useState<Section>(
+    initialSection ?? "appearance"
+  );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -81,15 +89,20 @@ export function SettingsModal({ onClose, onOpenGuide }: Props) {
           <div className="settings__content">
             {section === "appearance" && <AppearanceSection />}
             {section === "account" && <AccountSection />}
+            {section === "billing" && <BillingSection />}
+            {section === "terminal" && <TerminalSection />}
+            {section === "notifications" && <NotificationsSection />}
             {section === "shortcuts" && <ShortcutsSection />}
             {section === "keys" && (
-              <KeysSection
+              <AccountsSection
                 onOpenGuide={() => {
                   onClose();
                   onOpenGuide();
                 }}
+                onCloseModal={onClose}
               />
             )}
+            {section === "mcp" && <McpSection />}
             {section === "feedback" && <FeedbackSection />}
           </div>
         </div>
@@ -332,79 +345,6 @@ function ShortcutsSection() {
           </span>
         </div>
       ))}
-    </>
-  );
-}
-
-/* ---- API-keys ---- */
-
-function KeysSection({ onOpenGuide }: { onOpenGuide: () => void }) {
-  const [keySet, setKeySet] = useState<Set<string>>(new Set());
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-
-  async function refreshKeys() {
-    try {
-      setKeySet(new Set(await listSecretKeys()));
-    } catch {
-      /* not in Tauri / no file yet */
-    }
-  }
-  useEffect(() => {
-    void refreshKeys();
-  }, []);
-
-  async function saveKey(env: string) {
-    const value = (drafts[env] ?? "").trim();
-    if (!value) return;
-    await setSecret(env, value);
-    setDrafts((d) => ({ ...d, [env]: "" }));
-    await refreshKeys();
-  }
-
-  return (
-    <>
-      <h3 className="settings__section-title">API-keys</h3>
-      <p className="settings__section-sub">
-        Keys worden lokaal en versleuteld bewaard. Agents pikken ze automatisch
-        op als omgevingsvariabele.
-      </p>
-      {API_KEYS.map((k) => (
-        <div className="settings__key" key={k.env}>
-          <div className="settings__key-head">
-            {k.label}
-            {keySet.has(k.env) && (
-              <span className="settings__badge">ingesteld</span>
-            )}
-          </div>
-          <div className="settings__key-row">
-            <input
-              type="password"
-              className="field__input"
-              placeholder={keySet.has(k.env) ? "•••••• (vervangen)" : "sk-…"}
-              value={drafts[k.env] ?? ""}
-              onChange={(e) =>
-                setDrafts((d) => ({ ...d, [k.env]: e.target.value }))
-              }
-            />
-            <button
-              type="button"
-              className="btn btn--ghost btn--small"
-              onClick={() => void saveKey(k.env)}
-              disabled={!(drafts[k.env] ?? "").trim()}
-            >
-              Opslaan
-            </button>
-          </div>
-          <div className="settings__key-hint">{k.hint}</div>
-        </div>
-      ))}
-      <p className="settings__footer-note">
-        Nieuw hier? De setup-gids loodst je door projectmap, keys en je eerste
-        agent.{" "}
-        <button type="button" className="btn btn--ghost btn--small" onClick={onOpenGuide}>
-          Open setup-gids
-        </button>
-      </p>
     </>
   );
 }

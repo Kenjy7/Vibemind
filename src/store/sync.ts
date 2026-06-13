@@ -466,6 +466,13 @@ function handleTaskChange(
     return;
   }
   if ((event === "INSERT" || event === "UPDATE") && newRow) {
+    // Vangnet bovenop RLS: alleen taken van eigen (team-)workspaces toepassen.
+    // Workspace-INSERT events komen vóór hun taken (WAL-volgorde), dus een
+    // nieuwe teamworkspace is hier al bekend.
+    const known = useStore
+      .getState()
+      .workspaces.some((w) => w.id === newRow.workspace_id);
+    if (!known) return;
     const local = serverToLocalTask(newRow);
     useStore.setState((s) => {
       const idx = s.tasks.findIndex((t) => t.id === local.id);
@@ -541,6 +548,11 @@ function handleMemberChange(
     return;
   }
   if ((event === "INSERT" || event === "UPDATE") && newRow) {
+    // Zelfde vangnet als bij taken: alleen members van eigen workspaces.
+    const known = useStore
+      .getState()
+      .workspaces.some((w) => w.id === newRow.workspace_id);
+    if (!known) return;
     const local = serverToLocalMember(newRow);
     useStore.setState((s) => {
       const idx = s.members.findIndex((m) => m.id === local.id);
@@ -695,8 +707,15 @@ export async function startSync(): Promise<void> {
   const localState = useStore.getState();
   const serverEmpty = serverWs.length === 0;
   const localHasData = localState.workspaces.length > 0;
+  // Migreer lokale data alléén als ze van de ingelogde gebruiker is (of van
+  // vóór de eigenaar-administratie). Zonder deze check zou data van een
+  // vorige gebruiker op deze machine in het team van de nieuwe gebruiker
+  // geüpload worden.
+  const localOwnedByUser =
+    localState.ownerUserId === null ||
+    localState.ownerUserId === auth.session.user.id;
 
-  if (serverEmpty && localHasData) {
+  if (serverEmpty && localHasData && localOwnedByUser) {
     // Migration: lift the desktop's local snapshot up to the team
     await migrateLocalToServer(
       teamId,
@@ -746,6 +765,9 @@ export async function startSync(): Promise<void> {
       },
       handleWorkspaceChange
     )
+    // Tasks/members kunnen niet op team gefilterd worden (alleen workspace_id,
+    // en die set verandert): RLS filtert de events al server-side, en de
+    // handlers negeren rijen buiten de eigen workspaces als extra vangnet.
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "tasks" },
@@ -758,7 +780,12 @@ export async function startSync(): Promise<void> {
     )
     .on(
       "postgres_changes",
-      { event: "*", schema: "public", table: "skills" },
+      {
+        event: "*",
+        schema: "public",
+        table: "skills",
+        filter: `team_id=eq.${teamId}`,
+      },
       handleSkillChange
     )
     .subscribe((status) => {

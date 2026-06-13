@@ -24,7 +24,9 @@ import { FileExplorer } from "./components/FileExplorer";
 import { AccessGate } from "./components/AccessGate";
 import { TrialBanner } from "./components/TrialBanner";
 import { Onboarding } from "./components/Onboarding";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsModal, type Section } from "./components/SettingsModal";
+import { LimitController } from "./components/LimitController";
+import { ClaudeSetupModal } from "./components/ClaudeSetupModal";
 import { identify } from "./lib/analytics";
 
 // CodeMirror is heavy; only load the editor (and it) when a file is opened.
@@ -32,20 +34,27 @@ const FileEditor = lazy(() =>
   import("./components/FileEditor").then((m) => ({ default: m.FileEditor }))
 );
 import { useStore } from "./store";
-import { useAuthStore } from "./store/auth";
+import { useAuthStore, waitForAuthResolved } from "./store/auth";
+import { useAccountsStore } from "./store/accounts";
 import { startSync, stopSync } from "./store/sync";
 import {
   bootstrapPresets,
   bootstrapSkills,
   bootstrapTasks,
   loadPersisted,
+  purgeLocalUserData,
   startAutosave,
 } from "./store/persist";
 import { destroyTerminal, injectSkill, subscribeIdle } from "./lib/terminals";
+import { startFileDropListener } from "./lib/fileDrop";
 import { clearPaneBuffer } from "./lib/paneBuffer";
 import { notifyPaneReady } from "./lib/notify";
 import { registerFsRoots } from "./lib/fs";
 import type { Skill, Task, TaskStatus } from "./types";
+
+// Onboarding-status per gebruiker, zodat een nieuwe gebruiker op dezelfde
+// machine zijn eigen eerste-keer-flow krijgt.
+const onboardKey = (uid: string) => `vibemind-onboarded:${uid}`;
 
 export default function App() {
   const hydrated = useStore((s) => s.hydrated);
@@ -62,6 +71,8 @@ export default function App() {
   const [editingFile, setEditingFile] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<Section | undefined>();
+  const [claudeSetupDismissed, setClaudeSetupDismissed] = useState(false);
 
   // Identify the user for retention analytics (no-op without a PostHog key).
   useEffect(() => {
@@ -87,18 +98,57 @@ export default function App() {
     );
   }, [workspaceRoots]);
 
-  // First run: guide a new tester through setup once.
+  // Provider-accounts zijn per gebruiker gescoped (set_credential_scope in de
+  // auth-flow) — herlaad de metadata zodra duidelijk is wié er is ingelogd.
+  useEffect(() => {
+    if (authStatus === "signed-in" && hasAccess) {
+      void useAccountsStore.getState().refresh();
+    }
+  }, [authStatus, hasAccess, authUserId]);
+
+  // Sla in Supabase op dat deze gebruiker zijn Claude-account gekoppeld heeft
+  // (login of key), zodat die status de gebruiker volgt.
+  const claudeLinkedKind = useAccountsStore((s) => {
+    const a = s.accounts.find(
+      (acc) => acc.provider === "anthropic" && (acc.kind === "login" || acc.hasKey)
+    );
+    return a ? a.kind : null;
+  });
+  useEffect(() => {
+    if (authStatus !== "signed-in" || !claudeLinkedKind) return;
+    void useAuthStore.getState().markClaudeLinked(claudeLinkedKind);
+  }, [authStatus, claudeLinkedKind]);
+
+  // Eenmalige Claude-koppel-prompt bij het openen: zolang deze gebruiker nog
+  // geen Anthropic-account heeft, vragen we om in te loggen (of een key).
+  const accountsLoaded = useAccountsStore((s) => s.loaded);
+  const hasAnthropicAccount = useAccountsStore((s) =>
+    s.accounts.some((a) => a.provider === "anthropic")
+  );
+  const showClaudeSetup =
+    hydrated &&
+    authStatus === "signed-in" &&
+    hasAccess &&
+    workspaceCount > 0 &&
+    accountsLoaded &&
+    !hasAnthropicAccount &&
+    !claudeSetupDismissed &&
+    !onboardingOpen &&
+    !settingsOpen;
+
+  // First run: guide a new tester through setup once (per gebruiker).
   useEffect(() => {
     if (
       hydrated &&
       authStatus === "signed-in" &&
       hasAccess &&
       workspaceCount === 0 &&
-      !localStorage.getItem("vibemind-onboarded")
+      authUserId &&
+      !localStorage.getItem(onboardKey(authUserId))
     ) {
       setOnboardingOpen(true);
     }
-  }, [hydrated, authStatus, hasAccess, workspaceCount]);
+  }, [hydrated, authStatus, hasAccess, workspaceCount, authUserId]);
 
   useEffect(() => {
     bootstrapAuth().catch((err) =>
@@ -106,14 +156,35 @@ export default function App() {
     );
   }, [bootstrapAuth]);
 
-  // Start cloud sync alleen met geldige toegang; stop op sign-out of zodra de
-  // proefperiode verloopt. Zonder geldige toegang weigert de RLS de data toch,
-  // dus syncen zou enkel foutmeldingen opleveren.
+  // Wisselt de ingelogde gebruiker binnen één app-sessie, dan hoort de lokale
+  // cache (workspaces, panes, taken, custom skills) niet bij dit account: wis
+  // hem en claim hem voor de nieuwe gebruiker. Panes verdwijnen uit de store,
+  // waardoor de terminal-subscription hieronder de processen kilt en de
+  // scrollback-buffers wist. BELANGRIJK: dit effect staat vóór het sync-effect
+  // zodat de reset gebeurt voordat startSync lokale data zou kunnen migreren.
   useEffect(() => {
-    if (authStatus !== "signed-in" || !hasAccess) return;
+    if (!hydrated || authStatus !== "signed-in" || !authUserId) return;
+    const s = useStore.getState();
+    if (s.ownerUserId === authUserId) return;
+    if (s.ownerUserId === null) {
+      // Legacy/verse cache: claim voor de eerste ingelogde gebruiker.
+      s.adoptOwner(authUserId);
+      return;
+    }
+    s.resetForUser(authUserId);
+    void purgeLocalUserData();
+  }, [hydrated, authStatus, authUserId]);
+
+  // Start cloud sync alleen met geldige toegang én een gehydrateerde (en qua
+  // eigenaar gecontroleerde) store; stop op sign-out of zodra de proefperiode
+  // verloopt. Team-wissel herstart de sync zodat realtime op het juiste team
+  // geabonneerd is.
+  const currentTeamId = useAuthStore((s) => s.currentTeamId);
+  useEffect(() => {
+    if (authStatus !== "signed-in" || !hasAccess || !hydrated) return;
     startSync().catch((err) => console.error("startSync failed", err));
     return () => stopSync();
-  }, [authStatus, hasAccess]);
+  }, [authStatus, hasAccess, hydrated, currentTeamId]);
 
   // Hercontroleer de toegang wanneer het venster opnieuw focus krijgt, zodat een
   // proefperiode die tijdens een lange sessie verloopt de AccessGate doet
@@ -130,13 +201,37 @@ export default function App() {
   useEffect(() => {
     let unsubscribeAutosave: (() => void) | null = null;
     (async () => {
-      const initial = await loadPersisted();
+      let initial = await loadPersisted();
+      // Eigenaar-check vóór hydrateren: de lokale cache van een ándere
+      // gebruiker wordt nooit ingeladen (en meteen gewist), zodat data per
+      // gebruiker gescheiden blijft en de sync-migratie hem niet in het team
+      // van de nieuwe gebruiker kan uploaden.
+      await waitForAuthResolved();
+      const uid = useAuthStore.getState().user?.id ?? null;
+      const isForeignCache = !!(
+        initial?.ownerUserId &&
+        uid &&
+        initial.ownerUserId !== uid
+      );
+      if (isForeignCache) {
+        initial = null;
+        await purgeLocalUserData();
+      }
       const [skills, tasks, presets] = await Promise.all([
         bootstrapSkills(initial),
         bootstrapTasks(),
         bootstrapPresets(),
       ]);
       useStore.getState().hydrate(initial, skills, tasks, presets);
+      if (uid) {
+        useStore.getState().adoptOwner(uid);
+        // Legacy globale onboarding-vlag hoort bij de gebruiker die deze
+        // machine tot nu toe gebruikte — zet hem om naar diens eigen sleutel.
+        if (!isForeignCache && localStorage.getItem("vibemind-onboarded")) {
+          localStorage.setItem(onboardKey(uid), "1");
+          localStorage.removeItem("vibemind-onboarded");
+        }
+      }
       unsubscribeAutosave = startAutosave();
     })();
 
@@ -158,6 +253,12 @@ export default function App() {
         useStore.getState().refreshTasksFromDisk();
       });
     })();
+
+    // OS file-drops (screenshots/bestanden) → pad plakken in de pane eronder.
+    let unlistenFileDrop: (() => void) | null = null;
+    (async () => {
+      unlistenFileDrop = await startFileDropListener();
+    })().catch((err) => console.error("startFileDropListener failed", err));
 
     const unsubscribeIdle = subscribeIdle((ids) => {
       const state = useStore.getState();
@@ -186,6 +287,7 @@ export default function App() {
       unsubscribeTerminals();
       unsubscribeIdle();
       if (unlistenTasks) unlistenTasks();
+      if (unlistenFileDrop) unlistenFileDrop();
     };
   }, []);
 
@@ -203,6 +305,7 @@ export default function App() {
 
       if (e.key === ",") {
         e.preventDefault();
+        setSettingsSection(undefined);
         setSettingsOpen((open) => !open);
         return;
       }
@@ -330,7 +433,16 @@ export default function App() {
             onEditPresets={() => setPresetEditorOpen(true)}
             filesOpen={filesOpen}
             onToggleFiles={() => setFilesOpen((v) => !v)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => {
+              setSettingsSection(undefined);
+              setSettingsOpen(true);
+            }}
+          />
+          <LimitController
+            onOpenSettings={() => {
+              setSettingsSection("keys");
+              setSettingsOpen(true);
+            }}
           />
           <div className="app__body">
             <Sidebar />
@@ -351,6 +463,7 @@ export default function App() {
             <SettingsModal
               onClose={() => setSettingsOpen(false)}
               onOpenGuide={() => setOnboardingOpen(true)}
+              initialSection={settingsSection}
             />
           )}
           {voiceOpen && <VoiceOverlay onClose={() => setVoiceOpen(false)} />}
@@ -368,8 +481,19 @@ export default function App() {
           {onboardingOpen && (
             <Onboarding
               onClose={() => {
-                localStorage.setItem("vibemind-onboarded", "1");
+                if (authUserId) {
+                  localStorage.setItem(onboardKey(authUserId), "1");
+                }
                 setOnboardingOpen(false);
+              }}
+            />
+          )}
+          {showClaudeSetup && (
+            <ClaudeSetupModal
+              onClose={() => setClaudeSetupDismissed(true)}
+              onOpenSettings={() => {
+                setSettingsSection("keys");
+                setSettingsOpen(true);
               }}
             />
           )}
