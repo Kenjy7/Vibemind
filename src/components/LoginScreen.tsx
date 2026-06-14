@@ -11,7 +11,6 @@ export function LoginScreen() {
     <div className="login">
       <div className="login__card">
         <div className="login__brand">
-          <span className="login__logo" />
           <span className="login__name">Vibemind</span>
         </div>
         <h1 className="login__heading">Sign in to sync your team</h1>

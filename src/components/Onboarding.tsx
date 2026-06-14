@@ -72,7 +72,6 @@ export function Onboarding({ onClose }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="onboarding" onClick={(e) => e.stopPropagation()}>
         <div className="onboarding__header">
-          <span className="login__logo" />
           <h2 className="onboarding__title">Welkom bij Vibemind</h2>
           <button type="button" className="modal__close" onClick={onClose}>
             ×

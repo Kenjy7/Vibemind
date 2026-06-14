@@ -46,7 +46,6 @@ export function JoinPage() {
     <div className="fixed inset-0 flex items-center justify-center bg-[var(--color-bg)] p-6">
       <div className="w-full max-w-[440px] rounded-xl border border-[var(--color-line)] bg-[var(--color-bg-elev)] p-8 shadow-2xl">
         <div className="mb-3 flex items-center gap-3">
-          <span className="block h-6 w-6 rounded-md bg-gradient-to-br from-emerald-400 to-cyan-400" />
           <span className="text-sm font-semibold tracking-wide">Vibemind</span>
         </div>
         <h1 className="text-2xl font-semibold leading-tight">

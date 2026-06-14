@@ -38,7 +38,6 @@ export function AccessGate() {
     <div className="login">
       <form className="login__card" onSubmit={submit}>
         <div className="login__brand">
-          <span className="login__logo" />
           <span className="login__name">Vibemind</span>
         </div>
         <h1 className="login__heading">
