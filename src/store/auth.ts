@@ -6,7 +6,7 @@ import type { Session, User } from "@supabase/supabase-js";
 
 import { appendApiKey, supabase } from "../lib/supabase";
 import { setCredentialScope } from "../lib/accounts";
-import { isDemo, isDemoBuild } from "../lib/demo";
+import { isDemo } from "../lib/demo";
 import { DEMO_USER_ID } from "../lib/demo/seed";
 
 export type AuthStatus =
@@ -68,16 +68,9 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   accessGrantedAt: null,
 
   bootstrap: async () => {
+    // Demo-modus (video-harness én hostbare web-showcase): meteen ingelogd met
+    // geldige toegang — geen login of toegangscode nodig.
     if (isDemo()) {
-      // Hostbare web-demo (Netlify): toon eerst het login-scherm zodat de
-      // showcase "van login tot app" loopt. Eén klik op Sign in logt in
-      // (zie signInWithGitHub → demo-tak). De video-harness logt meteen in.
-      if (isDemoBuild()) {
-        set({ status: "signed-out" });
-        return;
-      }
-      // Demo-modus (productvideo's): meteen ingelogd met geldige toegang, zonder
-      // Supabase/OAuth.
       set(demoSession());
       return;
     }

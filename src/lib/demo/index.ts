@@ -15,13 +15,29 @@ type DemoEvent = { event: string; id: number; payload: unknown };
 type DemoHandler = (e: DemoEvent) => void;
 
 // ── Flag ────────────────────────────────────────────────────────────────────
-// Demo-modus is aan in twee gevallen:
+function hasTauriRuntime(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    ("isTauri" in window || "__TAURI_INTERNALS__" in window)
+  );
+}
+
+function supabaseConfigured(): boolean {
+  return Boolean(
+    import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY
+  );
+}
+
+// Demo-modus is aan in drie gevallen:
 //   1. dev-server (`pnpm dev`) met `?demo=1` — voor de productvideo's;
-//   2. een speciale web-demo-build (`pnpm build:demo`, mode "demo") waarbij
-//      VITE_DEMO_BUILD=1 gebakken wordt — die hostbare build (Netlify) staat
-//      altijd in demo-modus, ook zonder `?demo=1`.
-// De gewone `build` (desktop + web-productie) zet VITE_DEMO_BUILD niet en is dus
-// nooit demo: zo lekt de nep-backend niet in de echte builds.
+//   2. een expliciete demo-build (`pnpm build:demo`) met VITE_DEMO_BUILD=1;
+//   3. fallback: een productiebuild die in een gewone browser draait zónder
+//      Tauri- én zónder Supabase-backend. Dat kan alleen een showcase zijn (de
+//      echte web-companion heeft Supabase geconfigureerd), dus tonen we de
+//      werkende demo i.p.v. een "Supabase niet geconfigureerd"-fout. Zo werkt de
+//      Netlify-deploy altijd, ook al draaide de build zonder de demo-vlag.
+// De echte desktop-build heeft de Tauri-runtime; de echte web-build heeft
+// Supabase-env — beide vallen dus nooit per ongeluk in demo-modus.
 let cached: boolean | null = null;
 export function isDemo(): boolean {
   if (cached !== null) return cached;
@@ -31,23 +47,16 @@ export function isDemo(): boolean {
       import.meta.env.DEV &&
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).has("demo");
-    cached = forced || devParam;
+    const webShowcase =
+      import.meta.env.PROD &&
+      typeof window !== "undefined" &&
+      !hasTauriRuntime() &&
+      !supabaseConfigured();
+    cached = forced || devParam || webShowcase;
   } catch {
     cached = false;
   }
   return cached;
-}
-
-// True voor de hostbare web-demo-build (`pnpm build:demo`). Die toont het
-// login-scherm en logt pas in na een klik (showcase: van login tot app). De
-// video-harness (dev + `?demo=1`) logt daarentegen meteen in, zodat de opnames
-// geen login-stap nodig hebben.
-export function isDemoBuild(): boolean {
-  try {
-    return import.meta.env.VITE_DEMO_BUILD === "1";
-  } catch {
-    return false;
-  }
 }
 
 // ── Mini event-bus (vervangt Tauri's event-systeem in demo) ─────────────────
