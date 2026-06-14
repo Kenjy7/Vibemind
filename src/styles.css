@@ -968,13 +968,6 @@ button {
   gap: 8px;
   min-width: 220px;
 }
-.topbar__logo {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #34d399 0%, #60a5fa 100%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
 .topbar__name {
   font-weight: 600;
   letter-spacing: 0.02em;

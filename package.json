@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:demo": "VITE_DEMO_BUILD=1 vite build --outDir dist-demo",
     "preview": "vite preview",
+    "preview:demo": "vite preview --outDir dist-demo",
     "tauri": "tauri"
   },
   "dependencies": {

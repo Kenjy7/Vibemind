@@ -13,6 +13,8 @@ import {
   type UnlistenFn,
 } from "@tauri-apps/api/event";
 
+import { demoInvoke, demoListen, isDemo } from "./demo";
+
 export function isTauri(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -31,6 +33,8 @@ export function invoke<T>(
   cmd: string,
   args?: Record<string, unknown>
 ): Promise<T> {
+  // Demo-modus (productvideo's): de nep-backend vangt alle commando's op.
+  if (isDemo()) return demoInvoke<T>(cmd, args);
   if (!isTauri()) return Promise.reject(new TauriUnavailableError(cmd));
   return tauriInvoke<T>(cmd, args);
 }
@@ -40,6 +44,8 @@ export function listen<T>(
   event: string,
   handler: EventCallback<T>
 ): Promise<UnlistenFn> {
+  // Demo-modus: events lopen via de in-memory bus (o.a. pty:<id>:data).
+  if (isDemo()) return demoListen(event, handler as (e: unknown) => void);
   if (!isTauri()) return Promise.resolve(() => undefined);
   return tauriListen<T>(event, handler);
 }

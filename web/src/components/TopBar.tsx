@@ -28,7 +28,6 @@ export function TopBar({
   return (
     <header className="flex shrink-0 items-center gap-3 border-b border-[var(--color-line)] bg-[var(--color-bg-elev)] px-4 py-2">
       <div className="flex items-center gap-2">
-        <span className="block h-5 w-5 rounded-md bg-gradient-to-br from-emerald-400 to-cyan-400" />
         <span className="text-sm font-semibold tracking-wide">Vibemind</span>
       </div>
       <span className="text-xs text-[var(--color-text-dim)]">›</span>

@@ -1,0 +1,20 @@
+# Netlify-config voor de publieke web-demo van Vibemind.
+# Bouwt de app in demo-modus (nep-backend, ingelogd als demo-user, gescripte
+# Claude-output) zodat de URL de app meteen "highlight" — geen Tauri nodig.
+#
+# Koppel deze repo in Netlify, of bouw lokaal met `pnpm build:demo` en sleep de
+# map `dist-demo` op https://app.netlify.com/drop.
+[build]
+  command = "pnpm build:demo"
+  publish = "dist-demo"
+
+[build.environment]
+  # Vangnet als de buildcommand-prefix ooit wegvalt: forceert demo-modus.
+  VITE_DEMO_BUILD = "1"
+  NODE_VERSION = "20"
+
+# SPA: alle paden naar index.html (de app routeert client-side).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

@@ -1,0 +1,15 @@
+{
+  "name": "vibemind-demo-videos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Gescripte Playwright demo-harness die per feature een productvideo van Vibemind opneemt.",
+  "type": "module",
+  "scripts": {
+    "record": "playwright test",
+    "render": "node scripts/render.mjs",
+    "all": "playwright test && node scripts/render.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
