@@ -15,44 +15,14 @@ type DemoEvent = { event: string; id: number; payload: unknown };
 type DemoHandler = (e: DemoEvent) => void;
 
 // ── Flag ────────────────────────────────────────────────────────────────────
-function hasTauriRuntime(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    ("isTauri" in window || "__TAURI_INTERNALS__" in window)
-  );
-}
-
-function supabaseConfigured(): boolean {
-  return Boolean(
-    import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY
-  );
-}
-
-// Demo-modus is aan in drie gevallen:
-//   1. dev-server (`pnpm dev`) met `?demo=1` — voor de productvideo's;
-//   2. een expliciete demo-build (`pnpm build:demo`) met VITE_DEMO_BUILD=1;
-//   3. fallback: een productiebuild die in een gewone browser draait zónder
-//      Tauri- én zónder Supabase-backend. Dat kan alleen een showcase zijn (de
-//      echte web-companion heeft Supabase geconfigureerd), dus tonen we de
-//      werkende demo i.p.v. een "Supabase niet geconfigureerd"-fout. Zo werkt de
-//      Netlify-deploy altijd, ook al draaide de build zonder de demo-vlag.
-// De echte desktop-build heeft de Tauri-runtime; de echte web-build heeft
-// Supabase-env — beide vallen dus nooit per ongeluk in demo-modus.
 let cached: boolean | null = null;
 export function isDemo(): boolean {
   if (cached !== null) return cached;
   try {
-    const forced = import.meta.env.VITE_DEMO_BUILD === "1";
-    const devParam =
+    cached =
       import.meta.env.DEV &&
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).has("demo");
-    const webShowcase =
-      import.meta.env.PROD &&
-      typeof window !== "undefined" &&
-      !hasTauriRuntime() &&
-      !supabaseConfigured();
-    cached = forced || devParam || webShowcase;
   } catch {
     cached = false;
   }

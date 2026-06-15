@@ -68,10 +68,24 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   accessGrantedAt: null,
 
   bootstrap: async () => {
-    // Demo-modus (video-harness én hostbare web-showcase): meteen ingelogd met
-    // geldige toegang — geen login of toegangscode nodig.
+    // Demo-modus (productvideo's): meteen ingelogd met geldige toegang, zonder
+    // Supabase/OAuth. session blijft null zodat de cloud-sync vanzelf uitvalt.
     if (isDemo()) {
-      set(demoSession());
+      set({
+        status: "signed-in",
+        user: {
+          id: DEMO_USER_ID,
+          email: "demo@vibemind.app",
+          user_metadata: { user_name: "demo", claude_linked: "login" },
+        } as unknown as User,
+        session: null,
+        teams: [{ id: "demo-team", name: "Demo", role: "owner" }],
+        currentTeamId: "demo-team",
+        hasAccess: true,
+        accessExpiresAt: null,
+        accessType: "license",
+        accessGrantedAt: new Date().toISOString(),
+      });
       return;
     }
     if (!supabase) {
@@ -116,12 +130,6 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   },
 
   signInWithGitHub: async () => {
-    // Web-demo: er is geen Tauri-OAuth-listener in de browser. Eén klik logt
-    // meteen in als demo-gebruiker met de nep-backend (showcase).
-    if (isDemo()) {
-      set(demoSession());
-      return;
-    }
     if (!supabase) return;
     set({ status: "signing-in", errorMessage: null });
 
@@ -242,28 +250,6 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     if (!error && data.user) set({ user: data.user });
   },
 }));
-
-// De ingelogde demo-staat: geldige toegang, één demo-team, geen Supabase-sessie
-// (zodat cloud-sync vanzelf uitvalt). Gedeeld door bootstrap (video-harness) en
-// de Sign in-knop van de web-demo.
-function demoSession(): Partial<AuthState> {
-  return {
-    status: "signed-in",
-    user: {
-      id: DEMO_USER_ID,
-      email: "demo@vibemind.app",
-      user_metadata: { user_name: "demo", claude_linked: "login" },
-    } as unknown as User,
-    session: null,
-    teams: [{ id: "demo-team", name: "Demo", role: "owner" }],
-    currentTeamId: "demo-team",
-    hasAccess: true,
-    accessExpiresAt: null,
-    accessType: "license",
-    accessGrantedAt: new Date().toISOString(),
-    errorMessage: null,
-  };
-}
 
 // Wacht tot de auth-status bekend is (signed-in / signed-out / error), zodat
 // de lokale cache pas geladen wordt als we weten wié er is ingelogd — nodig
