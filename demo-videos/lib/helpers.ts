@@ -101,3 +101,56 @@ export async function press(page: Page, key: string): Promise<void> {
 export async function rest(page: Page): Promise<void> {
   await moveTo(page, 960, 620);
 }
+
+// ── Toets-badge ─────────────────────────────────────────────────────────────
+export async function keychip(page: Page, label: string): Promise<void> {
+  await page.evaluate(
+    (l) => (window as unknown as { __demoKey: (s: string) => void }).__demoKey(l),
+    label
+  );
+}
+
+// Flits de shortcut-badge en voer de toetsaanslag uit.
+export async function pressKey(
+  page: Page,
+  key: string,
+  label: string
+): Promise<void> {
+  await keychip(page, label);
+  await page.waitForTimeout(260);
+  await page.keyboard.press(key);
+}
+
+// ── Inzoomen (nadruk op kleine knoppen) ─────────────────────────────────────
+async function zoomAt(page: Page, x: number, y: number, scale: number): Promise<void> {
+  await page.evaluate(
+    ([zx, zy, s]) =>
+      (window as unknown as { __demoZoom: (a: number, b: number, c: number) => void }).__demoZoom(
+        zx as number,
+        zy as number,
+        s as number
+      ),
+    [x, y, scale] as const
+  );
+}
+
+// Zoom in op het midden van een element (verwacht huidige schaal = 1, dus altijd
+// paren met zoomOut). Beweegt eerst de cursor erheen voor een natuurlijke focus.
+export async function zoomToSel(page: Page, selector: string, scale = 1.5): Promise<void> {
+  const { x, y } = await centerOf(page, selector);
+  await moveTo(page, x, y);
+  await page.waitForTimeout(140);
+  await zoomAt(page, x, y, scale);
+  await page.waitForTimeout(620); // wacht op de zoom-transition
+}
+
+// Zoom in op een willekeurig punt (viewport-coördinaten).
+export async function zoomToPoint(page: Page, x: number, y: number, scale = 1.5): Promise<void> {
+  await zoomAt(page, x, y, scale);
+  await page.waitForTimeout(620);
+}
+
+export async function zoomOut(page: Page): Promise<void> {
+  await zoomAt(page, 960, 540, 1);
+  await page.waitForTimeout(620);
+}
