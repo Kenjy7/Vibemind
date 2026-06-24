@@ -1621,6 +1621,24 @@ button {
   font-size: 12px;
 }
 
+/* Bundels: zien er als skill-kaarten uit maar accent-getint, met een
+   linkerrand zodat ze visueel als "pakket" leesbaar zijn. */
+.bundle {
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-left: 3px solid var(--accent);
+}
+.bundle:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.bundle__meta {
+  margin-top: 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
 /* MODAL */
 .modal-backdrop {
   position: fixed;

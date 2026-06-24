@@ -30,6 +30,26 @@ export interface PanePreset {
   description?: string;
 }
 
+// Vaste tag-vocabulaire voor het filteren/bladeren van de skill-catalogus.
+// Cross-cutting: één skill draagt meestal 2–4 tags (een primair domein +
+// doorsnijdende rollen). Zie SKILLS.md voor de tag → skill-index.
+export const SKILL_TAGS = [
+  "app", // productbreed: architectuur, SaaS-fundament, PRD, business
+  "frontend", // UI, UX, design, styling, responsive, motion, a11y, forms
+  "backend", // server, API, integraties, queues, webhooks, e-mail
+  "database", // schema, queries, migraties, Supabase/Postgres, RLS, cache
+  "security", // beveiliging, auth, tenant-isolatie, GDPR/privacy, LLM-safety
+  "testing", // tests, QA, evals, debug-verificatie
+  "devops", // deploy, observability, incident, cost, feature-flags
+  "ai", // LLM, agents, RAG, MCP, prompt-engineering
+  "growth", // onboarding/activatie, analytics, conversie
+  "content", // copy, SEO/AEO, docs, i18n
+  "quality", // review, audit, refactor, performance, craft
+  "workflow", // proces: plannen, prompten, shippen, debuggen, postmortem
+] as const;
+
+export type SkillTag = (typeof SKILL_TAGS)[number];
+
 export interface Skill {
   id: string;
   name: string;
@@ -37,6 +57,37 @@ export interface Skill {
   body: string;
   category: string;
   badge?: string;
+  // Optioneel zodat door gebruikers aangemaakte skills (zonder tags) blijven
+  // typechecken; alle gebundelde DEFAULT_SKILLS dragen wél tags.
+  tags?: SkillTag[];
+}
+
+// Hoe een bundel z'n member-skills uitvoert.
+// - "conductor": bouw één samengestelde prompt en inject die in ÉÉN pane;
+//   Claude Code waaiert intern parallel uit met subagents en levert één
+//   geconsolideerd rapport. Goedkoper, en de v0-default.
+// - "parallel": spawn één pane per member-skill (N Claude-sessies naast
+//   elkaar), plus een afsluitende synthese. Visueler, duurder; fase 2.
+export type BundleMode = "conductor" | "parallel";
+
+// Een bundel groepeert bestaande skills tot één klikbare "doe-alles"-actie
+// (bv. "Pre-launch" of "Beveiliging"), terwijl elke skill los bruikbaar
+// blijft. Bundels staan los van het Skill-type: een bundel BEZIT geen body,
+// hij VERWIJST naar member-skills via hun id. Zie src/lib/bundles.ts +
+// BUNDLES.md voor het runtime-ontwerp.
+export interface Bundle {
+  id: string; // "bundle-prelaunch"
+  name: string; // "Pre-launch"
+  description: string; // NL — wanneer inzetten
+  badge?: string; // "LAUNCH"
+  tags?: SkillTag[]; // voor filteren/bladeren, net als skills
+  mode: BundleMode;
+  // Member-skills in uitvoeringsvolgorde (vibe-* ids uit DEFAULT_SKILLS).
+  skillIds: string[];
+  // Optionele dirigent-skill wiens body de run leidt (bv. vibe-golive voor
+  // Pre-launch, vibe-ultraguard voor de review-bundel). Staat normaal óók in
+  // skillIds; de prompt-builder zet 'm vooraan als kader.
+  conductorSkillId?: string;
 }
 
 export type TaskStatus = "todo" | "doing" | "review" | "done";

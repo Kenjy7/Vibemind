@@ -4,6 +4,7 @@ import { useDraggable } from "@dnd-kit/core";
 import { useStore } from "../store";
 import type { Skill } from "../types";
 import { SkillEditor } from "./SkillEditor";
+import { BundlesSection } from "./BundlesPanel";
 import { useConfirm } from "./ConfirmModal";
 
 interface SkillCardProps {
@@ -128,9 +129,10 @@ export function SkillsPanel() {
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="skills-panel__hint">
-        Drag a skill onto a terminal to inject the prompt.
+        Drag a skill or bundle onto a terminal to inject the prompt.
       </div>
       <div className="skills-panel__list">
+        {query.trim() === "" && <BundlesSection />}
         {grouped.map(([category, items]) => (
           <div key={category} className="skills-group">
             <div className="skills-group__label">{category.toUpperCase()}</div>

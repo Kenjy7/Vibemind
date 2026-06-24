@@ -50,7 +50,8 @@ import { startFileDropListener } from "./lib/fileDrop";
 import { clearPaneBuffer } from "./lib/paneBuffer";
 import { notifyPaneReady } from "./lib/notify";
 import { registerFsRoots } from "./lib/fs";
-import type { Skill, Task, TaskStatus } from "./types";
+import type { Bundle, Skill, Task, TaskStatus } from "./types";
+import { buildBundlePrompt } from "./lib/bundles";
 
 // Onboarding-status per gebruiker, zodat een nieuwe gebruiker op dezelfde
 // machine zijn eigen eerste-keer-flow krijgt.
@@ -386,6 +387,7 @@ export default function App() {
     const data = active.data.current as
       | { kind?: "skill"; skill?: Skill }
       | { kind?: "task"; task?: Task }
+      | { kind?: "bundle"; bundle?: Bundle }
       | undefined;
 
     if (overId.startsWith("pane:")) {
@@ -396,6 +398,15 @@ export default function App() {
         // doesn't treat our own drop as a new MCP assignment.
         useStore.getState().markTaskInjected(data.task.id, paneId);
         useStore.getState().assignTaskToPane(data.task.id, paneId);
+        return;
+      }
+      if (data?.kind === "bundle" && "bundle" in data && data.bundle) {
+        // Stel de conductor-prompt samen uit de LIVE skills (incl. edits) en
+        // inject 'm in deze pane; Claude Code waaiert daarna parallel uit.
+        injectSkill(
+          paneId,
+          buildBundlePrompt(data.bundle, useStore.getState().skills)
+        );
         return;
       }
       if (data?.kind === "skill" && "skill" in data && data.skill) {
