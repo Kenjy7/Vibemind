@@ -39,6 +39,7 @@ export interface Bundle {
   mode: BundleMode;
   skillIds: string[];      // member-skills (vibe-* ids), in volgorde
   conductorSkillId?: string; // optionele dirigent-skill (leidt de run)
+  runNote?: string;        // overschrijft "waaier parallel uit" (zie §4)
 }
 ```
 
@@ -62,6 +63,13 @@ definities staan in `src/lib/bundles.ts` als `DEFAULT_BUNDLES` (zelfde patroon a
 Die tekst gaat via `injectSkill(paneId, prompt)` in één pane. Claude Code doet de
 parallelle fan-out zélf met zijn Task/subagent-tools — dat is de "300 agents"-ervaring,
 maar gecontroleerd en in één rapport samengevat.
+
+**Volgorde-bundels (`runNote`).** Niet elke bundel is een waaier. "Feature end-to-end"
+is een *pipeline* (plannen → wachten op go → bouwen → pas dán reviewen) en
+"Incident & nazorg" ook (stabiliseren → diagnose → monitoring → postmortem). Zulke
+bundels zetten `runNote`, en `buildBundlePrompt` vervangt daarmee de standaard
+parallel-instructie in de header. De rest van de prompt (kader, lenzen, synthese)
+blijft identiek.
 
 - **Voordeel:** simpel, één sessie, hergebruikt de bestaande injectie-primitive 1-op-1.
 - **Kost:** de prompt is groot. Pre-launch ≈ **60k tekens (~15k tokens)** — de som van 9
@@ -101,43 +109,49 @@ Definitie (`src/lib/bundles.ts`):
 
 ## 6. De andere pakketten (allemaal in `bundles.ts`)
 
-| Bundel | Conductor | Members | Tags |
-|---|---|---|---|
-| **Pre-launch** `LAUNCH` | VibeGoLive | 9 | app, security, devops |
-| **Beveiliging** `SECURITY` | VibeBeveiliging | 7 | security |
-| **Code-review (diep)** `REVIEW` | VibeUltraguard | 5 | quality, testing, security |
-| **Webdesign & UX** `FRONTEND` | VibeUI | 6 | frontend |
-| **Database** `DATA` | VibeSchema | 4 | database |
-| **Testen & QA** `TESTING` | VibeTesten | 4 | testing |
-| **Groei & vindbaarheid** `GROWTH` | VibeSEO | 5 | growth, content |
+| Bundel | Conductor | Members | ~tokens | Wanneer |
+|---|---|---|---|---|
+| **Pre-launch** `LAUNCH` | VibeGoLive | 10 | ~18k | vlak vóór een launch of eerste betalende klant |
+| **Beveiliging** `SECURITY` | VibeBeveiliging | 7 | ~13k | security-pas, "is dit veilig genoeg" |
+| **Code-review (diep)** `REVIEW` | VibeUltraguard | 6 | ~13k | vóór een belangrijke merge |
+| **Webdesign & UX** `FRONTEND` | VibeUI | 6 | ~11k | vóór design-handoff of oplevering |
+| **Database** `DATA` | VibeSchema | 4 | ~6k | vóór een migratie op productie |
+| **Testen & QA** `TESTING` | VibeTesten | 4 | ~7k | vóór je shipt of na een hardnekkige bug |
+| **Groei & vindbaarheid** `GROWTH` | VibeSEO | 5 | ~15k | vóór/vlak na launch, om gevonden te worden |
+| **Klantsite opleveren** `WEBSITE` | VibeOplevering | 8 | ~20k | klantwebsite live zetten + factureren (Juke) |
+| **Website-relaunch** `RELAUNCH` | VibeRelaunch | 5 | ~12k | bestaande site vervangen zonder verkeersverlies |
+| **Feature end-to-end** `FEATURE` | VibeArchitect | 7 | ~12k | begin van een niet-triviale feature (pipeline) |
+| **Betalen & factureren** `BILLING` | VibeSaaS | 5 | ~9k | vóór de eerste euro, of bij foute facturen |
+| **AI-features** `AI` | VibeLLMVeiligheid | 6 | ~9k | elke AI-feature die klantdata of geld raakt |
+| **Snelheid & kosten** `SPEED` | VibePrestatie | 6 | ~10k | trage app of hard groeiende factuur |
+| **Incident & nazorg** `INCIDENT` | VibeIncident | 4 | ~6k | tijdens/vlak na een storing (pipeline) |
 
 Domein-bundels zijn in essentie "draai alles met tag X", maar **gecureerd** (bv. de
 Beveiliging-bundel laat de AI-security-skills weg tenzij je AI hebt). De synthese-stap
 slaat bovendien niet-toepasbare lenzen expliciet over.
 
-## 7. UI-integratie (nog te bouwen — v0-scope)
+## 7. UI-integratie (gebouwd)
 
-Minimale, additieve inbouw (raakt bestaande skills niet):
+1. **Bundels-strook** bovenaan `SkillsPanel.tsx` via `BundlesSection` in
+   `src/components/BundlesPanel.tsx`, gevoed door `DEFAULT_BUNDLES`.
+2. **Draggen** van een bundel-kaart op een pane → tak `data?.kind === "bundle"` in
+   `handleDragEnd` (`src/App.tsx`) → `injectSkill(paneId, buildBundlePrompt(bundle, skills))`.
+   De prompt wordt gebouwd uit de **live** skills uit de store, dus jouw edits tellen mee.
+3. **Kosten-hint** op elke kaart: "N lenzen · ~Xk tokens", berekend uit de member-bodies.
+4. **Zoeken** filtert bundels mee op naam, badge en omschrijving (voorheen verdwenen de
+   hele strook zodra je iets typte).
 
-1. **Bundels-strook** boven of naast `SkillsPanel.tsx` — een rij bundel-kaarten
-   (naam + badge + member-telling), gevoed door `DEFAULT_BUNDLES`.
-2. **Draggen** een bundel-kaart op een pane → in `handleDragEnd` (`App.tsx:382`) een tak
-   `data?.kind === "bundle"` → `injectSkill(paneId, buildBundlePrompt(bundle))`.
-   (Eén nieuwe `kind`, hergebruikt de bestaande injectie — kleinste haak.)
-3. **Klik** op een bundel-kaart → spawn een verse pane in de actieve workspace en run hem
-   daarin, zodat je niet eerst een pane hoeft te slepen.
-4. **Kosten-hint** op de kaart: toon vooraf "± N lenzen / ~Xk tokens" zodat opt-in geen
-   verrassing op de factuur is.
-
-Geen wijziging nodig aan `store/persist.ts` zolang bundels statische defaults zijn.
-Custom bundels (gebruiker stelt eigen pakket samen uit tags/skills) = latere uitbreiding;
-dan krijgt `Bundle` een persist-laag zoals skills (`BUNDLES_VERSION` staat al klaar).
+Geen wijziging nodig aan `store/persist.ts` zolang bundels statische defaults zijn: nieuwe
+bundels landen bij de volgende app-build vanzelf. Custom bundels (zelf samenstellen uit
+tags/skills) = latere uitbreiding; dan krijgt `Bundle` een persist-laag zoals skills
+(`BUNDLES_VERSION` staat klaar, nu op 2).
 
 ## 8. Wat nu klaar is vs. te doen
 
-- **Klaar (data + logica):** `Bundle`-type, `DEFAULT_BUNDLES` (7 pakketten),
-  `getBundleSkills()` en `buildBundlePrompt()` in `src/lib/bundles.ts`. Gevalideerd: alle
-  member-ids bestaan, conductors kloppen.
-- **Te bouwen (UI):** de bundel-strook + de `kind: "bundle"`-tak in `handleDragEnd` +
-  klik-om-te-spawnen + kosten-hint. ~kleine, geïsoleerde frontend-klus.
+- **Klaar:** `Bundle`-type (incl. `runNote`), `DEFAULT_BUNDLES` (14 pakketten),
+  `getBundleSkills()` + `buildBundlePrompt()`, en de volledige UI-haak (strook, drag,
+  kosten-hint, zoeken). Gevalideerd door `node scripts/gen-skills-doc.mjs`: alle member-ids
+  bestaan en elke conductor staat in z'n eigen `skillIds`.
+- **Te doen:** klik-om-te-spawnen (bundel klikken → verse pane + run) — vraagt pty-ready
+  timing, daarom nog niet gebouwd.
 - **Later:** parallel-modus (fase 2), custom/gebruiker-bundels met persist.

@@ -29,8 +29,8 @@ Ultraguard burns more tokens than VibeReview. If the diff is < 30 LOC of obvious
 Establish exactly what you're reviewing **before** any lens fires.
 
 - If a PR number was given: use the PR diff + title + body + commit list as the scope.
-- Otherwise: the working-tree diff (\\\`git diff HEAD\\\` + untracked files, excluding lockfiles, build artefacts, generated code).
-- If the tree is clean: review the latest commit (\\\`git show HEAD\\\`).
+- Otherwise: the working-tree diff (\`git diff HEAD\` + untracked files, excluding lockfiles, build artefacts, generated code).
+- If the tree is clean: review the latest commit (\`git show HEAD\`).
 - If none of the above applies: ask once, then stop.
 
 Reject the run early when:
@@ -46,30 +46,33 @@ For every meaningful unit touched, write a one-paragraph note:
 
 Until you can state the invariants the code is supposed to uphold, you cannot tell when they break. This is the cheapest five minutes of the review. Also collect:
 
-- All \\\`CLAUDE.md\\\` / \\\`AGENTS.md\\\` / project-convention files in the modified paths (walk up to repo root).
-- \\\`git log -20\\\` on touched paths — note reverts, hotfixes, "fix regression" commits.
+- All \`CLAUDE.md\` / \`AGENTS.md\` / project-convention files in the modified paths (walk up to repo root).
+- \`git log -20\` on touched paths — note reverts, hotfixes, "fix regression" commits.
 - Detected stack (language, framework, test runner, deploy target).
 
 ## Phase 2 — Seven specialist lenses
 
 Run all seven lenses against the same diff. Each produces a list of findings; each finding states **file:line + what + reachable evidence**. No vibes-only findings, no "consider refactoring" without a named risk.
 
+**Fan out in parallel.** If you have a subagent/Task tool, spawn one agent per lens in a single batch and give it Phase 0's scope + Phase 1's context note verbatim, so every lens reads the same diff. Each agent returns raw findings only (file:line + what + evidence) — no scoring, no prose. You do Phase 3-5 yourself on the merged set. Without a subagent tool, run the lenses sequentially in the order below and say so in one line.
+
 ### Lens 1 — BUG HUNTER (correctness)
 
 - Silent regressions in unchanged callers of changed functions.
 - Edge cases: empty, null, zero, max int, negative, unicode, very long, concurrent, off-by-one.
-- Error paths that swallow context (\\\`catch { return null }\\\`, ignored Promise rejections, bare \\\`except\\\`).
-- Race conditions, ordering assumptions, missing locks, TOCTOU between \\\`exists()\\\` and \\\`open()\\\` (use \\\`O_CREAT|O_EXCL\\\` or atomic rename).
+- Error paths that swallow context (\`catch { return null }\`, ignored Promise rejections, bare \`except\`).
+- Race conditions, ordering assumptions, missing locks, TOCTOU between \`exists()\` and \`open()\` (use \`O_CREAT|O_EXCL\` or atomic rename).
 - No-op updates (setting field to current value, write storms).
 - Redundant state (client mirrors server truth → drift).
 - Stringly-typed status/role/event-name that should be an enum or branded type.
-- Async hazards: missed \\\`await\\\`, fire-and-forget Promises, \\\`await\\\`-in-loop where \\\`Promise.all\\\` works, \\\`Promise.all\\\` on dependent steps.
+- Async hazards: missed \`await\`, fire-and-forget Promises, \`await\`-in-loop where \`Promise.all\` works, \`Promise.all\` on dependent steps.
 - Language-specific snags:
-  - **TS/JS** — \\\`any\\\` vs \\\`unknown\\\`, \\\`==\\\` vs \\\`===\\\`, \\\`parseInt\\\` without radix, closure-stale-loop-var, \\\`this\\\` lost in callback.
-  - **Python** — mutable default args, bare \\\`except\\\`, class-level mutable attrs, \\\`is\\\` vs \\\`==\\\` on non-singletons.
-  - **Go** — ignored errors via \\\`_\\\`, goroutine without exit, \\\`defer\\\` in loop, loop-var capture pre-1.22, \\\`%v\\\` vs \\\`%w\\\` breaking \\\`errors.Is\\\`.
-  - **Rust** — \\\`unwrap()\\\` in prod paths, \\\`Mutex\\\` held across \\\`.await\\\`, \\\`unsafe\\\` without \\\`SAFETY:\\\` comment.
-  - **React** — hook in conditional, \\\`useEffect\\\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client APIs.
+  - **TS/JS** — \`any\` vs \`unknown\`, \`==\` vs \`===\`, \`parseInt\` without radix, closure-stale-loop-var, \`this\` lost in callback.
+  - **Python** — mutable default args, bare \`except\`, class-level mutable attrs, \`is\` vs \`==\` on non-singletons.
+  - **Go** — ignored errors via \`_\`, goroutine without exit, \`defer\` in loop, loop-var capture pre-1.22, \`%v\` vs \`%w\` breaking \`errors.Is\`.
+  - **Rust** — \`unwrap()\` in prod paths, \`Mutex\` held across \`.await\`, \`unsafe\` without \`SAFETY:\` comment.
+  - **React** — hook in conditional, \`useEffect\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client APIs.
+  - **Next.js App Router** (only if \`app/\` + \`next\` exist) — mutation without \`revalidatePath\`/\`revalidateTag\` (stale UI after write), a \`fetch\`/route handler silently cached when it must be fresh, \`cookies()\`/\`headers()\`/\`params\` used without \`await\` on 15+, server-only module imported into a \`"use client"\` tree, redirect thrown inside \`try/catch\` (Next signals via a thrown error — the catch eats it). Depth: VibeNext.
 
 Skip what a linter or typechecker catches. CI runs those separately.
 
@@ -77,11 +80,12 @@ Skip what a linter or typechecker catches. CI runs those separately.
 
 - **Auth & session** — argon2id/bcrypt only, login rate-limit + no enumeration, session rotation on login + logout, JWT alg pinned + aud+iss+exp validated, OAuth state + PKCE + redirect_uri allowlist.
 - **Authorization** — resource-level checks (not just "is authenticated"), IDOR per object, tenant ID from session not request, mass-assignment allowlist.
-- **Injection** — parameterised SQL only, no \\\`shell=True\\\`/\\\`eval\\\` on user input, path realpath + allowlist, SSRF blocks RFC1918 + 169.254.169.254 + DNS rebinding, XSS contextual encoding, SSTI avoided, XXE disabled, no \\\`pickle\\\`/Java/PHP deserialise on untrusted input, prototype pollution patched.
+- **Injection** — parameterised SQL only, no \`shell=True\`/\`eval\` on user input, path realpath + allowlist, SSRF blocks RFC1918 + 169.254.169.254 + DNS rebinding, XSS contextual encoding, SSTI avoided, XXE disabled, no \`pickle\`/Java/PHP deserialise on untrusted input, prototype pollution patched.
 - **Path & files** — extension allowlist + magic-byte verify + size cap, stored outside webroot with random name, ZIP slip + symlink + TOCTOU guarded, SVG sanitised or rasterised.
-- **Secrets** — any 20+ char random-looking string in non-test code is a hit. \\\`.env\\\` content, API keys, private keys, JWT signing keys, DB passwords.
-- **Crypto misuse** — MD5/SHA1 for security, ECB mode, fixed IVs, missing salts, \\\`Math.random()\\\` for tokens, JWT \\\`none\\\` algorithm, signature verification disabled, plain HTTP for tokens.
+- **Secrets** — any 20+ char random-looking string in non-test code is a hit. \`.env\` content, API keys, private keys, JWT signing keys, DB passwords.
+- **Crypto misuse** — MD5/SHA1 for security, ECB mode, fixed IVs, missing salts, \`Math.random()\` for tokens, JWT \`none\` algorithm, signature verification disabled, plain HTTP for tokens.
 - **Trust boundaries** — every user input → DB/shell/HTML/eval must pass through validation. Auth middleware on every new route. Webhooks must verify HMAC + check timestamp + idempotency key.
+- **Server actions / RPC endpoints** — every \`"use server"\` function (and every tRPC/route-handler mutation) is a public POST endpoint: anyone can call it with any arguments, whatever the UI shows. It must re-check session + role + resource ownership and validate its own arguments, in the function body — a check in the calling component or in \`middleware.ts\` does not protect it. Missing ownership check here = IDOR (CWE-639).
 - **Output** — error responses leak stack traces / paths / SQL? Logs include PII / tokens / secrets? Response headers set (CSP, X-Frame-Options, Referrer-Policy, HSTS)?
 - **LLM-specific** (if applicable) — prompt-injection delimiting, output-validation before tool dispatch, cost cap + max turns, sandbox for code execution, destructive tools gated by confirmation.
 
@@ -89,7 +93,7 @@ Each security finding includes a **CWE id** when one applies and a **severity**:
 
 ### Lens 3 — CONVENTIONS (CLAUDE.md + project rules)
 
-Read every collected \\\`CLAUDE.md\\\` and project-convention file. For each rule that applies to **code** (not Claude's process):
+Read every collected \`CLAUDE.md\` and project-convention file. For each rule that applies to **code** (not Claude's process):
 
 - Quote the rule verbatim.
 - Point at the diff line that violates it.
@@ -97,9 +101,9 @@ Read every collected \\\`CLAUDE.md\\\` and project-convention file. For each rul
 
 Also check:
 - Naming conventions (camelCase vs snake_case enforcement).
-- Forbidden patterns ("no \\\`any\\\`", "no console.log in prod", "no \\\`as any\\\` casts").
+- Forbidden patterns ("no \`any\`", "no console.log in prod", "no \`as any\` casts").
 - Required patterns ("all routes need rate limiting", "all money is integer minor units").
-- File-organisation rules ("hooks in \\\`/hooks\\\`", "no cross-feature imports").
+- File-organisation rules ("hooks in \`/hooks\`", "no cross-feature imports").
 
 Skip rules that govern Claude's behaviour ("ask before X") — those aren't code violations.
 
@@ -107,33 +111,33 @@ Skip rules that govern Claude's behaviour ("ask before X") — those aren't code
 
 For each modified hunk:
 
-- \\\`git blame\\\` the surrounding 10 lines. Who wrote it, when, why (commit message).
-- \\\`git log -p <file>\\\` — read the last 5 changes to this file.
+- \`git blame\` the surrounding 10 lines. Who wrote it, when, why (commit message).
+- \`git log -p <file>\` — read the last 5 changes to this file.
 - Look for: lines being **re-broken** (recently fixed, now undone), patterns the previous author was working around (revert risk), TODOs/FIXMEs the diff should have addressed.
-- For PRs: use \\\`gh pr list --search "<file>" --state merged\\\` to find past discussions on these lines. Apply any unresolved feedback.
+- For PRs: use \`gh pr list --search "<file>" --state merged\` to find past discussions on these lines. Apply any unresolved feedback.
 
-Flag specifically: **"this change reintroduces commit \\\`<sha>\\\` from <date>"** when applicable. Those are the highest-value findings.
+Flag specifically: **"this change reintroduces commit \`<sha>\` from <date>"** when applicable. Those are the highest-value findings.
 
 ### Lens 5 — PERFORMANCE (only flag when measurable)
 
 - Algorithmic complexity: nested loops on growable inputs, O(n²) where O(n log n) exists, repeated work that could be cached.
 - N+1 queries (DB or HTTP), unbounded fetches, missing pagination.
 - Memory: event listeners without removal, growing maps/caches without eviction, retained closures, unclosed file/DB handles.
-- Frontend: missing memoisation where work is clearly expensive, large objects in React state, unstable inline objects/functions passed to memoised children, LCP image with \\\`loading="lazy"\\\`, single Suspense covering whole page.
-- Backend: sync I/O inside \\\`async\\\`, fs sync in server handlers, blocking calls on event loop, missing index on filter/sort/join column the diff introduces.
+- Frontend: missing memoisation where work is clearly expensive, large objects in React state, unstable inline objects/functions passed to memoised children, LCP image with \`loading="lazy"\`, single Suspense covering whole page.
+- Backend: sync I/O inside \`async\`, fs sync in server handlers, blocking calls on event loop, missing index on filter/sort/join column the diff introduces.
 - Bundle: new large client deps, polyfills shipping for already-supported targets.
 
 Don't golf micro-optimisations. Don't flag perf in code that runs once at startup with small N. State the **expected impact** (e.g. "p95 latency on /api/orders will roughly double when a tenant has > 200 orders").
 
 ### Lens 6 — TYPE SAFETY (skip if untyped project)
 
-- New \\\`any\\\`, \\\`unknown\\\` without narrowing, \\\`as\\\` casts that bypass guards.
-- Unsafe non-null assertions (\\\`!\\\`) where null is reachable.
-- Type-narrowing actually broken (e.g. \\\`typeof x === 'object'\\\` not excluding null/array).
+- New \`any\`, \`unknown\` without narrowing, \`as\` casts that bypass guards.
+- Unsafe non-null assertions (\`!\`) where null is reachable.
+- Type-narrowing actually broken (e.g. \`typeof x === 'object'\` not excluding null/array).
 - Discriminated unions where one case is unhandled (no exhaustiveness check).
 - Public APIs missing return types where they matter.
-- \\\`Object.keys\\\` / \\\`for...in\\\` patterns that lose type info silently.
-- \\\`Record<string, T>\\\` where a specific keyed type exists.
+- \`Object.keys\` / \`for...in\` patterns that lose type info silently.
+- \`Record<string, T>\` where a specific keyed type exists.
 
 ### Lens 7 — TESTS (coverage of new behaviour)
 
@@ -187,9 +191,9 @@ If zero findings clear threshold: **"Clean op de gecheckte assen. Geen blockers 
 
 The confidence scorer must reject these patterns:
 
-- Pattern looks suspicious but the file is \\\`test/\\\`, \\\`spec/\\\`, \\\`mock/\\\`, \\\`fixture/\\\`, or \\\`example/\\\` and the issue is contained to that scope.
-- Allegedly missing null check that the type system already proves impossible (\\\`strictNullChecks\\\` on, type is \\\`T\\\` not \\\`T | null\\\`).
-- "Hardcoded secret" that is a documented placeholder: \\\`example.com\\\`, \\\`xxx\\\`, \\\`<TOKEN>\\\`, \\\`process.env.X ?? "dev-default"\\\`.
+- Pattern looks suspicious but the file is \`test/\`, \`spec/\`, \`mock/\`, \`fixture/\`, or \`example/\` and the issue is contained to that scope.
+- Allegedly missing null check that the type system already proves impossible (\`strictNullChecks\` on, type is \`T\` not \`T | null\`).
+- "Hardcoded secret" that is a documented placeholder: \`example.com\`, \`xxx\`, \`<TOKEN>\`, \`process.env.X ?? "dev-default"\`.
 - Race condition in strictly single-threaded code (Node main thread without workers).
 - "Sensitive data in logs" gated by a debug flag that's off in prod.
 - Performance issue in code that runs once at startup with bounded small input.
@@ -256,15 +260,15 @@ For each trust boundary, name the STRIDE threat it must resist (Spoofing / Tampe
 - Extension allowlist + magic bytes + size cap; stored outside webroot with random name; ZIP slip + symlink + TOCTOU guarded.
 
 ### TOCTOU & races (CWE-367 / CWE-362)
-- File: \\\`exists()\\\` then \\\`open()\\\` is a race. Use \\\`O_CREAT|O_EXCL\\\` or atomic rename. POSIX and Windows both.
-- Business logic: double-spend, coupon reuse, concurrent privilege grant. Need \\\`SELECT … FOR UPDATE\\\` or version columns with optimistic CAS.
+- File: \`exists()\` then \`open()\` is a race. Use \`O_CREAT|O_EXCL\` or atomic rename. POSIX and Windows both.
+- Business logic: double-spend, coupon reuse, concurrent privilege grant. Need \`SELECT … FOR UPDATE\` or version columns with optimistic CAS.
 - HTTP/2 single-packet attack tolerance: server must serialize verify→commit per request even under <1ms-arrival concurrent requests (CVE-2024-50379 Tomcat pattern).
 
 ### Cryptography (protocol level, not just algorithm choice)
-- Base: no hand-rolled crypto; no MD5/SHA1/DES/ECB; \\\`crypto.randomBytes\\\` for tokens; unique IV per encryption; constant-time compare; TLS 1.2+.
+- Base: no hand-rolled crypto; no MD5/SHA1/DES/ECB; \`crypto.randomBytes\` for tokens; unique IV per encryption; constant-time compare; TLS 1.2+.
 - **JOSE / JWT alg confusion**: RS256 → HS256 with public key used as HMAC secret. python-jose CVE-2024-33663 family. Pin alg, reject "none", validate alg against the key's type.
-- **JWE PBES2 DoS** (billion-hashes): cap PBES2 \\\`p2c\\\` iteration count when accepting key-wrapped tokens.
-- **kid path traversal**: \\\`kid\\\` parameter used as filename → arbitrary file read. Validate as opaque ID against an allowlist.
+- **JWE PBES2 DoS** (billion-hashes): cap PBES2 \`p2c\` iteration count when accepting key-wrapped tokens.
+- **kid path traversal**: \`kid\` parameter used as filename → arbitrary file read. Validate as opaque ID against an allowlist.
 - **Signed URL bypass**: HMAC truncation, parameter-order assumptions, expiry-as-query-string mutability, lack of canonical form. Test by reordering and re-signing.
 - **TLS pinning**: where you pin, ensure rotation path exists; pin to SPKI not certificate.
 
@@ -275,10 +279,10 @@ For each trust boundary, name the STRIDE threat it must resist (Spoofing / Tampe
 - Lockfile committed; audit clean for High+ CVEs; pinned deps; new deps sanity-checked; no untrusted postinstall.
 - **Dependency confusion**: any internal package name also published to public registry with a higher version. Audit private-registry overrides (CWE-1357).
 - **Typosquatting heuristics**: new deps with >10 chars + dashes + freshly published are higher risk (~71% of malicious packages fit this profile).
-- **Lifecycle scripts**: new deps with \\\`postinstall\\\` / \\\`preinstall\\\` → flag. Consider \\\`npm config set ignore-scripts true\\\` + explicit allowlist.
+- **Lifecycle scripts**: new deps with \`postinstall\` / \`preinstall\` → flag. Consider \`npm config set ignore-scripts true\` + explicit allowlist.
 - **Worm-style behavior** (Shai-Hulud pattern): packages that pull additional code at install or read CI secrets and self-propagate.
 - **Provenance**: prefer Sigstore signed builds / SLSA level 3+. Verify in CI.
-- **Pinning**: use \\\`overrides\\\` / \\\`resolutions\\\` for transitive pinning; lockfile-integrity check in CI.
+- **Pinning**: use \`overrides\` / \`resolutions\` for transitive pinning; lockfile-integrity check in CI.
 
 ### API surface
 - Rate limit per IP + account; CORS allowlist not "*" with credentials; webhook HMAC + replay protection; GraphQL depth limits; introspection off in prod.
@@ -317,16 +321,16 @@ For each trust boundary, name the STRIDE threat it must resist (Spoofing / Tampe
 - **AML.T0053 plugin compromise / T0054 tool invocation abuse / T0057 MCP server compromise** — see MCP section. CWE-1039.
 
 ### Infrastructure: Kubernetes, IaC, containers
-- **K8s**: privileged pods, hostPath / hostPID / hostNetwork, CAP_SYS_ADMIN, missing seccomp/AppArmor, \\\`automountServiceAccountToken: true\\\` by default, missing NetworkPolicy, runC CVE-2024-21626 escape pattern, RBAC cluster-admin to a ServiceAccount, \\\`create pods → token steal → lateral\\\` chain. CWE-269/CWE-732/CWE-250.
+- **K8s**: privileged pods, hostPath / hostPID / hostNetwork, CAP_SYS_ADMIN, missing seccomp/AppArmor, \`automountServiceAccountToken: true\` by default, missing NetworkPolicy, runC CVE-2024-21626 escape pattern, RBAC cluster-admin to a ServiceAccount, \`create pods → token steal → lateral\` chain. CWE-269/CWE-732/CWE-250.
 - **Container**: non-root user; pinned image digest, not floating tag; minimal base; no docker socket mount; readonly root filesystem; resource limits set.
-- **Terraform / IaC**: \\\`local-exec\\\` / \\\`remote-exec\\\` with user-interpolated input = shell injection (CWE-78). Unencrypted \\\`terraform.tfstate\\\` in S3/blob. Hardcoded secrets in \\\`.tf\\\`. Drift not detected. Missing OPA/Sentinel policy-as-code gates.
-- **Cloud**: no public S3/GCS buckets; 0.0.0.0/0 only when justified; IMDSv2-only on EC2; no IAM roles with \\\`*:*\\\` policies.
-- **CI/CD**: pinned action SHAs (not tags), no \\\`pull_request_target\\\` with untrusted checkout, secret access scoped per job, OIDC over long-lived keys where supported.
+- **Terraform / IaC**: \`local-exec\` / \`remote-exec\` with user-interpolated input = shell injection (CWE-78). Unencrypted \`terraform.tfstate\` in S3/blob. Hardcoded secrets in \`.tf\`. Drift not detected. Missing OPA/Sentinel policy-as-code gates.
+- **Cloud**: no public S3/GCS buckets; 0.0.0.0/0 only when justified; IMDSv2-only on EC2; no IAM roles with \`*:*\` policies.
+- **CI/CD**: pinned action SHAs (not tags), no \`pull_request_target\` with untrusted checkout, secret access scoped per job, OIDC over long-lived keys where supported.
 
 ### Smart contracts (only if changed in diff)
 - Reentrancy (CWE-841) on external calls before state updates.
 - Oracle manipulation: trust source + freshness check.
-- Unchecked external calls; integer rounding / precision loss; signature replay across chains; missing \\\`nonReentrant\\\` modifiers; unbounded loop on user-controlled length.
+- Unchecked external calls; integer rounding / precision loss; signature replay across chains; missing \`nonReentrant\` modifiers; unbounded loop on user-controlled length.
 
 ## Per-finding output
 
@@ -399,42 +403,42 @@ Tag every comment. The tag tells the author whether to act.
 ### Logic & flow
 - Silent regressions in unchanged callers of changed functions.
 - Edge cases tests don't cover (empty, null, zero, max, concurrent, off-by-one).
-- Error paths swallowing context (\\\`catch { return null }\\\`, ignored Promise rejections).
+- Error paths swallowing context (\`catch { return null }\`, ignored Promise rejections).
 - Race conditions, ordering assumptions, missing locks.
-- TOCTOU: gap between \\\`exists()\\\` → \\\`open()\\\` allows substitution. Use \\\`O_CREAT|O_EXCL\\\` or atomic rename.
+- TOCTOU: gap between \`exists()\` → \`open()\` allows substitution. Use \`O_CREAT|O_EXCL\` or atomic rename.
 - No-op updates: setting a field to its current value (waste + trigger storms).
 - Redundant state: client state that duplicates server truth (drift inevitable).
 - Stringly-typed: magic strings for status/role/event-name that should be enums or branded types — typos fail silently.
 
 ### Tests & contracts
-- Tests that would pass with \\\`return null\\\` for the impl. If the test doesn't fail on a broken implementation, it isn't testing.
+- Tests that would pass with \`return null\` for the impl. If the test doesn't fail on a broken implementation, it isn't testing.
 - Mutation-test mentally: replace the function body with a no-op; does the suite still pass?
 - API contract changes hidden in implementation changes.
 - Comments lying about what the code now does.
 
 ### Async & types
 - Missed awaits, fire-and-forget Promises, unhandled rejections.
-- \\\`await\\\`-in-loop where \\\`Promise.all\\\` would do — and the reverse (\\\`Promise.all\\\` on dependent steps).
+- \`await\`-in-loop where \`Promise.all\` would do — and the reverse (\`Promise.all\` on dependent steps).
 - Type narrowing bugs: code claims X but runtime is X | null | undefined.
 
 ### Language-specific snags
-- **TS/JS**: \\\`any\\\` vs \\\`unknown\\\` + guards; \\\`==\\\` vs \\\`===\\\`; \\\`parseInt\\\` without radix; mutation during iteration; closure-stale-loop-var; \\\`this\\\` lost in callback.
-- **Python**: mutable default args, bare \\\`except\\\`, class-level mutable attrs, \\\`is\\\` vs \\\`==\\\` for non-singletons.
-- **Go**: ignored errors via \\\`_\\\`, goroutine with no exit path, \\\`defer\\\` in a loop, loop-var capture pre-1.22, \\\`%v\\\` vs \\\`%w\\\` in \\\`Errorf\\\` breaking \\\`errors.Is\\\`.
-- **Rust**: \\\`unwrap()\\\` in prod, \\\`Mutex\\\` held across \\\`.await\\\`, missing \\\`SAFETY:\\\` comment on \\\`unsafe\\\`.
-- **React**: hook in conditional, \\\`useEffect\\\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client-only APIs (only if a Next.js/RSC surface exists — a Vite/Tauri SPA has none, don't flag it there), unstable inline objects/fns passed to memoized children.
+- **TS/JS**: \`any\` vs \`unknown\` + guards; \`==\` vs \`===\`; \`parseInt\` without radix; mutation during iteration; closure-stale-loop-var; \`this\` lost in callback.
+- **Python**: mutable default args, bare \`except\`, class-level mutable attrs, \`is\` vs \`==\` for non-singletons.
+- **Go**: ignored errors via \`_\`, goroutine with no exit path, \`defer\` in a loop, loop-var capture pre-1.22, \`%v\` vs \`%w\` in \`Errorf\` breaking \`errors.Is\`.
+- **Rust**: \`unwrap()\` in prod, \`Mutex\` held across \`.await\`, missing \`SAFETY:\` comment on \`unsafe\`.
+- **React**: hook in conditional, \`useEffect\` for derived state, component-inside-component remount, array index as key on reorderable lists, RSC using client-only APIs (only if a Next.js/RSC surface exists — a Vite/Tauri SPA has none, don't flag it there), unstable inline objects/fns passed to memoized children.
 
 ### Drift & duplication
 - Copy-paste drift: one of N parallel places not updated.
-- **Reuse audit**: before approving any new helper (\\\`debounce\\\`, \\\`formatDate\\\`, \\\`slugify\\\`, path builder), grep the repo. If it exists, point the author at it.
+- **Reuse audit**: before approving any new helper (\`debounce\`, \`formatDate\`, \`slugify\`, path builder), grep the repo. If it exists, point the author at it.
 - **Parameter sprawl**: ≥ 4 positional params → propose an options object / dataclass / typed config.
 - **Leaky abstractions**: returning ORM rows, raw API responses, file handles across module boundaries. Caller forced to know storage layer.
 
 ### Frontend specifics (don't duplicate VibeUI/A11y/Prestatie)
 - Unstable inline objects/functions passed to memoized children.
-- LCP image with \\\`loading="lazy"\\\`.
+- LCP image with \`loading="lazy"\`.
 - Single Suspense boundary covering whole page (slow blocks fast).
-- \\\`useOptimistic\\\` on critical ops (payments) — silent failure risk.
+- \`useOptimistic\` on critical ops (payments) — silent failure risk.
 
 ### Database review (Supabase / Postgres — your stack)
 - New table/column read from the client without an enabling RLS policy = data leak (check the migration ran enable row level security). See VibeMultiTenant.
@@ -444,7 +448,8 @@ Tag every comment. The tag tells the author whether to act.
 - Transaction scope: too wide (blocks others) or missing for a multi-write (partial-failure corruption).
 - Migration that locks a large table (see VibeSchema).
 
-### Stack-specific (Stripe / Tauri)
+### Stack-specific (Next.js App Router / Stripe / Tauri)
+- Next.js (only when \`app/\` + \`next\` exist): a new \`"use server"\` action without its own session + ownership check — it is a public POST endpoint, not a private function, and the UI never protects it. A mutation without \`revalidatePath\`/\`revalidateTag\` (user writes, then sees stale data). \`await\` missing on \`cookies()\`/\`headers()\`/\`params\`/\`searchParams\` (async since 15). A secret read in a module that a \`"use client"\` file imports — it ships to the browser; only \`NEXT_PUBLIC_*\` belongs there. \`redirect()\` or \`notFound()\` inside \`try/catch\` — both work by throwing, so the catch swallows the navigation. Depth: VibeNext.
 - Stripe: webhook handler not verifying the signature (forgeable); fulfillment in the client/success-redirect instead of the webhook (a closed tab loses the entitlement); non-idempotent handler (Stripe retries → double-grant). See VibeWebhook.
 - Money in floats/euros instead of integer cents.
 - Tauri: a #[command] taking client-supplied paths/SQL without validation — the IPC boundary is a trust boundary like HTTP. Secrets (Stripe secret key, Supabase service_role) bundled into the webview ship to the user — they must live only server-side / in an Edge Function.
@@ -583,14 +588,14 @@ Scope guard: perf only. Correctness bugs go to VibeReview, naming/structure to V
 
 ## Frontend smells
 
-- **Render churn** — components re-rendering on every parent update. Inline \\\`{}\\\` / \\\`[]\\\` / \\\`() => ...\\\` passed to memoized children. Move to \\\`useMemo\\\` / \\\`useCallback\\\` or hoist outside.
+- **Render churn** — components re-rendering on every parent update. Inline \`{}\` / \`[]\` / \`() => ...\` passed to memoized children. Move to \`useMemo\` / \`useCallback\` or hoist outside.
 - **useEffect with missing deps** OR with object/array deps recreated each render → infinite loop or stale closures.
 - **Context churn** — one provider value that changes often, wrapping the whole tree. Split into stable vs changing contexts.
-- **Lists without stable keys** — \\\`key={index}\\\` on reorderable lists causes wasted DOM diffs.
+- **Lists without stable keys** — \`key={index}\` on reorderable lists causes wasted DOM diffs.
 - **Main-thread work** — JSON.parse > 1MB, regex compiled in a loop, big array sort on every render. Web Worker or move off the render path.
-- **Heavy imports** — full lodash (\\\`import _ from 'lodash'\\\`), moment.js (use date-fns or Temporal), full icon set. Tree-shake or replace.
-- **LCP image lazy-loaded by accident** — \\\`loading="lazy"\\\` on the hero kills LCP. Hero gets \\\`fetchpriority="high"\\\` + preload, not lazy.
-- **Fonts without \\\`font-display: swap\\\`** + \\\`size-adjust\\\` — invisible text during load + layout shift.
+- **Heavy imports** — full lodash (\`import _ from 'lodash'\`), moment.js (use date-fns or Temporal), full icon set. Tree-shake or replace.
+- **LCP image lazy-loaded by accident** — \`loading="lazy"\` on the hero kills LCP. Hero gets \`fetchpriority="high"\` + preload, not lazy.
+- **Fonts without \`font-display: swap\`** + \`size-adjust\` — invisible text during load + layout shift.
 - **Layout-thrashing** — read DOM, mutate DOM, read DOM in a loop. Batch reads, then batch writes.
 - **No route-level code splitting** — heavy route bundled into the app shell.
 - **Tauri IPC cost** — data crossing invoke() is JSON-serialized on both sides; moving MBs per interaction is a hidden main-thread cost. Stream, paginate, or use Tauri channels / raw responses.
@@ -601,12 +606,12 @@ Scope guard: perf only. Correctness bugs go to VibeReview, naming/structure to V
 
 ## Backend smells
 
-- **N+1 queries** — nested loops firing one query per item. Replace with single \\\`WHERE id IN (...)\\\` or JOIN. Detection: enable query logger in dev, look for repeated queries.
-- **Missing index** — \\\`EXPLAIN ANALYZE\\\` showing sequential scan on a table > 10k rows. Add index on the filtered/sorted/joined column.
+- **N+1 queries** — nested loops firing one query per item. Replace with single \`WHERE id IN (...)\` or JOIN. Detection: enable query logger in dev, look for repeated queries.
+- **Missing index** — \`EXPLAIN ANALYZE\` showing sequential scan on a table > 10k rows. Add index on the filtered/sorted/joined column.
 - **Unbounded list endpoints** — no LIMIT, no cursor. Will be fine until it isn't.
-- **Awaiting in a for-loop** where \\\`Promise.all\\\` would parallelize independent work.
+- **Awaiting in a for-loop** where \`Promise.all\` would parallelize independent work.
 - **Promise.all on dependent steps** — first depends on second, but you ran them in parallel. Either wrong or hides a hidden assumption.
-- **Sync I/O in a request path** — \\\`readFileSync\\\`, sync hashing of large payload. Push to async.
+- **Sync I/O in a request path** — \`readFileSync\`, sync hashing of large payload. Push to async.
 - **Lock held across an external call** — pessimistic DB lock taken before a third-party API call. Network blip → all writes blocked.
 - **Cache absent where same call happens N times per request** — memoize per-request.
 - **Connection exhaustion (Supabase/serverless)** — per-invocation connections blow past Postgres' ~100-connection limit. Fix is the Supabase pooler (Supavisor, transaction mode port 6543), NOT a core-count formula. For a classic long-lived server, size the pool to the DB's real limit.
@@ -618,22 +623,22 @@ Scope guard: perf only. Correctness bugs go to VibeReview, naming/structure to V
 - **EXPLAIN ANALYZE** (Postgres / MySQL) for query plans.
 - **Chrome DevTools Performance panel** for main-thread flame charts.
 - **React DevTools Profiler** for component re-render counts.
-- **\\\`web-vitals\\\` library** to log real-user CWV.
+- **\`web-vitals\` library** to log real-user CWV.
 - **Lighthouse** (mobile, desktop, simulated 3G) for synthetic CWV.
 - **Bundle analyzer** (vite-plugin-visualizer, source-map-explorer, Statoscope) for bundle audit.
-- **\\\`pprof\\\` / \\\`py-spy\\\` / \\\`async-profiler\\\`** for backend flame graphs.
-- **\\\`autocannon\\\` / \\\`k6\\\` / \\\`wrk\\\`** for load testing endpoints.
+- **\`pprof\` / \`py-spy\` / \`async-profiler\`** for backend flame graphs.
+- **\`autocannon\` / \`k6\` / \`wrk\`** for load testing endpoints.
 
 ## Image optimization (the largest LCP lever on most pages)
 
 Images are usually 60-80% of page weight. Cheap to fix, big impact.
 
-- **Modern format** — AVIF (best compression, ~50% smaller than JPEG at equal quality) → WebP (universal support) → fallback JPEG/PNG. Use \\\`<picture>\\\` with multiple \\\`<source type>\\\`.
-- **Responsive sizes** — \\\`srcset\\\` + \\\`sizes\\\` so the browser picks the right resolution. Generate 3-4 widths (e.g. 480 / 800 / 1200 / 1600). \\\`next/image\\\`, \\\`@astrojs/image\\\`, \\\`unpic\\\` automate this.
-- **LCP image: NEVER \\\`loading="lazy"\\\`** — the hero image is the LCP candidate. Use \\\`fetchpriority="high"\\\` instead.
-- **Below-the-fold images: \\\`loading="lazy"\\\`** + \\\`decoding="async"\\\`.
-- **Aspect ratio set in CSS** (\\\`aspect-ratio\\\` or width+height attrs) to prevent CLS during load.
-- **Compression**: target Quality 80 for JPEG, 75 for AVIF/WebP. Run through \\\`sharp\\\`, \\\`squoosh\\\`, or a CDN (Cloudinary, Imgix, Cloudflare Images, Vercel Image Optimization).
+- **Modern format** — AVIF (best compression, ~50% smaller than JPEG at equal quality) → WebP (universal support) → fallback JPEG/PNG. Use \`<picture>\` with multiple \`<source type>\`.
+- **Responsive sizes** — \`srcset\` + \`sizes\` so the browser picks the right resolution. Generate 3-4 widths (e.g. 480 / 800 / 1200 / 1600). \`next/image\`, \`@astrojs/image\`, \`unpic\` automate this.
+- **LCP image: NEVER \`loading="lazy"\`** — the hero image is the LCP candidate. Use \`fetchpriority="high"\` instead.
+- **Below-the-fold images: \`loading="lazy"\`** + \`decoding="async"\`.
+- **Aspect ratio set in CSS** (\`aspect-ratio\` or width+height attrs) to prevent CLS during load.
+- **Compression**: target Quality 80 for JPEG, 75 for AVIF/WebP. Run through \`sharp\`, \`squoosh\`, or a CDN (Cloudinary, Imgix, Cloudflare Images, Vercel Image Optimization).
 - **Don't ship the hero PNG**. Photographic content → JPEG/WebP/AVIF. PNG only when transparency or pixel-perfect line-art needed.
 
 ## Backend latency targets (network-aware)
@@ -664,7 +669,7 @@ End with one line: SHIP / OPTIMIZE-FIRST / BLOCK + the worst hot-path cost ident
     badge: "TESTING",
     body: `Write or fix tests for the changed code. A test exists to prove behavior, not to flatter coverage. If the test wouldn't fail on a broken implementation, it's noise — delete or rewrite.
 
-Scope guard: this skill WRITES and fixes tests. Judging whether an existing PR's tests prove the changed behavior is VibeReview's test lens; the full pre-merge audit is VibeUltraguard. If the code is untestable as written (hard-wired \\\`Date.now()\\\`, real network inside the unit under test), introduce the seam first and say so — don't write a flaky test around it.
+Scope guard: this skill WRITES and fixes tests. Judging whether an existing PR's tests prove the changed behavior is VibeReview's test lens; the full pre-merge audit is VibeUltraguard. If the code is untestable as written (hard-wired \`Date.now()\`, real network inside the unit under test), introduce the seam first and say so — don't write a flaky test around it.
 
 ## Testing Trophy (cost vs confidence — current canon for a React app)
 
@@ -685,13 +690,13 @@ The pure pyramid over-weights brittle unit tests for UI. Reaching for e2e to cov
 
 ## AAA structure (Arrange / Act / Assert)
 
-- **Arrange** — visible in the test body, not buried in a deep \\\`beforeEach\\\` chain. The reader should see the setup.
+- **Arrange** — visible in the test body, not buried in a deep \`beforeEach\` chain. The reader should see the setup.
 - **Act** — a single call. If you need multiple acts, you have multiple tests.
 - **Assert** — one concept per test. "Updates email AND sends confirmation AND logs audit" = three tests.
 
 ## Mutation testing (mental, on every test you write)
 
-Replace the function body with \\\`return null\\\` (or \\\`return undefined\\\`, or no-op for void functions). Does the test still pass?
+Replace the function body with \`return null\` (or \`return undefined\`, or no-op for void functions). Does the test still pass?
 - If yes → the test asserts nothing. Rewrite or delete.
 - If no → the test is doing its job.
 
@@ -710,8 +715,8 @@ Don't test third-party libraries, types the compiler already proves, trivial pas
 ## Property-based testing (where invariants exist)
 
 Use **fast-check** (JS/TS) / **Hypothesis** (Python) / **proptest** (Rust) for invariants over generated inputs:
-- Round-trip: \\\`parse(serialize(x)) === x\\\` for all valid x.
-- Idempotence: \\\`f(f(x)) === f(x)\\\` for normalization functions.
+- Round-trip: \`parse(serialize(x)) === x\` for all valid x.
+- Idempotence: \`f(f(x)) === f(x)\` for normalization functions.
 - Commutativity / associativity for mathy code.
 
 Property tests find boundary cases you wouldn't think to enumerate. Entry API fc.assert(fc.property(...)) (runs inside Jest/Vitest); fast-check auto-SHRINKS a failure to the minimal reproducing input (what makes a counterexample actionable) and ships model-based testing (fc.commands) for stateful systems.
@@ -730,8 +735,8 @@ Describe the BEHAVIOR, not the function:
 - **Don't mock what you can run for real.** Real DB (postgres in a container, sqlite in memory) > mocked DB. Real HTTP via msw > stubbed return values.
 - **Don't snapshot-test logic.** Snapshots are fine for stable, deterministic, non-business output (markdown rendering, syntax highlighting). They're catastrophic for logic — they record bugs and call them passes.
 - **Each test isolates** — no shared mutable fixture between tests. State leaks cause flakes.
-- **Async tests await every promise.** No fire-and-forget. \\\`expect(asyncFn()).resolves.toBe(...)\\\` requires return.
-- **Inject time and randomness** — never test against \\\`Date.now()\\\` or \\\`Math.random()\\\` directly. Pass a clock; pass a seed. Tests that work today and fail in January are not tests.
+- **Async tests await every promise.** No fire-and-forget. \`expect(asyncFn()).resolves.toBe(...)\` requires return.
+- **Inject time and randomness** — never test against \`Date.now()\` or \`Math.random()\` directly. Pass a clock; pass a seed. Tests that work today and fail in January are not tests.
 
 ## Stack-specific test rules
 
@@ -744,20 +749,20 @@ Reporting tests pass without running them is the worst failure for an unattended
 
 ## E2E specifics (Playwright / Cypress)
 
-- **Test from the user's perspective** — query by visible labels and roles (\\\`getByRole('button', { name: 'Save' })\\\`), not by CSS selectors or test ids unless unavoidable.
+- **Test from the user's perspective** — query by visible labels and roles (\`getByRole('button', { name: 'Save' })\`), not by CSS selectors or test ids unless unavoidable.
 - **One user narrative per test** — signup → activate → first action. Don't chain unrelated narratives.
 - **Reset state between tests.** Don't rely on a previous test's effects.
 - **Network isolation** — mock external services (Stripe webhook, third-party APIs) at the boundary, not at the test.
 
 ## Flaky tests
 
-- **Never just \\\`.skip\\\`** silently. Add a TODO with the cause and an issue link, or fix immediately.
-- **Common causes**: shared state, timing assumptions (\\\`setTimeout\\\` instead of event-driven waits), order dependency, real network.
+- **Never just \`.skip\`** silently. Add a TODO with the cause and an issue link, or fix immediately.
+- **Common causes**: shared state, timing assumptions (\`setTimeout\` instead of event-driven waits), order dependency, real network.
 - **Quarantine** flaky tests in a separate run to keep main CI green, but track them and fix within sprint.
 
 ## Output
 
-Per public behavior, list which of the four coverage targets (golden / boundary / error / unexpected) is now covered and by which test (file + test name). Include the exact command to run them and the expected pass output: \\\`pnpm test path/to/file.test.ts\\\` → "X tests passed in Y ms" — actually run it first (closing gate above).
+Per public behavior, list which of the four coverage targets (golden / boundary / error / unexpected) is now covered and by which test (file + test name). Include the exact command to run them and the expected pass output: \`pnpm test path/to/file.test.ts\` → "X tests passed in Y ms" — actually run it first (closing gate above).
 
 End with one line: COVERED / GAPS-REMAIN / BLOCKED, plus the run command and the single riskiest behavior still untested.`,
   },
@@ -776,28 +781,28 @@ Scope guard: this documents code for developers. Product specs are VibePRD, user
 ## For each public function / component / route
 
 - **One-line purpose** (what it does, not how). Reader should know if this is the thing they need without reading the body.
-- **Arguments**: type + meaning + default + units where applicable (\\\`duration_ms\\\`, not \\\`duration\\\`).
+- **Arguments**: type + meaning + default + units where applicable (\`duration_ms\`, not \`duration\`).
 - **Return shape** and possible failure modes (what does it throw / reject / return on error?).
-- **One realistic example**, **copy-pasteable**, with actual input values (not \\\`foo\\\` / \\\`bar\\\`).
+- **One realistic example**, **copy-pasteable**, with actual input values (not \`foo\` / \`bar\`).
 - **One footgun** — the surprising thing. When does this NOT work as expected? Empty input? Concurrent calls? Timezone-sensitive? Side effects (cache writes, log emissions, metrics)?
 
 ## TSDoc / JSDoc conventions (TypeScript)
 
-- TSDoc syntax (\\\`@param\\\`, \\\`@returns\\\`, \\\`@throws\\\`, \\\`@example\\\`, \\\`@deprecated\\\`, \\\`@see\\\`). Editor tooling reads it.
+- TSDoc syntax (\`@param\`, \`@returns\`, \`@throws\`, \`@example\`, \`@deprecated\`, \`@see\`). Editor tooling reads it.
 - Don't restate the type signature — TS already shows it. Describe what it MEANS, not what it IS.
-- \\\`@deprecated since v2.3, use newApi() instead — sunset 2026-12-01\\\` with concrete dates.
-- \\\`@throws\\\` for every uncaught error path the caller should handle.
-- Generate API reference site with **TypeDoc** for libraries; \\\`typedoc --plugin typedoc-plugin-markdown\\\` produces markdown for repo-hosted docs.
+- \`@deprecated since v2.3, use newApi() instead — sunset 2026-12-01\` with concrete dates.
+- \`@throws\` for every uncaught error path the caller should handle.
+- Generate API reference site with **TypeDoc** for libraries; \`typedoc --plugin typedoc-plugin-markdown\` produces markdown for repo-hosted docs.
 
 ## Comments policy: WHY, not WHAT
 
 - Default: no comments. Names should carry the meaning.
 - Add a comment ONLY when:
-  - A hidden constraint (\\\`// Stripe rate-limits at 100 rps; batch to stay under\\\`).
-  - A subtle invariant (\\\`// Order matters: must verify signature before parsing body\\\`).
-  - A workaround for a specific bug or library quirk (\\\`// Workaround for https://github.com/foo/bar/issues/1234\\\`).
-  - Behavior that would surprise a reader (\\\`// Returns null when X, throws when Y — intentional asymmetry\\\`).
-- NEVER restate WHAT (\\\`// increment counter\\\` over \\\`counter++\\\`).
+  - A hidden constraint (\`// Stripe rate-limits at 100 rps; batch to stay under\`).
+  - A subtle invariant (\`// Order matters: must verify signature before parsing body\`).
+  - A workaround for a specific bug or library quirk (\`// Workaround for https://github.com/foo/bar/issues/1234\`).
+  - Behavior that would surprise a reader (\`// Returns null when X, throws when Y — intentional asymmetry\`).
+- NEVER restate WHAT (\`// increment counter\` over \`counter++\`).
 - NEVER reference the current PR / ticket / temporary state — that rots. Belongs in commit message and PR description, not in code.
 - A comment that lies about what the code does is the worst kind. Either fix the comment or fix the code.
 
@@ -807,7 +812,7 @@ Readers bail fast. Put the most-asked questions first.
 
 1. **What is this?** — One sentence. The problem it solves.
 2. **30-second elevator pitch** — A short paragraph or three bullets. What you get, what you don't.
-3. **Quick start** — \\\`pnpm install\\\` / \\\`pnpm dev\\\` / first-run command. Smallest path to "works on my machine".
+3. **Quick start** — \`pnpm install\` / \`pnpm dev\` / first-run command. Smallest path to "works on my machine".
 4. **Required env vars** with example values and where to get them.
 5. **Common tasks** — code snippets for the 5 things people actually do.
 6. **Configuration** — if non-trivial.
@@ -840,28 +845,28 @@ For significant or irreversible decisions, write an ADR. Format (Michael Nygard'
     ## Alternatives considered
     What we did NOT pick, and why.
 
-Stored in \\\`docs/adr/NNNN-decision-title.md\\\`, numbered sequentially. Immutable after \\\`Accepted\\\` — to change a decision, write a new ADR that supersedes the old.
+Stored in \`docs/adr/NNNN-decision-title.md\`, numbered sequentially. Immutable after \`Accepted\` — to change a decision, write a new ADR that supersedes the old.
 
 ## Diagrams
 
 Embed Mermaid in markdown — Git-friendly, GitHub renders inline:
 
-    \\\`\\\`\\\`mermaid
+    \`\`\`mermaid
     sequenceDiagram
       User->>API: POST /orders
       API->>Stripe: PaymentIntent
       Stripe-->>API: requires_action
       API-->>User: 3DS challenge URL
-    \\\`\\\`\\\`
+    \`\`\`
 
 Better than ASCII art (parseable), better than .png (versionable). For C4 models, use the **C4-PlantUML** extension or **Structurizr DSL**.
 
 ## OpenAPI for REST APIs
 
-- Generate spec from code annotations (\\\`@openapi/typespec/zod-to-openapi\\\`) — never maintain by hand.
-- Host as **Swagger UI** or **Redoc** at \\\`/docs\\\`.
+- Generate spec from code annotations (\`@openapi/typespec/zod-to-openapi\`) — never maintain by hand.
+- Host as **Swagger UI** or **Redoc** at \`/docs\`.
 - Include examples for every request + response.
-- Validate spec in CI (\\\`spectral\\\`).
+- Validate spec in CI (\`spectral\`).
 
 ## Code comments to flag for removal
 
@@ -885,7 +890,7 @@ End with one line: DOCUMENTED / PARTIAL / STALE-DOCS-FOUND, plus files touched, 
       "Pre-flight prompt-herschrijver: zet jouw vage, korte of Nederlandse brief om in een scherpe Engelse prompt, toont hem, en wacht op bevestiging vóór er werk start. Trigger als de brief écht ambigu is — ontbrekend publiek/lengte/format/succescriterium, gestapelde multi-part vragen ('en ook… en o ja…'), of een one-liner waarbij je zou moeten gokken. Sla over bij heldere instructies, chitchat, bevestigingen midden in een taak, kleine vervolg-tweaks en triviale feitvragen. De pauze voorkomt off-target werk, niet elke boodschap.",
     category: CAT.workflow,
     tags: ["ai", "workflow", "content"],
-    badge: "PROMPT",
+    badge: "COACH",
     body: `Before doing ANY substantive work, transform the user's raw input into a sharp, structured English prompt. Then pause, present it, and wait for confirmation. The pause is the entire point — do not skip it.
 
 Most quality loss in agentic work happens at the brief stage, not the execution stage. The user typed quickly, often in Dutch, often missing context (audience, length, format, deadline, constraints, success criteria). If you guess, you produce something plausible but off-target. The fix is a 5-second confirmation loop.
@@ -1007,13 +1012,24 @@ End state: a rewritten English prompt is on the record, the user has confirmed, 
     badge: "PLAN",
     body: `Before writing any code, produce an implementation plan I can react to. The pause to plan is the entire point — a 10-minute plan reliably saves an hour of wrong-direction work.
 
+## Step 0 — Read before you plan (never skip)
+
+A plan written without reading the codebase invents a second way to do something that already has one. Before the sections below:
+
+- Read \`CLAUDE.md\` / \`AGENTS.md\` / README in the repo root and in the folders you'll touch. Quote any rule that constrains this plan.
+- Find the nearest existing feature of the same shape (another route, another form, another table) and read it end to end. Your plan follows that pattern unless you state why it shouldn't.
+- Grep for the helpers you were about to write (validation schema, date/currency formatter, auth guard, query wrapper, mail template). Reuse beats writing.
+- Note the migration/test/deploy conventions actually in use (folder, naming, runner), not the ones you'd pick.
+
+Open the plan with one line: **"Pattern I'm following: <file> — <why it fits>."** If nothing comparable exists, say that instead; it's a signal the change is bigger than it looks.
+
 ## Mandatory sections (in this order)
 
 1. **Files** — list the files you'll touch and their current responsibility (one line each). Mark new files with [new]. If you can't name the files yet, you don't understand the change well enough to start.
 
 2. **Walking skeleton** — the smallest end-to-end slice that compiles, runs, and demonstrates the feature works. Usually the first commit. If you can't draw this, the architecture is too vague — go back and clarify.
 
-3. **Commit order** — the sequence after the skeleton. Each commit must leave \\\`main\\\` green (tests pass, app boots). Number them. The smallest-first rule beats clever sequencing.
+3. **Commit order** — the sequence after the skeleton. Each commit must leave \`main\` green (tests pass, app boots). Number them. The smallest-first rule beats clever sequencing.
 
 4. **Riskiest assumption** — name it explicitly and the cheapest probe to verify it FIRST. A 5-minute probe ("curl this endpoint", "open dev tools and check this", "read the lib's source for one function"), not a 2-day spike. If the probe fails, the plan changes — better now than after 3 days of coding.
 
@@ -1047,7 +1063,7 @@ For any change touching > 1% of users or carrying real risk, plan the rollout in
 3. **Ramp** (10% → 25% → 50% → 100%) — at least 24h per step on a non-emergency change; faster only if metrics flat.
 4. **Cleanup** — remove the flag within 2 weeks of 100%. Old branches are landmines.
 
-Flag naming: \\\`<type>_<area>_<verb>\\\` where type ∈ {release, experiment, ops, permission}. Set a sunset date in metadata; CI should fail when the date passes. No nested flags — 2^N states is impossible to test.
+Flag naming: \`<type>_<area>_<verb>\` where type ∈ {release, experiment, ops, permission}. Set a sunset date in metadata; CI should fail when the date passes. No nested flags — 2^N states is impossible to test.
 
 ## Refactor / migration planning
 
@@ -1244,7 +1260,7 @@ End Phase A with the PR URL. End Phase B with one line: SHIPPABLE / NEEDS-CONTEX
 **2. Observe.** Expected vs actual behavior, one line each. Include the version / commit where it manifested, the environment (browser, OS, locale), and any error traces.
 
 **3. Classify.** Three flavors, different playbooks:
-- **Regression** — worked before, broken now → \\\`git bisect\\\` is the right tool.
+- **Regression** — worked before, broken now → \`git bisect\` is the right tool.
 - **Latent** — always broken, just newly hit → narrow with logs / breakpoints; treat as a new bug.
 - **Spec defect** — spec was wrong, code is correct → escalate the spec, don't patch the code.
 
@@ -1256,7 +1272,7 @@ End Phase A with the PR URL. End Phase B with one line: SHIPPABLE / NEEDS-CONTEX
 
 Three probes in a row that move you nowhere = you are guessing. Stop and WIDEN INSTRUMENTATION instead (log the values at the suspected branch, add a span around the suspected operation). Instrumentation before guessing, always.
 
-For regressions, automate the bisect: \\\`git bisect start; git bisect bad HEAD; git bisect good <last-known-good>\\\`, then \\\`git bisect run ./repro.sh\\\` — the script exits 0 for good, 1 for bad, 125 to skip unbuildable commits. A 1000-commit range is ~10 automated runs; there is no excuse for eyeballing it. For latent bugs, binary-search the call/data path the same way: halve the candidate region with each probe until you hold a file:line range.
+For regressions, automate the bisect: \`git bisect start; git bisect bad HEAD; git bisect good <last-known-good>\`, then \`git bisect run ./repro.sh\` — the script exits 0 for good, 1 for bad, 125 to skip unbuildable commits. A 1000-commit range is ~10 automated runs; there is no excuse for eyeballing it. For latent bugs, binary-search the call/data path the same way: halve the candidate region with each probe until you hold a file:line range.
 
 **5. Diagnose with Five Whys.** Name the root cause in one sentence as file:line + the violated invariant. The cause, NOT the symptom:
 - Why does X happen? → Because Y. Why Y? → Because Z. Why Z? → Because of A (missing guard / silent default / unchecked invariant).
@@ -1268,7 +1284,7 @@ For regressions, automate the bisect: \\\`git bisect start; git bisect bad HEAD;
 
 ## Flaky tests (their own protocol)
 
-- Confirm flakiness with volume: run the single test 20–50x (\\\`go test -count=50\\\`, pytest-repeat, a shell loop around the runner with retries disabled). One green rerun proves nothing.
+- Confirm flakiness with volume: run the single test 20–50x (\`go test -count=50\`, pytest-repeat, a shell loop around the runner with retries disabled). One green rerun proves nothing.
 - The four usual suspects, in likelihood order: (1) shared state between tests — expose by running in random order; (2) time — freeze the clock, check timezone/DST boundaries and end-of-month dates; (3) real timers/network — a missing await, replace with fake timers; (4) parallelism — rerun single-worker; if serial passes, it's a test-isolation bug, not a logic bug.
 - Quarantining is allowed ONLY with a ticket + owner + the diagnosis so far attached. A skipped flaky test with no owner is a deleted test.
 
@@ -1333,14 +1349,14 @@ End with one line: DIAGNOSED / SYMPTOM-PATCHED / CANNOT-REPRODUCE, plus classifi
 
 - Steps small enough to run tests AFTER each step.
 - Commit between steps with a descriptive message ("extract validateEmail from signupHandler"). Atomic commits make rollback to any safe point trivial.
-- Mechanical renames/moves go through the language server (LSP rename) or a codemod (jscodeshift / ts-morph / OpenRewrite) — never project-wide find-and-replace, which hits comments, strings, and same-named strangers. The compiler, not grep, is the arbiter that every reference moved: \\\`tsc --noEmit\\\` clean.
+- Mechanical renames/moves go through the language server (LSP rename) or a codemod (jscodeshift / ts-morph / OpenRewrite) — never project-wide find-and-replace, which hits comments, strings, and same-named strangers. The compiler, not grep, is the arbiter that every reference moved: \`tsc --noEmit\` clean.
 - After each step: tests green, type check clean, linter clean. If any of those fail, STOP and resolve before continuing.
 - If a test's MEANING changes (not just its location), STOP and ask. That's a behavior change, not a refactor.
 
 ## Type-only refactors
 
-- \\\`tsc --noEmit\\\` clean before AND after.
-- No new \\\`any\\\` or \\\`as\\\` casts — those defeat the purpose.
+- \`tsc --noEmit\` clean before AND after.
+- No new \`any\` or \`as\` casts — those defeat the purpose.
 - Branded types, discriminated unions, narrowing improvements: yes. Loosening types: no.
 
 ## Common refactor smells that signal you're doing it wrong
@@ -1520,10 +1536,10 @@ End with one line: PUBLISHABLE / NEEDS-REWORK / BLOCKED — total action items, 
 ## Phase 1 — interaction walkthrough (highest priority)
 
 - **Keyboard-only navigation** reaches every interactive element in a sensible order. Tab through the page; if anything is unreachable or out of order, that's a finding.
-- **Visible focus indicator** on every interactive element — WCAG 2.4.11 (Focus Appearance, AA in 2.2): ≥ 3:1 contrast against adjacent colors, ≥ 2 CSS px thickness, not solely color-based. Use \\\`:focus-visible\\\` (keyboard-only) over \\\`:focus\\\` to avoid sticky focus on mouse click.
+- **Visible focus indicator** on every interactive element — WCAG 2.4.11 (Focus Appearance, AA in 2.2): ≥ 3:1 contrast against adjacent colors, ≥ 2 CSS px thickness, not solely color-based. Use \`:focus-visible\` (keyboard-only) over \`:focus\` to avoid sticky focus on mouse click.
 - **Focus management** — modals trap focus when open, restore focus on close, ESC closes. SPA route changes move focus to the new route's landmark.
 - **Every affordance does something real** — no fake buttons, dead links, "coming soon" tooltips on shipped UI.
-- **No hover-only affordances** — must work on touch. Tooltips have a tap or focus alternative; menus open on tap not hover. Gate hover effects behind \\\`@media (hover: hover)\\\` — see VibeResponsive Phase 9.
+- **No hover-only affordances** — must work on touch. Tooltips have a tap or focus alternative; menus open on tap not hover. Gate hover effects behind \`@media (hover: hover)\` — see VibeResponsive Phase 9.
 - **Dragging interactions** — WCAG 2.5.7 AA: every drag has a single-pointer alternative (button to move, keyboard arrows). Drag-only kanban breaks accessibility.
 
 ## Phase 2 — states & integrity
@@ -1531,20 +1547,20 @@ End with one line: PUBLISHABLE / NEEDS-REWORK / BLOCKED — total action items, 
 - **States**: loading + empty + error + happy — all four exist in the code, not just happy. Empty states are not dead ends — they show what's expected and offer the first action. Quote file:line of each missing state.
 - **Async actions** show a disabled-with-spinner state and re-enable on error. A button that stays disabled after a failed request is a dead end.
 - **Color contrast** — WCAG 1.4.3 AA: 4.5:1 body text, 3:1 large text and non-text UI. Verify, don't guess (DevTools color picker shows the ratio).
-- **Reduced motion** — \\\`@media (prefers-reduced-motion: reduce)\\\` replaces movement with fade or instant (depth: VibeAnimatie).
+- **Reduced motion** — \`@media (prefers-reduced-motion: reduce)\` replaces movement with fade or instant (depth: VibeAnimatie).
 - **Target size** — WCAG 2.5.8 AA: ≥ 24×24 CSS px (44×44 preferred — depth: VibeMobiel). Inline link in a sentence is exempt; standalone tap target is not.
 - **Layout smoke test only**: no horizontal scroll at 360px, nothing clipped at 1280px. Anything deeper (full width matrix, container queries, fluid type, image srcset) → run VibeResponsive, don't duplicate it here.
 - **Forms** auto-focus first field where appropriate; field mechanics (autocomplete, inputmode, validation timing) → VibeFormulieren.
 
 ## Phase 3 — modern CSS leverage (suggest ONLY when it deletes code or fixes a listed bug)
 
-- **\\\`:has()\\\`** for parent-based logic (\\\`.card:has(img)\\\`) — Baseline since late 2023; replaces JS class-toggling.
+- **\`:has()\`** for parent-based logic (\`.card:has(img)\`) — Baseline since late 2023; replaces JS class-toggling.
 - **Container queries** when a component carries viewport media queries but renders in multiple contexts — hand the finding to VibeResponsive.
-- **\\\`text-wrap: balance\\\`** for headings, **\\\`text-wrap: pretty\\\`** for body — orphan/widow control for free.
-- **\\\`color-mix()\\\` / OKLCH** for runtime color manipulation in design tokens.
-- **CSS nesting** (Baseline 2023) and **\\\`@scope\\\`** (newer — flag as progressive enhancement only).
-- **View Transitions**: \\\`document.startViewTransition()\\\` for same-document state changes (Chrome, Edge, Safari 18+); \\\`@view-transition { navigation: auto }\\\` for cross-document; \\\`view-transition-name\\\` for element morphs. Respect prefers-reduced-motion.
-- **React 19 forms** (if applicable): \\\`<form action={fn}>\\\`, \\\`useFormStatus()\\\`, \\\`useActionState()\\\`, \\\`useOptimistic()\\\` — replace hand-rolled pending/optimistic state.
+- **\`text-wrap: balance\`** for headings, **\`text-wrap: pretty\`** for body — orphan/widow control for free.
+- **\`color-mix()\` / OKLCH** for runtime color manipulation in design tokens.
+- **CSS nesting** (Baseline 2023) and **\`@scope\`** (newer — flag as progressive enhancement only).
+- **View Transitions**: \`document.startViewTransition()\` for same-document state changes (Chrome, Edge, Safari 18+); \`@view-transition { navigation: auto }\` for cross-document; \`view-transition-name\` for element morphs. Respect prefers-reduced-motion.
+- **React 19 forms** (if applicable): \`<form action={fn}>\`, \`useFormStatus()\`, \`useActionState()\`, \`useOptimistic()\` — replace hand-rolled pending/optimistic state.
 
 ## Phase 4 — smoke metrics
 
@@ -1577,13 +1593,13 @@ End with one line: SHIP / NEEDS WORK / BLOCK + one sentence on the worst issue +
 
 ## Foundation: tokens, not vibes
 
-- **All values from the token system** — no raw hex, no bare px for spacing, no inline \\\`rgba(0,0,0,0.x)\\\`. See VibeTokens for the architecture.
-- **Reference semantic tokens** in components (\\\`text-default\\\` / \\\`bg-surface-raised\\\`), not primitives (\\\`gray-700\\\`). The semantic layer is the API.
+- **All values from the token system** — no raw hex, no bare px for spacing, no inline \`rgba(0,0,0,0.x)\`. See VibeTokens for the architecture.
+- **Reference semantic tokens** in components (\`text-default\` / \`bg-surface-raised\`), not primitives (\`gray-700\`). The semantic layer is the API.
 
 ## Spacing
 
 - **4px or 8px grid** — pick one and stick to it. 8 is more common for desktop, 4 for dense data UIs.
-- **No one-off magic numbers** (\\\`padding: 13px\\\`). If the design needs 13, the spacing scale is wrong — fix the scale.
+- **No one-off magic numbers** (\`padding: 13px\`). If the design needs 13, the spacing scale is wrong — fix the scale.
 - **Section padding** scales: mobile 48 / tablet 80 / desktop 120. Luxury / editorial vibes go to 160-240.
 - **White space is content** — don't fill every region. Empty areas direct the eye.
 
@@ -1592,11 +1608,11 @@ End with one line: SHIP / NEEDS WORK / BLOCK + one sentence on the worst issue +
 - **Type scale ≤ 6 sizes total** (e.g. 12 / 14 / 16 / 18 / 24 / 32 / 48). More than 6 = no one will use them consistently.
 - **Modular scale** (e.g. 1.25 ratio) gives proportional steps; pick from major-second / minor-third / perfect-fourth.
 - **Line height proportional to size**: 1.5 for body (16-18px), 1.2-1.3 for display (32+).
-- **Line length 45-75 characters** for body. \\\`max-width: 65ch\\\` on prose containers.
-- **Tracking** — display fonts go slightly tight (\\\`letter-spacing: -0.02em\\\`), body is 0 or +0.005em on small sizes.
+- **Line length 45-75 characters** for body. \`max-width: 65ch\` on prose containers.
+- **Tracking** — display fonts go slightly tight (\`letter-spacing: -0.02em\`), body is 0 or +0.005em on small sizes.
 - **Italic only if the typeface has a true italic** — never synthesized; looks broken.
 - **Font weights** — list which you use (e.g. 400 / 500 / 700). Avoid loading 7 weights when you use 3.
-- **\\\`font-display: swap\\\` + \\\`size-adjust\\\`** to minimize CLS during font load.
+- **\`font-display: swap\` + \`size-adjust\`** to minimize CLS during font load.
 
 ## Color system
 
@@ -1616,17 +1632,17 @@ End with one line: SHIP / NEEDS WORK / BLOCK + one sentence on the worst issue +
 
 - **Layered consistently**: 4 steps (0 flat / 1 / 2 / 3). Each step has a defined shadow.
   - 0: flat / no shadow.
-  - 1: \\\`0 1px 2px rgba(0,0,0,.06)\\\` — cards, default surfaces.
-  - 2: \\\`0 4px 12px rgba(0,0,0,.08)\\\` — popovers, dropdowns.
-  - 3: \\\`0 16px 48px rgba(0,0,0,.12)\\\` — modals, dialogs.
-- **Brutalist vibes** use border-only (no shadow); **dark-tech** uses glow shadows (\\\`0 0 24px [accent]/30\\\`).
+  - 1: \`0 1px 2px rgba(0,0,0,.06)\` — cards, default surfaces.
+  - 2: \`0 4px 12px rgba(0,0,0,.08)\` — popovers, dropdowns.
+  - 3: \`0 16px 48px rgba(0,0,0,.12)\` — modals, dialogs.
+- **Brutalist vibes** use border-only (no shadow); **dark-tech** uses glow shadows (\`0 0 24px [accent]/30\`).
 - **Don't mix** shadow + heavy border on the same element — one or the other.
 
 ## Border radius
 
 - **Consistent scale** (e.g. 4 / 8 / 12 / 20 px + 9999 for pills).
 - **Default radius per vibe**: brutalist 0 / modern 8-12 / playful 20-28 / luxury 0-4.
-- **Concentric radii** — outer radius = inner radius + padding. \\\`border-radius: outer = inner + padding\\\`.
+- **Concentric radii** — outer radius = inner radius + padding. \`border-radius: outer = inner + padding\`.
 
 ## Iconography
 
@@ -1646,30 +1662,30 @@ Reference these for patterns; don't blindly clone — your product's voice is it
 
 ## Modern CSS techniques to leverage
 
-- **\\\`color-mix(in oklch, primary 80%, white)\\\`** — runtime tints without preprocessor.
-- **\\\`@container\\\`** queries — component responsive to its container, not viewport.
-- **\\\`text-wrap: balance\\\`** — visually balanced headings.
-- **\\\`text-wrap: pretty\\\`** — better paragraph wrapping.
-- **\\\`:has()\\\`** — parent-based styling.
-- **\\\`anchor-positioning\\\`** (newer, Chrome 125+) — tooltip / popover positioning without JS.
+- **\`color-mix(in oklch, primary 80%, white)\`** — runtime tints without preprocessor.
+- **\`@container\`** queries — component responsive to its container, not viewport.
+- **\`text-wrap: balance\`** — visually balanced headings.
+- **\`text-wrap: pretty\`** — better paragraph wrapping.
+- **\`:has()\`** — parent-based styling.
+- **\`anchor-positioning\`** (newer, Chrome 125+) — tooltip / popover positioning without JS.
 
 ## Glassmorphism caveat
 
-- **\\\`backdrop-filter\\\`** is expensive — significant paint cost on lower-end devices.
+- **\`backdrop-filter\`** is expensive — significant paint cost on lower-end devices.
 - **Accessibility risk** — translucent backgrounds reduce text contrast unpredictably; test in worst-case scrolled scenes.
 - **Style choice**, not a default — use for hero / decorative; not for utility surfaces.
 
 ## Touch + cursor states
 
-- **Hover** states only matter on cursor-capable devices — use \\\`@media (hover: hover)\\\` to gate them.
-- **\\\`:focus-visible\\\`** for keyboard-only focus; \\\`:focus\\\` is too aggressive for click-induced focus.
-- **\\\`:active\\\`** for the moment of press / click — gives tactile feedback.
-- **Disabled state visually distinct** — reduced opacity (0.4-0.6) + \\\`cursor: not-allowed\\\`. Don't rely on color alone.
+- **Hover** states only matter on cursor-capable devices — use \`@media (hover: hover)\` to gate them.
+- **\`:focus-visible\`** for keyboard-only focus; \`:focus\` is too aggressive for click-induced focus.
+- **\`:active\`** for the moment of press / click — gives tactile feedback.
+- **Disabled state visually distinct** — reduced opacity (0.4-0.6) + \`cursor: not-allowed\`. Don't rely on color alone.
 
 ## Anti-patterns to flag
 
 - **AI-slop signature**: Inter on white, lavender / purple gradient, rounded-2xl everywhere, glassmorphism on every card, generic SaaS hero with floating UI shots, "sparkle" icons.
-- **Bare \\\`rgba(0,0,0,0.x)\\\`** in components → semantic shadow token.
+- **Bare \`rgba(0,0,0,0.x)\`** in components → semantic shadow token.
 - **Stacked shadows** ("more shadow = more elevation") → one tuned shadow per step.
 - **Body text under 14px** on non-data-dense UI.
 - **Line length > 100ch** on prose — too long to read.
@@ -1684,7 +1700,7 @@ Bridge the design source of truth to code without manual copy:
 - **Tokens Studio for Figma** (free) exports design tokens as W3C-format JSON. Sync to a repo via the plugin's GitHub integration.
 - **Style Dictionary** transforms that JSON into CSS variables, Tailwind config, iOS Swift, Android XML — one source, many platforms.
 - **Figma Dev Mode** gives developers per-component CSS + measurements; pair with the **Code Connect** library so Dev Mode shows your actual component name and props (not auto-generated CSS).
-- Naming: design tokens use the same path as code (\\\`color.surface.raised\\\`, not \\\`grey-200\\\`). If Figma and code names diverge, the system breaks within a quarter.
+- Naming: design tokens use the same path as code (\`color.surface.raised\`, not \`grey-200\`). If Figma and code names diverge, the system breaks within a quarter.
 - Lock the rule: design-token changes ship in their own PR with a screenshot diff. No designer-merges-code without review.
 
 ## Dark-mode tooling (re-pick, never invert)
@@ -1694,8 +1710,8 @@ Inverted dark mode looks like a bug. Use real tools:
 - **Figma plugin "Color Contrast"** — checks WCAG AA per pair as you design.
 - **Stark** or **Polypane** for cross-mode QA — run the design through automated contrast + colorblind simulation.
 - **VS Code "Color Highlight" + "Contrast Ratio"** extensions for engineers tweaking tokens.
-- **\\\`prefers-color-scheme\\\`** + a manual toggle stored in localStorage. Never auto-switch without a user-visible setting.
-- Dark neutrals come from a **separate ramp** — typically warm-tinted to feel less clinical (e.g. \\\`#0E0E10\\\` not pure \\\`#000\\\`). Primary often desaturates 10-15% in dark to avoid retinal burn.
+- **\`prefers-color-scheme\`** + a manual toggle stored in localStorage. Never auto-switch without a user-visible setting.
+- Dark neutrals come from a **separate ramp** — typically warm-tinted to feel less clinical (e.g. \`#0E0E10\` not pure \`#000\`). Primary often desaturates 10-15% in dark to avoid retinal burn.
 
 ## Output
 
@@ -1735,37 +1751,37 @@ End with one line: POLISHED / NEEDS PASS / BLOCK + the highest-leverage fix (oft
 For non-trivial patterns (combobox, listbox, dialog, menu, treeview, tabs, accordion, carousel, disclosure, alert), follow the **W3C ARIA Authoring Practices Guide (w3.org/WAI/ARIA/apg/)**. Each pattern has a complete keyboard interaction spec — don't invent.
 
 Common patterns and their non-obvious rules:
-- **Dialog (modal)** — \\\`role="dialog"\\\` + \\\`aria-modal="true"\\\` + \\\`aria-labelledby\\\` pointing to title id. Focus trap when open. ESC closes. Focus returns to trigger on close. Body scroll locked.
-- **Combobox** — \\\`role="combobox"\\\` + \\\`aria-expanded\\\` + \\\`aria-controls\\\` pointing to listbox id + \\\`aria-activedescendant\\\` pointing to highlighted option (NOT \\\`focus\\\` — focus stays in the input).
-- **Listbox** (selectable list) — \\\`role="listbox"\\\` + option items with \\\`role="option"\\\` and \\\`aria-selected\\\`. Arrow keys navigate; Home/End jump; type-ahead.
-- **Menu** (action list) — different from listbox; \\\`role="menu"\\\` + \\\`role="menuitem"\\\`. Enter/Space activates. Submenus open on right arrow.
-- **Tabs** — \\\`role="tablist"\\\` / \\\`role="tab"\\\` (with \\\`aria-selected\\\`) / \\\`role="tabpanel"\\\` (with \\\`aria-labelledby\\\`). Manual vs automatic activation modes.
-- **Accordion / Disclosure** — \\\`<button aria-expanded>\\\` + \\\`aria-controls\\\` for the panel. \\\`role="region"\\\` on panel.
+- **Dialog (modal)** — \`role="dialog"\` + \`aria-modal="true"\` + \`aria-labelledby\` pointing to title id. Focus trap when open. ESC closes. Focus returns to trigger on close. Body scroll locked.
+- **Combobox** — \`role="combobox"\` + \`aria-expanded\` + \`aria-controls\` pointing to listbox id + \`aria-activedescendant\` pointing to highlighted option (NOT \`focus\` — focus stays in the input).
+- **Listbox** (selectable list) — \`role="listbox"\` + option items with \`role="option"\` and \`aria-selected\`. Arrow keys navigate; Home/End jump; type-ahead.
+- **Menu** (action list) — different from listbox; \`role="menu"\` + \`role="menuitem"\`. Enter/Space activates. Submenus open on right arrow.
+- **Tabs** — \`role="tablist"\` / \`role="tab"\` (with \`aria-selected\`) / \`role="tabpanel"\` (with \`aria-labelledby\`). Manual vs automatic activation modes.
+- **Accordion / Disclosure** — \`<button aria-expanded>\` + \`aria-controls\` for the panel. \`role="region"\` on panel.
 
 When unsure: check Radix / React Aria / Headless UI — they implement APG correctly.
 
 ## SPA focus management
 
-- **Route change** — move focus to the new route's main landmark (\\\`<h1>\\\` or \\\`<main tabindex="-1">\\\`). Announce the route with an \\\`aria-live\\\` region.
-- **Update page title** on route change (\\\`document.title = ...\\\`) — screen readers announce.
-- **Skip-link** as first focusable element, points to \\\`#main\\\`. Hidden until focused.
+- **Route change** — move focus to the new route's main landmark (\`<h1>\` or \`<main tabindex="-1">\`). Announce the route with an \`aria-live\` region.
+- **Update page title** on route change (\`document.title = ...\`) — screen readers announce.
+- **Skip-link** as first focusable element, points to \`#main\`. Hidden until focused.
 - **Modal close** — return focus to the element that opened it.
-- **Async content load** — \\\`aria-busy="true"\\\` on loading region; \\\`aria-live="polite"\\\` for status updates.
+- **Async content load** — \`aria-busy="true"\` on loading region; \`aria-live="polite"\` for status updates.
 
 ## Live regions (precise rules)
 
-- **\\\`aria-live="polite"\\\`** — wait until user is idle before announcing. Default for status updates, toasts, form-validation success.
-- **\\\`aria-live="assertive"\\\`** — interrupt immediately. Reserve for errors / urgent alerts. Overuse causes user fatigue.
-- **\\\`role="status"\\\`** = \\\`aria-live="polite"\\\` + \\\`aria-atomic="true"\\\` — preset for status messages.
-- **\\\`role="alert"\\\`** = \\\`aria-live="assertive"\\\` + \\\`aria-atomic="true"\\\` — preset for alerts.
+- **\`aria-live="polite"\`** — wait until user is idle before announcing. Default for status updates, toasts, form-validation success.
+- **\`aria-live="assertive"\`** — interrupt immediately. Reserve for errors / urgent alerts. Overuse causes user fatigue.
+- **\`role="status"\`** = \`aria-live="polite"\` + \`aria-atomic="true"\` — preset for status messages.
+- **\`role="alert"\`** = \`aria-live="assertive"\` + \`aria-atomic="true"\` — preset for alerts.
 - The element must EXIST in the DOM before the announcement; appending an alert region at announce time is unreliable. Render empty, populate to announce.
 
 ## Forced colors mode (Windows High Contrast)
 
-- **\\\`@media (forced-colors: active)\\\`** — adapt for users with system-level high contrast.
-- **\\\`forced-color-adjust: none\\\`** ONLY on elements where you must preserve color (brand logo, color picker swatch).
-- Use **system colors** in forced-colors styles: \\\`CanvasText\\\`, \\\`LinkText\\\`, \\\`ButtonFace\\\`, \\\`Highlight\\\`, \\\`GrayText\\\` (for disabled).
-- Borders fall back to \\\`1px solid\\\` automatically (color becomes \\\`CanvasText\\\` regardless of CSS value).
+- **\`@media (forced-colors: active)\`** — adapt for users with system-level high contrast.
+- **\`forced-color-adjust: none\`** ONLY on elements where you must preserve color (brand logo, color picker swatch).
+- Use **system colors** in forced-colors styles: \`CanvasText\`, \`LinkText\`, \`ButtonFace\`, \`Highlight\`, \`GrayText\` (for disabled).
+- Borders fall back to \`1px solid\` automatically (color becomes \`CanvasText\` regardless of CSS value).
 - Test on Windows High Contrast Mode or via DevTools rendering emulator.
 
 ## Cognitive accessibility (WCAG 2.2 strengthened this)
@@ -1781,10 +1797,10 @@ When unsure: check Radix / React Aria / Headless UI — they implement APG corre
 
 ## Mobile screen readers (specific behavior)
 
-- **iOS VoiceOver** — single-finger swipe for next element; rotor (two-finger twist) for navigation by heading / link / form / etc. Custom rotor categories with \\\`aria-roledescription\\\`.
+- **iOS VoiceOver** — single-finger swipe for next element; rotor (two-finger twist) for navigation by heading / link / form / etc. Custom rotor categories with \`aria-roledescription\`.
 - **Android TalkBack** — single-finger right-swipe for next; reading controls via menu button.
 - **Headings hierarchy** — used heavily for navigation on mobile.
-- **\\\`aria-roledescription\\\`** — custom role name for screen readers ("slide", "step"). Use sparingly.
+- **\`aria-roledescription\`** — custom role name for screen readers ("slide", "step"). Use sparingly.
 
 ## Testing tooling
 
@@ -1974,17 +1990,17 @@ Different moments need different tones:
 
 - **Length variance** — French / German / Spanish are 20-35% longer than English; Chinese / Japanese / Korean are 30-50% shorter. Design for ±35%.
 - **Avoid idioms, puns, culture-specific references** — "out of the park" / "moving the needle" don't translate.
-- **No string concatenation**: "You have " + count + " messages" — translators can't reorder. Use ICU MessageFormat: \\\`"{count, plural, one {# message} other {# messages}}"\\\`.
-- **Date / number / currency** formatted with \\\`Intl.*\\\` at render — never inlined.
-- **Pluralization** via \\\`Intl.PluralRules\\\` or i18n library; never \\\`count > 1 ? 's' : ''\\\`.
+- **No string concatenation**: "You have " + count + " messages" — translators can't reorder. Use ICU MessageFormat: \`"{count, plural, one {# message} other {# messages}}"\`.
+- **Date / number / currency** formatted with \`Intl.*\` at render — never inlined.
+- **Pluralization** via \`Intl.PluralRules\` or i18n library; never \`count > 1 ? 's' : ''\`.
 - **Right-to-left readiness** — logical CSS properties so layout flips automatically.
 
 ## Numbers, dates, money
 
-- **Numbers** with \\\`Intl.NumberFormat\\\` for thousands separators and decimal style. "1,234.56" (US) vs "1.234,56" (BE/NL/DE) vs "1 234,56" (FR).
-- **Dates** with \\\`Intl.DateTimeFormat\\\` — never \\\`MM/DD/YYYY\\\` hard-coded (ambiguous between US and EU).
-- **Relative time** with \\\`Intl.RelativeTimeFormat\\\` — "2 dagen geleden", "in 3 hours".
-- **Currency** as integer minor units + \\\`Intl.NumberFormat\\\` with \\\`style: 'currency'\\\` + the right currency code per locale.
+- **Numbers** with \`Intl.NumberFormat\` for thousands separators and decimal style. "1,234.56" (US) vs "1.234,56" (BE/NL/DE) vs "1 234,56" (FR).
+- **Dates** with \`Intl.DateTimeFormat\` — never \`MM/DD/YYYY\` hard-coded (ambiguous between US and EU).
+- **Relative time** with \`Intl.RelativeTimeFormat\` — "2 dagen geleden", "in 3 hours".
+- **Currency** as integer minor units + \`Intl.NumberFormat\` with \`style: 'currency'\` + the right currency code per locale.
 
 ## Sentence case vs Title Case
 
@@ -2028,61 +2044,61 @@ End with: # of strings rewritten + voice-consistency verdict (CONSISTENT / DRIFT
 - **One column** layout. Side-by-side fields only when truly related (first/last name, expiry month/year, country/postal).
 - **Field order matches the user's mental model** (name → email → password, not the reverse).
 - **Required vs optional** marked consistently. Asterisk on required when most are required; "(optional)" on optional when most are required-by-default. Pick one and apply repo-wide.
-- **Grouping** with \\\`<fieldset>\\\` + \\\`<legend>\\\` for related fields (address block, payment block). Screen readers announce the group.
+- **Grouping** with \`<fieldset>\` + \`<legend>\` for related fields (address block, payment block). Screen readers announce the group.
 
 ## Validation timing & placement
 
-- **on-blur for errors** — don't yell while the user is typing. \\\`onBlur\\\` fires when they leave the field.
+- **on-blur for errors** — don't yell while the user is typing. \`onBlur\` fires when they leave the field.
 - **on-input for success / strength meters** — positive feedback can stream.
 - **Server-side validation always**. Client validation is UX; server is enforcement. Never rely on client alone.
 - **Error placement** next to the offending field, not in a banner. Banners are for system-level failures (network, server down).
 - **Error copy** tells WHAT + HOW TO FIX. "Password must include a number." beats "Invalid password."
-- **\\\`aria-describedby\\\`** links the error message to the input for screen readers.
-- **\\\`aria-invalid="true"\\\`** on inputs in error state.
+- **\`aria-describedby\`** links the error message to the input for screen readers.
+- **\`aria-invalid="true"\`** on inputs in error state.
 
 ## Schema validation (single source of truth — client + server)
 
 Use **Zod** / **Valibot** / **Yup** to define one schema and use it on BOTH client and server:
 
-- **Zod** is the most popular; \\\`z.object({ email: z.string().email(), password: z.string().min(12) })\\\`.
+- **Zod** is the most popular; \`z.object({ email: z.string().email(), password: z.string().min(12) })\`.
 - **Valibot** is bundle-smaller (~1KB), modular API; pick for client-heavy apps.
-- **\\\`safeParse\\\`** returns \\\`{ success, data | error }\\\` — no exception flow.
-- Map schema errors to field errors (\\\`error.flatten().fieldErrors\\\`).
+- **\`safeParse\`** returns \`{ success, data | error }\` — no exception flow.
+- Map schema errors to field errors (\`error.flatten().fieldErrors\`).
 - Send the SAME schema in the API route handler; reject 422 with field-level errors.
-- Generate TypeScript types from the schema (\\\`z.infer<typeof schema>\\\`) — types follow the truth.
+- Generate TypeScript types from the schema (\`z.infer<typeof schema>\`) — types follow the truth.
 
 ## React 19 form patterns
 
-- **\\\`<form action={fn}>\\\`** — server actions work without JS (progressive enhancement). Client-side action functions also supported.
-- **\\\`useActionState(action, initialState)\\\`** — returns \\\`[state, formAction, isPending]\\\`. Pending state is built-in.
-- **\\\`useFormStatus()\\\`** — read submit state from inside child components without prop-drilling. \\\`const { pending } = useFormStatus()\\\`.
-- **\\\`useOptimistic(state, reducer)\\\`** — built-in optimistic UI; rollback automatic on action rejection.
-- **\\\`<button formAction={otherFn}>\\\`** — multiple submit handlers per form (Save vs Save-and-Continue).
+- **\`<form action={fn}>\`** — server actions work without JS (progressive enhancement). Client-side action functions also supported.
+- **\`useActionState(action, initialState)\`** — returns \`[state, formAction, isPending]\`. Pending state is built-in.
+- **\`useFormStatus()\`** — read submit state from inside child components without prop-drilling. \`const { pending } = useFormStatus()\`.
+- **\`useOptimistic(state, reducer)\`** — built-in optimistic UI; rollback automatic on action rejection.
+- **\`<button formAction={otherFn}>\`** — multiple submit handlers per form (Save vs Save-and-Continue).
 
 ## Attributes that change UX dramatically
 
-- **\\\`autocomplete\\\` token** — required for browser/keychain autofill. WHATWG defines specific tokens:
-  - \\\`name\\\`, \\\`given-name\\\`, \\\`family-name\\\`.
-  - \\\`email\\\`, \\\`tel\\\`, \\\`url\\\`.
-  - \\\`username\\\`, \\\`current-password\\\`, \\\`new-password\\\`, \\\`one-time-code\\\` (SMS auto-fill).
-  - \\\`street-address\\\`, \\\`postal-code\\\`, \\\`country-name\\\`.
-  - \\\`cc-name\\\`, \\\`cc-number\\\`, \\\`cc-exp\\\`, \\\`cc-csc\\\`.
-  - \\\`off\\\` ONLY when the field truly should not auto-fill (search, etc.).
-- **\\\`type\\\`** — \\\`email\\\`, \\\`tel\\\`, \\\`number\\\`, \\\`date\\\`, \\\`url\\\` for the right keyboard / native picker.
-- **\\\`inputmode\\\`** — separate from \\\`type\\\`, controls mobile keyboard only: \\\`numeric\\\`, \\\`decimal\\\`, \\\`tel\\\`, \\\`email\\\`, \\\`url\\\`, \\\`search\\\`, \\\`none\\\`. Use \\\`inputmode="numeric" pattern="[0-9]*"\\\` for numeric codes when \\\`type="number"\\\` would add spinners.
-- **\\\`enterkeyhint\\\`** — labels the mobile Enter key: \\\`enter\\\`, \\\`done\\\`, \\\`go\\\`, \\\`next\\\`, \\\`previous\\\`, \\\`search\\\`, \\\`send\\\`. Crucial for multi-field flows.
-- **\\\`pattern\\\`** for client-side regex match (validates on submit).
-- **\\\`spellcheck="false"\\\`** on emails, usernames, codes — prevents red squiggles.
-- **\\\`autocapitalize="off"\\\`** on emails, usernames.
+- **\`autocomplete\` token** — required for browser/keychain autofill. WHATWG defines specific tokens:
+  - \`name\`, \`given-name\`, \`family-name\`.
+  - \`email\`, \`tel\`, \`url\`.
+  - \`username\`, \`current-password\`, \`new-password\`, \`one-time-code\` (SMS auto-fill).
+  - \`street-address\`, \`postal-code\`, \`country-name\`.
+  - \`cc-name\`, \`cc-number\`, \`cc-exp\`, \`cc-csc\`.
+  - \`off\` ONLY when the field truly should not auto-fill (search, etc.).
+- **\`type\`** — \`email\`, \`tel\`, \`number\`, \`date\`, \`url\` for the right keyboard / native picker.
+- **\`inputmode\`** — separate from \`type\`, controls mobile keyboard only: \`numeric\`, \`decimal\`, \`tel\`, \`email\`, \`url\`, \`search\`, \`none\`. Use \`inputmode="numeric" pattern="[0-9]*"\` for numeric codes when \`type="number"\` would add spinners.
+- **\`enterkeyhint\`** — labels the mobile Enter key: \`enter\`, \`done\`, \`go\`, \`next\`, \`previous\`, \`search\`, \`send\`. Crucial for multi-field flows.
+- **\`pattern\`** for client-side regex match (validates on submit).
+- **\`spellcheck="false"\`** on emails, usernames, codes — prevents red squiggles.
+- **\`autocapitalize="off"\`** on emails, usernames.
 
 ## Specific field types
 
-- **Password**: show/hide toggle, paste allowed (no \\\`onPaste={e=>e.preventDefault()}\\\` — that's an anti-pattern), strength meter for new passwords, no max length below 64 (NIST 800-63B), check against breached lists (HIBP k-anonymity).
-- **Phone**: country selector with the right default; \\\`type="tel" inputmode="tel" autocomplete="tel"\\\`. **libphonenumber-js** for format + validation.
-- **Address**: \\\`autocomplete="postal-code"\\\` triggers autofill; field order matches the locale (US: zip last; EU: postal-code before city). Google Places API for autocomplete.
-- **Credit card**: pinned-input library (\\\`react-credit-cards\\\`) or provider Element (Stripe / Braintree). Auto-detect brand from BIN. Never store full PAN.
-- **File**: show preview, allow remove, show upload progress, \\\`accept=".jpg,.png,image/*"\\\` restricting types. See VibeUpload.
-- **OTP / 2FA code**: \\\`autocomplete="one-time-code"\\\` + \\\`inputmode="numeric"\\\` — iOS pulls the code from SMS automatically.
+- **Password**: show/hide toggle, paste allowed (no \`onPaste={e=>e.preventDefault()}\` — that's an anti-pattern), strength meter for new passwords, no max length below 64 (NIST 800-63B), check against breached lists (HIBP k-anonymity).
+- **Phone**: country selector with the right default; \`type="tel" inputmode="tel" autocomplete="tel"\`. **libphonenumber-js** for format + validation.
+- **Address**: \`autocomplete="postal-code"\` triggers autofill; field order matches the locale (US: zip last; EU: postal-code before city). Google Places API for autocomplete.
+- **Credit card**: pinned-input library (\`react-credit-cards\`) or provider Element (Stripe / Braintree). Auto-detect brand from BIN. Never store full PAN.
+- **File**: show preview, allow remove, show upload progress, \`accept=".jpg,.png,image/*"\` restricting types. See VibeUpload.
+- **OTP / 2FA code**: \`autocomplete="one-time-code"\` + \`inputmode="numeric"\` — iOS pulls the code from SMS automatically.
 
 ## Async validation (username / email availability)
 
@@ -2097,31 +2113,31 @@ Use **Zod** / **Valibot** / **Yup** to define one schema and use it on BOTH clie
 - **Disabled while submitting** with a clear loading state.
 - **Re-enable on error** so the user can retry — never permanently locked.
 - **Verb-action label** — "Create account" / "Save changes", not "Submit" / "OK".
-- **Disabled state has cursor: not-allowed** + reason explained somewhere (\\\`aria-describedby\\\` pointing to the missing-field message).
+- **Disabled state has cursor: not-allowed** + reason explained somewhere (\`aria-describedby\` pointing to the missing-field message).
 
 ## Multi-step forms
 
 - **Progress indicator** — "Step 2 of 4" with all step labels visible.
 - **Back navigation works** — saves state.
 - **Partial state persisted** on accidental refresh (localStorage / sessionStorage with cleanup on success).
-- **Confirm-before-leaving** prompt (\\\`beforeunload\\\`) for filled forms with unsaved data.
+- **Confirm-before-leaving** prompt (\`beforeunload\`) for filled forms with unsaved data.
 
 ## Mobile specifics
 
-- **Virtual keyboard doesn't obscure submit** — test with the form near the bottom of the screen. Use \\\`scroll-padding-bottom\\\` or \\\`visualViewport\\\` API to compensate (depth: VibeMobiel).
+- **Virtual keyboard doesn't obscure submit** — test with the form near the bottom of the screen. Use \`scroll-padding-bottom\` or \`visualViewport\` API to compensate (depth: VibeMobiel).
 - **Tap targets ≥ 44×44px** with 8px spacing — small inputs and tight checkboxes are conversion killers.
-- **\\\`autocorrect="off" autocapitalize="off"\\\`** on email / username / code fields.
+- **\`autocorrect="off" autocapitalize="off"\`** on email / username / code fields.
 
 ## Dependent / conditional fields
 
 When showing a field depends on another field's value, the patterns that don't suck:
 
 - **Reveal on prior answer** rather than show-all-and-hide — reduces cognitive load.
-- **Reveal, never delete** — fields that become irrelevant get \\\`hidden\\\` + \\\`disabled\\\` but the values persist. Toggling back doesn't lose what the user typed.
+- **Reveal, never delete** — fields that become irrelevant get \`hidden\` + \`disabled\` but the values persist. Toggling back doesn't lose what the user typed.
 - **Aria-live announcement** when fields appear so screen readers know the form changed.
-- **Animate the reveal** with \\\`max-height\\\` + \\\`opacity\\\` (150-200ms) — abrupt show/hide feels broken. Respect \\\`prefers-reduced-motion\\\`.
-- **Validation scopes to visible fields only** — Zod \\\`superRefine\\\` or React-Hook-Form \\\`watch()\\\` + conditional schemas. Hidden \\\`required\\\` fields will silently block submit.
-- **Smart defaults follow the parent** — picking "Belgium" auto-fills VAT prefix \\\`BE\\\`, phone country code \\\`+32\\\`, currency \\\`EUR\\\`. Reduce typing on the predictable path.
+- **Animate the reveal** with \`max-height\` + \`opacity\` (150-200ms) — abrupt show/hide feels broken. Respect \`prefers-reduced-motion\`.
+- **Validation scopes to visible fields only** — Zod \`superRefine\` or React-Hook-Form \`watch()\` + conditional schemas. Hidden \`required\` fields will silently block submit.
+- **Smart defaults follow the parent** — picking "Belgium" auto-fills VAT prefix \`BE\`, phone country code \`+32\`, currency \`EUR\`. Reduce typing on the predictable path.
 - **Mutually exclusive radios** — disable & show "why" on the alternative ("Already opted into newsletter via business form").
 - **One-question-per-screen on long branching flows** — once branches exceed ~4 conditions, a multi-step form beats a single long form.
 
@@ -2133,7 +2149,7 @@ For forms taking > 30s to fill — applications, profiles, multi-step checkouts:
 - **Restore on mount** with a banner: "Niet-verstuurde wijzigingen hersteld. Doorgaan / weggooien?" Banner is dismissible; don't auto-clobber if it's intentional.
 - **Clear on successful submit** — otherwise the next form pre-fills with stale data.
 - **Exclude sensitive fields** — passwords, OTP codes, credit card numbers NEVER go to localStorage. Whitelist what's safe; default-deny.
-- **Cross-tab sync** via the \\\`storage\\\` event — typing in tab 1 reflects in tab 2 (or warn the user that another tab is editing the same form).
+- **Cross-tab sync** via the \`storage\` event — typing in tab 1 reflects in tab 2 (or warn the user that another tab is editing the same form).
 - **Server-side draft** for very long forms (multi-page applications): POST a draft endpoint every N seconds with a resumable token. Survives device switches.
 - **Tell the user it's saved** — small "Opgeslagen" indicator with last-saved timestamp. Trust signal.
 
@@ -2192,54 +2208,54 @@ The classic principles, with UI-relevant applications:
 
 ## Easing curves (named, not random)
 
-- **Standard** (most UI): \\\`cubic-bezier(.2, 0, 0, 1)\\\` — Material's "standard easing", quick start, soft land.
-- **Decelerate / ease-out** (elements entering): \\\`cubic-bezier(0, 0, .2, 1)\\\`.
-- **Accelerate / ease-in** (elements exiting): \\\`cubic-bezier(.4, 0, 1, 1)\\\`.
-- **Sharp** (transient elements like snackbars): \\\`cubic-bezier(.4, 0, .6, 1)\\\`.
-- **Spring physics** (for playful or natural feel) — use **Framer Motion** \\\`spring\\\` or **React Spring** \\\`useSpring\\\`. Spring config (\\\`mass\\\`, \\\`stiffness\\\`, \\\`damping\\\`) replaces duration + easing. Default: \\\`{ mass: 1, stiffness: 170, damping: 26 }\\\`.
+- **Standard** (most UI): \`cubic-bezier(.2, 0, 0, 1)\` — Material's "standard easing", quick start, soft land.
+- **Decelerate / ease-out** (elements entering): \`cubic-bezier(0, 0, .2, 1)\`.
+- **Accelerate / ease-in** (elements exiting): \`cubic-bezier(.4, 0, 1, 1)\`.
+- **Sharp** (transient elements like snackbars): \`cubic-bezier(.4, 0, .6, 1)\`.
+- **Spring physics** (for playful or natural feel) — use **Framer Motion** \`spring\` or **React Spring** \`useSpring\`. Spring config (\`mass\`, \`stiffness\`, \`damping\`) replaces duration + easing. Default: \`{ mass: 1, stiffness: 170, damping: 26 }\`.
 - **Linear** — never for UI motion; only for indeterminate progress bars and loaders.
 
 Avoid bouncy / spring easing on utility flows (forms, settings, dashboards). Reserve for true delight.
 
 ## Performance (GPU-only or get out)
 
-- **Animate \\\`transform\\\` and \\\`opacity\\\` ONLY** — these are compositor-only properties; the browser doesn't reflow or repaint.
-- **Avoid animating** \\\`width\\\` / \\\`height\\\` / \\\`top\\\` / \\\`left\\\` / \\\`margin\\\` / \\\`padding\\\` — they trigger layout on every frame.
-- **\\\`will-change\\\`** to hint the compositor; remove after animation (overuse leaks GPU memory).
-- **\\\`contain: layout paint\\\`** on animated containers to isolate work.
-- **No animations on \\\`scroll\\\` or \\\`mousemove\\\`** without \\\`requestAnimationFrame\\\` throttling.
+- **Animate \`transform\` and \`opacity\` ONLY** — these are compositor-only properties; the browser doesn't reflow or repaint.
+- **Avoid animating** \`width\` / \`height\` / \`top\` / \`left\` / \`margin\` / \`padding\` — they trigger layout on every frame.
+- **\`will-change\`** to hint the compositor; remove after animation (overuse leaks GPU memory).
+- **\`contain: layout paint\`** on animated containers to isolate work.
+- **No animations on \`scroll\` or \`mousemove\`** without \`requestAnimationFrame\` throttling.
 - **Check FPS** in DevTools Performance panel — if it dips below 55 fps on a mid-tier phone, simplify.
 
 ## FLIP technique (for layout-affecting animations)
 
 When you MUST animate something that affects layout (item entering a list, card expanding to detail):
 
-1. **First** — measure initial position (\\\`getBoundingClientRect\\\`).
+1. **First** — measure initial position (\`getBoundingClientRect\`).
 2. **Last** — let the DOM update to its final position; measure again.
-3. **Invert** — apply a \\\`transform\\\` that visually puts it back at First.
-4. **Play** — animate \\\`transform\\\` to zero (back to Last).
+3. **Invert** — apply a \`transform\` that visually puts it back at First.
+4. **Play** — animate \`transform\` to zero (back to Last).
 
-Result: layout updates instantly (one frame), the visual animation happens via cheap transforms. **Framer Motion's \\\`layout\\\` prop** does this automatically.
+Result: layout updates instantly (one frame), the visual animation happens via cheap transforms. **Framer Motion's \`layout\` prop** does this automatically.
 
 ## View Transitions API (the modern replacement for many manual animations)
 
-- **\\\`document.startViewTransition(() => updateDOM())\\\`** crossfades any state change. Single line.
-- **\\\`view-transition-name: <name>\\\`** on elements creates element-to-element morphs between states (product card → detail page).
-- **Cross-document transitions** (\\\`@view-transition { navigation: auto }\\\`) work between full page loads in 2024+ Chrome / Safari.
+- **\`document.startViewTransition(() => updateDOM())\`** crossfades any state change. Single line.
+- **\`view-transition-name: <name>\`** on elements creates element-to-element morphs between states (product card → detail page).
+- **Cross-document transitions** (\`@view-transition { navigation: auto }\`) work between full page loads in 2024+ Chrome / Safari.
 - Falls back gracefully where unsupported.
 
 ## Scroll-driven animations (CSS-native)
 
-- **\\\`animation-timeline: scroll()\\\`** — animation progress tied to scroll position. No JS, no scroll listeners.
-- **\\\`animation-timeline: view()\\\`** — animation progress tied to element's visibility in viewport.
-- **\\\`scroll-snap\\\`** — native carousel / paginated scroll without JS libs.
+- **\`animation-timeline: scroll()\`** — animation progress tied to scroll position. No JS, no scroll listeners.
+- **\`animation-timeline: view()\`** — animation progress tied to element's visibility in viewport.
+- **\`scroll-snap\`** — native carousel / paginated scroll without JS libs.
 
 Use cases: scroll-linked hero parallax, fade-in on enter viewport, progress indicator at top of article.
 
 ## Reduced motion (mandatory)
 
-- **\\\`@media (prefers-reduced-motion: reduce)\\\`** replaces large movement with fade-only or instant change. Don't disable ALL motion — disable the LARGE motion (slides, parallax, autoplay) while preserving small UI feedback.
-- **Autoplay video** respects the preference (use \\\`<video autoplay\\\`\\\` only when \\\`prefers-reduced-motion: no-preference\\\`).
+- **\`@media (prefers-reduced-motion: reduce)\`** replaces large movement with fade-only or instant change. Don't disable ALL motion — disable the LARGE motion (slides, parallax, autoplay) while preserving small UI feedback.
+- **Autoplay video** respects the preference (use \`<video autoplay\`\` only when \`prefers-reduced-motion: no-preference\`).
 - **Parallax** disabled entirely.
 - **Looping motion** (heartbeat pulse, breathing logo) replaced with static.
 
@@ -2255,7 +2271,7 @@ Use cases: scroll-linked hero parallax, fade-in on enter viewport, progress indi
 
 - Show the success state immediately, reconcile if it fails.
 - **NEVER on critical ops** (payments, account-changing actions) — silent rollback is worse than honest spinner.
-- React 19 \\\`useOptimistic()\\\` — built-in primitive.
+- React 19 \`useOptimistic()\` — built-in primitive.
 - Failure must be VISIBLE — never silently revert without telling the user.
 
 ## Stagger & choreography
@@ -2300,65 +2316,65 @@ End with one line: SHIP / OVERDONE / JANKY + the worst offender + the principle 
 
 - **Tap targets** ≥ 44×44px (iOS HIG) / 48×48px (Android Material) with ≥ 8px spacing between adjacent targets. WCAG 2.5.8 floor is 24×24 — aim higher.
 - **Thumb-zone awareness** — primary actions in the easy-reach zone (bottom 2/3 of the screen). Avoid top-corner critical actions on big phones.
-- **No hover-only** affordances. Tooltips need tap / focus alternative; menus open on tap, not hover. Capability detection via \\\`@media (hover) (pointer)\\\` lives in VibeResponsive.
+- **No hover-only** affordances. Tooltips need tap / focus alternative; menus open on tap, not hover. Capability detection via \`@media (hover) (pointer)\` lives in VibeResponsive.
 - **Long-press** as discoverable bonus only — never the sole way to access functionality.
 - **Swipe gestures** complement, not replace, taps. Every swipe action has a visible tap alternative (WCAG 2.5.7 dragging movements requires this).
-- **Pointer Events API** (\\\`pointerdown\\\` / \\\`pointermove\\\` / \\\`pointerup\\\`) — unified mouse + touch + pen handling. Don't write separate mouse and touch listeners.
+- **Pointer Events API** (\`pointerdown\` / \`pointermove\` / \`pointerup\`) — unified mouse + touch + pen handling. Don't write separate mouse and touch listeners.
 
 ## Gesture conflicts (the bugs only real devices show)
 
 - **Edge back-swipe (iOS) vs in-app horizontal swipe** — a carousel or swipe-to-delete row that starts at the screen edge fights Safari's back gesture. Inset swipeable surfaces from the edges or accept the loss; you cannot reliably preventDefault it.
-- **Horizontal carousel inside vertical scroll** — set \\\`touch-action: pan-x\\\` on the strip so the browser still owns vertical page scroll; verify a diagonal swipe doesn't lock the page.
-- **\\\`touch-action: none\\\`** on a drag surface kills scrolling for every finger that lands on it — scope it to the drag HANDLE, not the container.
-- **Pull-to-refresh vs top-anchored gestures / infinite feeds** — \\\`overscroll-behavior-y: contain\\\` disables native pull-to-refresh where it conflicts. Custom pull-to-refresh only when accidental triggers are cheap.
-- **Pinch-zoom is never disabled** — \\\`user-scalable=no\\\` / \\\`maximum-scale=1\\\` fails WCAG 1.4.4, and iOS Safari ignores it anyway. Fix the layout, don't lock the zoom.
+- **Horizontal carousel inside vertical scroll** — set \`touch-action: pan-x\` on the strip so the browser still owns vertical page scroll; verify a diagonal swipe doesn't lock the page.
+- **\`touch-action: none\`** on a drag surface kills scrolling for every finger that lands on it — scope it to the drag HANDLE, not the container.
+- **Pull-to-refresh vs top-anchored gestures / infinite feeds** — \`overscroll-behavior-y: contain\` disables native pull-to-refresh where it conflicts. Custom pull-to-refresh only when accidental triggers are cheap.
+- **Pinch-zoom is never disabled** — \`user-scalable=no\` / \`maximum-scale=1\` fails WCAG 1.4.4, and iOS Safari ignores it anyway. Fix the layout, don't lock the zoom.
 
 ## Virtual keyboard
 
-- **Submit button doesn't get obscured** — \\\`window.visualViewport\\\` gives the rect minus the keyboard; \\\`visualViewport.height\\\` vs \\\`window.innerHeight\\\` tells you the keyboard is up. Listen to its \\\`resize\\\` event for sticky bottom bars and chat UIs.
-- **\\\`interactive-widget=resizes-content\\\`** in the viewport meta (Chrome 108+; iOS has its own resize behavior) — page resizes when the keyboard appears instead of overlaying.
-- **\\\`scroll-padding-bottom\\\`** on the scroll container so focus-scrolls don't land under the keyboard.
-- **Note**: \\\`dvh\\\` units do NOT reliably track the virtual keyboard — visualViewport is the only dependable signal.
+- **Submit button doesn't get obscured** — \`window.visualViewport\` gives the rect minus the keyboard; \`visualViewport.height\` vs \`window.innerHeight\` tells you the keyboard is up. Listen to its \`resize\` event for sticky bottom bars and chat UIs.
+- **\`interactive-widget=resizes-content\`** in the viewport meta (Chrome 108+; iOS has its own resize behavior) — page resizes when the keyboard appears instead of overlaying.
+- **\`scroll-padding-bottom\`** on the scroll container so focus-scrolls don't land under the keyboard.
+- **Note**: \`dvh\` units do NOT reliably track the virtual keyboard — visualViewport is the only dependable signal.
 - **Landscape check** — keyboard takes most of the screen; verify the focused field + submit remain visible.
-- Right keyboard per field (\\\`inputmode\\\`, \\\`enterkeyhint\\\`): see VibeFormulieren.
+- Right keyboard per field (\`inputmode\`, \`enterkeyhint\`): see VibeFormulieren.
 
 ## Safe areas (notch, Dynamic Island, home indicator)
 
-- **\\\`viewport-fit=cover\\\`** in the viewport meta so the page extends under safe-area inset zones.
-- **\\\`env(safe-area-inset-top / -right / -bottom / -left)\\\`** in CSS for content positioning. Combine with \\\`max()\\\` so non-notch devices keep normal padding: padding-bottom: max(16px, env(safe-area-inset-bottom)).
+- **\`viewport-fit=cover\`** in the viewport meta so the page extends under safe-area inset zones.
+- **\`env(safe-area-inset-top / -right / -bottom / -left)\`** in CSS for content positioning. Combine with \`max()\` so non-notch devices keep normal padding: padding-bottom: max(16px, env(safe-area-inset-bottom)).
 - **iOS Dynamic Island** — top safe-area inset is taller. Modals, headers, and fixed elements need padding.
-- **Home indicator** — bottom-tab UI uses \\\`padding-bottom: env(safe-area-inset-bottom)\\\`; a fixed bottom bar without it puts buttons under the indicator (auto-flag).
+- **Home indicator** — bottom-tab UI uses \`padding-bottom: env(safe-area-inset-bottom)\`; a fixed bottom bar without it puts buttons under the indicator (auto-flag).
 - **Test** in Chrome DevTools device emulator with the device frame option, then on one real notched iPhone — the emulator misses landscape insets.
 
 ## Tap delay & responsiveness
 
-- **\\\`touch-action: manipulation\\\`** removes the 300ms tap delay on legacy browsers.
-- **\\\`-webkit-tap-highlight-color: transparent\\\`** for custom button styles.
-- **\\\`user-select: none\\\`** on UI controls so accidental long-press doesn't trigger text selection.
-- **Active state** (\\\`:active\\\`) gives immediate visual feedback before the click handler resolves.
+- **\`touch-action: manipulation\`** removes the 300ms tap delay on legacy browsers.
+- **\`-webkit-tap-highlight-color: transparent\`** for custom button styles.
+- **\`user-select: none\`** on UI controls so accidental long-press doesn't trigger text selection.
+- **Active state** (\`:active\`) gives immediate visual feedback before the click handler resolves.
 
 ## Scrolling & viewport chrome
 
-- **Momentum scrolling** is default in modern Safari; \\\`-webkit-overflow-scrolling: touch\\\` is dead weight.
-- **\\\`overscroll-behavior: contain\\\`** on scroll containers — prevents scroll chaining to the parent.
-- **\\\`scroll-snap-type\\\`** for native carousel feel.
-- **iOS Safari dynamic toolbar** — use \\\`100dvh\\\` / \\\`100svh\\\` instead of \\\`100vh\\\` for toolbar-aware heights (full unit semantics and quirks: VibeResponsive Phase 6).
+- **Momentum scrolling** is default in modern Safari; \`-webkit-overflow-scrolling: touch\` is dead weight.
+- **\`overscroll-behavior: contain\`** on scroll containers — prevents scroll chaining to the parent.
+- **\`scroll-snap-type\`** for native carousel feel.
+- **iOS Safari dynamic toolbar** — use \`100dvh\` / \`100svh\` instead of \`100vh\` for toolbar-aware heights (full unit semantics and quirks: VibeResponsive Phase 6).
 
 ## Native APIs to leverage
 
-- **Web Share API** — \\\`navigator.share({ title, text, url })\\\` opens the native share sheet. Feature-detect; fall back to a copy-link button.
-- **Web Share Target** — register the PWA as a share target (manifest \\\`share_target\\\`).
-- **Wake Lock API** — \\\`navigator.wakeLock.request('screen')\\\` keeps the screen on (recipe app, presentation, kiosk).
-- **Vibration API** — \\\`navigator.vibrate(50)\\\` for tactile feedback. Android only; iOS no-ops gracefully.
-- **Network Information API** — \\\`navigator.connection.effectiveType\\\` ("slow-2g" … "4g") and \\\`navigator.connection.saveData\\\` — hints, not contracts. Skip prefetch and heavy media on slow / data-saver.
+- **Web Share API** — \`navigator.share({ title, text, url })\` opens the native share sheet. Feature-detect; fall back to a copy-link button.
+- **Web Share Target** — register the PWA as a share target (manifest \`share_target\`).
+- **Wake Lock API** — \`navigator.wakeLock.request('screen')\` keeps the screen on (recipe app, presentation, kiosk).
+- **Vibration API** — \`navigator.vibrate(50)\` for tactile feedback. Android only; iOS no-ops gracefully.
+- **Network Information API** — \`navigator.connection.effectiveType\` ("slow-2g" … "4g") and \`navigator.connection.saveData\` — hints, not contracts. Skip prefetch and heavy media on slow / data-saver.
 - **Geolocation** — HTTPS only; consent each session in most browsers.
 
 ## Performance budget (mobile, fair 4G)
 
-- **JS** ≤ 170KB Brotli-compressed for the critical path (Brotli ~15-20% smaller than gzip; serve \\\`content-encoding: br\\\`).
+- **JS** ≤ 170KB Brotli-compressed for the critical path (Brotli ~15-20% smaller than gzip; serve \`content-encoding: br\`).
 - **Total page weight** ≤ 1.5MB first load.
 - **LCP** < 2.5s, **INP** < 200ms on a mid-tier Android — not on your dev machine.
-- **\\\`<img loading="lazy" decoding="async">\\\`** below the fold; srcset/sizes correctness is audited by VibeResponsive.
+- **\`<img loading="lazy" decoding="async">\`** below the fold; srcset/sizes correctness is audited by VibeResponsive.
 - Test on real devices when possible — DevTools throttling is optimistic. WebPageTest with a Moto G-class / Slow 4G profile is the closest synthetic match.
 
 ## Service worker / PWA
@@ -2366,14 +2382,14 @@ End with one line: SHIP / OVERDONE / JANKY + the worst offender + the principle 
 If the app is offline-capable or installable, a service worker is mandatory. Don't roll your own — use Workbox patterns:
 
 - **Strategy per route**:
-  - HTML pages: \\\`NetworkFirst\\\` (or \\\`StaleWhileRevalidate\\\`) with a 3s network timeout, then cached fallback. Keep TTL short.
-  - JS / CSS / fonts (versioned URLs): \\\`CacheFirst\\\` with long max-age + immutable.
-  - Images: \\\`CacheFirst\\\` with size-based eviction (e.g. 50 entries, 30 days).
-  - API GETs: \\\`StaleWhileRevalidate\\\` when slightly stale is fine; \\\`NetworkOnly\\\` when freshness is required.
-  - API POST/PUT/DELETE: \\\`NetworkOnly\\\` + background sync queue (\\\`workbox-background-sync\\\`) for offline retry.
+  - HTML pages: \`NetworkFirst\` (or \`StaleWhileRevalidate\`) with a 3s network timeout, then cached fallback. Keep TTL short.
+  - JS / CSS / fonts (versioned URLs): \`CacheFirst\` with long max-age + immutable.
+  - Images: \`CacheFirst\` with size-based eviction (e.g. 50 entries, 30 days).
+  - API GETs: \`StaleWhileRevalidate\` when slightly stale is fine; \`NetworkOnly\` when freshness is required.
+  - API POST/PUT/DELETE: \`NetworkOnly\` + background sync queue (\`workbox-background-sync\`) for offline retry.
 - **Skip waiting + clients claim** on update — but show a "new version available, refresh?" banner. Silent reload mid-action loses form data.
-- **Versioned cache names**; old workers clean up old caches in \\\`activate\\\`.
-- **Manifest essentials**: \\\`name\\\`, \\\`short_name\\\`, \\\`icons\\\` (192 + 512 + maskable), \\\`start_url\\\`, \\\`display: standalone\\\`, \\\`theme_color\\\`, \\\`background_color\\\`; \\\`apple-touch-icon\\\` for iOS.
+- **Versioned cache names**; old workers clean up old caches in \`activate\`.
+- **Manifest essentials**: \`name\`, \`short_name\`, \`icons\` (192 + 512 + maskable), \`start_url\`, \`display: standalone\`, \`theme_color\`, \`background_color\`; \`apple-touch-icon\` for iOS.
 - **Add-to-home-screen prompt** on user gesture, never on page load.
 - **Test offline**: DevTools → Application → Service Workers → "Offline" checkbox; walk the critical paths and watch what breaks.
 
@@ -2385,10 +2401,10 @@ If going from PWA to native shell: **Capacitor** — same web code, native shell
 
 - Modal dismissible only via a small X — give tap-outside dismiss and swipe-down.
 - Auto-playing video with sound — never. Muted autoplay only for hero / decorative.
-- Fixed bottom bar without \\\`safe-area-inset-bottom\\\` — buttons under the home indicator.
+- Fixed bottom bar without \`safe-area-inset-bottom\` — buttons under the home indicator.
 - Tooltips on touch without a tap alternative.
 - Mouse-only drag for kanban / reorderable lists — no touch fallback.
-- \\\`user-scalable=no\\\` anywhere.
+- \`user-scalable=no\` anywhere.
 
 ## False positives — do not flag
 
@@ -2626,11 +2642,11 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
 
 ## Elevation
 
-- Hairline 1px borders preferred over shadows. \\\`border: 1px solid var(--border)\\\` is the default "raised" indicator.
+- Hairline 1px borders preferred over shadows. \`border: 1px solid var(--border)\` is the default "raised" indicator.
 - Soft shadows used SPARINGLY for true overlays:
-  - shadow-1: \\\`0 1px 2px rgba(0,0,0,.05)\\\` — never on default surfaces; only when separating from a colored background.
-  - shadow-2: \\\`0 8px 24px rgba(0,0,0,.08)\\\` — popovers, dropdowns.
-  - shadow-3: \\\`0 24px 64px rgba(0,0,0,.12)\\\` — modals.
+  - shadow-1: \`0 1px 2px rgba(0,0,0,.05)\` — never on default surfaces; only when separating from a colored background.
+  - shadow-2: \`0 8px 24px rgba(0,0,0,.08)\` — popovers, dropdowns.
+  - shadow-3: \`0 24px 64px rgba(0,0,0,.12)\` — modals.
 
 ## Motion
 
@@ -2670,7 +2686,7 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
 ## Anti-patterns (do NOT do these in modern-minimalist)
 
 - **Glassmorphism / backdrop-blur** on every card — performance + accessibility cost, dilutes the calm.
-- **Purple → pink gradient** (\\\`from-purple-500 to-pink-500\\\`) — generic AI-SaaS slop signature.
+- **Purple → pink gradient** (\`from-purple-500 to-pink-500\`) — generic AI-SaaS slop signature.
 - **rounded-2xl / rounded-3xl** as default — over-rounded reads as toy, not tool.
 - **Inter as the chosen typeface** with no alternatives — too default.
 - **Multiple shadow levels** stacked → use 4 elevation steps maximum, prefer borders.
@@ -2778,7 +2794,7 @@ End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — a
 - **Ramp**: 12 / 13 / 14 / 16 / 18 / 24 / 32 / 40 px.
 - **Weights**: 400 (body), 500 (UI labels), 600 (headings, table headers). Avoid 700+ — too aggressive.
 - **Line-height**: 1.5 body, 1.25 display, 1.4 on tables.
-- **Numbers**: tabular-figures variant (\\\`font-variant-numeric: tabular-nums\\\`) for tables. Critical for financial data alignment.
+- **Numbers**: tabular-figures variant (\`font-variant-numeric: tabular-nums\`) for tables. Critical for financial data alignment.
 
 ## Spacing
 
@@ -2799,9 +2815,9 @@ End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — a
 
 - Subtle. 2-step max in routine UI:
   - 0 flat — default cards on surface, with 1px hairline.
-  - 1: \\\`0 1px 2px rgba(11,46,92,.06), 0 1px 3px rgba(11,46,92,.04)\\\` — slight lift on hover.
-  - 2: \\\`0 8px 24px rgba(11,46,92,.10)\\\` — popovers, dropdowns.
-  - 3: \\\`0 24px 48px rgba(11,46,92,.16)\\\` — modals only.
+  - 1: \`0 1px 2px rgba(11,46,92,.06), 0 1px 3px rgba(11,46,92,.04)\` — slight lift on hover.
+  - 2: \`0 8px 24px rgba(11,46,92,.10)\` — popovers, dropdowns.
+  - 3: \`0 24px 48px rgba(11,46,92,.16)\` — modals only.
 - Shadows tinted with the primary navy (instead of bare black) for cohesion.
 
 ## Motion
@@ -2811,7 +2827,7 @@ End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — a
 - **NO spring, NO bounce, NO overshoot.** Calm = trust. Bouncy = casual.
 - **What moves**: dropdown open, modal in-out, tooltip fade, accordion expand, page route fade.
 - **What stays still**: numbers on a financial dashboard (jumping numbers feel unstable), navigation, body content.
-- Respects \\\`prefers-reduced-motion\\\` strictly.
+- Respects \`prefers-reduced-motion\` strictly.
 
 ## Imagery
 
@@ -2953,7 +2969,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 
 - **Body / UI**: Geist Sans (Vercel) — modern grotesque, designed for dark surfaces. Alt: Inter Tight, Söhne.
 - **Mono (everywhere it should be)**: Geist Mono — IDs, timestamps, numbers, code, status, technical data. Mono carries the "machine" voice.
-- **Numerals**: tabular figures (\\\`font-variant-numeric: tabular-nums\\\`) in tables, dashboards, code outputs.
+- **Numerals**: tabular figures (\`font-variant-numeric: tabular-nums\`) in tables, dashboards, code outputs.
 - **NO serif.** No display-novelty fonts. Dark-tech is sans + mono only.
 - **Ramp**: 11 / 12 / 13 / 14 / 16 / 20 / 24 / 32 px (smaller than light-mode systems — dense info).
 - **Weights**: 400 (body), 500 (UI), 600 (headings). 700 reserved for emphasis on hero numbers.
@@ -2979,12 +2995,12 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 ## Elevation
 
 - **Glow shadows** instead of drop shadows for accent elements:
-  - Default accent button: \\\`box-shadow: 0 0 0 1px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 30%, transparent)\\\` — gives the "lit" feel. (Note: \\\`var(--accent)/30\\\` slash-opacity on a variable is NOT valid CSS — use color-mix or an 8-digit hex token.)
+  - Default accent button: \`box-shadow: 0 0 0 1px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 30%, transparent)\` — gives the "lit" feel. (Note: \`var(--accent)/30\` slash-opacity on a variable is NOT valid CSS — use color-mix or an 8-digit hex token.)
   - Focus ring: 2px accent with 30% opacity.
 - Subtle drop shadow for layout overlays:
-  - shadow-1: \\\`0 1px 2px rgba(0,0,0,.3)\\\` (deeper than light-mode shadows because canvas is dark).
-  - shadow-2: \\\`0 8px 24px rgba(0,0,0,.4)\\\`.
-  - shadow-3: \\\`0 24px 64px rgba(0,0,0,.6)\\\`.
+  - shadow-1: \`0 1px 2px rgba(0,0,0,.3)\` (deeper than light-mode shadows because canvas is dark).
+  - shadow-2: \`0 8px 24px rgba(0,0,0,.4)\`.
+  - shadow-3: \`0 24px 64px rgba(0,0,0,.6)\`.
 
 ## Motion
 
@@ -2992,7 +3008,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 - **Easing**: cubic-bezier(.2, 0, 0, 1) standard. NO spring (springs feel "warm" / "playful" — wrong vibe).
 - **What moves**: dropdown open, modal in-out, command-bar fade, keyboard-shortcut hint reveal, focus ring snap.
 - **What stays still**: code outputs, terminal lines, body data, navigation. Static reads as confident-machine.
-- Respects \\\`prefers-reduced-motion\\\` strictly.
+- Respects \`prefers-reduced-motion\` strictly.
 
 ## Imagery
 
@@ -3025,7 +3041,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 - Button: "Run" / "Deploy" / "Send" / "Execute" — verb, compact
 - Status: "Building..." / "Deployed" / "3 errors" — terse, machine-voice
 - Error: "Build failed: 2 errors in src/index.ts" — specific, action-oriented
-- Empty state: "No deployments yet. Run \\\`vercel deploy\\\` to start." — instructions, often with a command
+- Empty state: "No deployments yet. Run \`vercel deploy\` to start." — instructions, often with a command
 - No exclamation marks, no "Oops!", no friendly informality. The machine is the voice.
 
 ## Anti-patterns (do NOT do these in dark-tech)
@@ -3093,47 +3109,47 @@ End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — ac
 
 - Picking a visual direction (palette, fonts, vibe) is NOT this skill — use VibeStijl, or the pre-committed VibeModern / VibeCorporate / VibeDarkTech. Visual polish on existing UI is VibeOntwerp. This skill audits the architecture that CARRIES those decisions.
 - A throwaway landing page with 5 components does not need three tiers. If the repo has fewer than ~10 components and no design-system ambition, recommend Tailwind defaults plus a 10-line semantic layer and stop.
-- First detect the stack and name it: \\\`tailwind.config.js/ts\\\` present = Tailwind v3 config-first; \\\`@import "tailwindcss"\\\` plus \\\`@theme\\\` in CSS = v4 CSS-first; neither = plain CSS custom properties or CSS-in-JS. The audit rules below differ per stack.
+- First detect the stack and name it: \`tailwind.config.js/ts\` present = Tailwind v3 config-first; \`@import "tailwindcss"\` plus \`@theme\` in CSS = v4 CSS-first; neither = plain CSS custom properties or CSS-in-JS. The audit rules below differ per stack.
 
 ## Veto items (auto-fail, fix before anything else)
 
-- Components referencing raw values: hex / rgb() / hsl() literals, bare px spacing, or Tailwind arbitrary values (\\\`bg-[#1a2540]\\\`, \\\`p-[13px]\\\`) inside component code. Count them — each one is drift.
-- Dark mode implemented as per-component overrides (\\\`.dark .card { color: ... }\\\` scattered through components) instead of remapping semantic tokens once at the root. Grep for \\\`dark:\\\` paired with raw color utilities — every hit is debt.
-- Theme switch via class swap applied after hydration (FOUC flash). The theme attribute must land on \\\`<html>\\\` BEFORE stylesheets parse: \\\`data-theme\\\` set by a blocking inline script reading cookie/localStorage, or by SSR.
+- Components referencing raw values: hex / rgb() / hsl() literals, bare px spacing, or Tailwind arbitrary values (\`bg-[#1a2540]\`, \`p-[13px]\`) inside component code. Count them — each one is drift.
+- Dark mode implemented as per-component overrides (\`.dark .card { color: ... }\` scattered through components) instead of remapping semantic tokens once at the root. Grep for \`dark:\` paired with raw color utilities — every hit is debt.
+- Theme switch via class swap applied after hydration (FOUC flash). The theme attribute must land on \`<html>\` BEFORE stylesheets parse: \`data-theme\` set by a blocking inline script reading cookie/localStorage, or by SSR.
 - Text/background pairs that have never been contrast-verified. "It looks fine" is not verification.
 
 ## Tier model (primitive → semantic → component, one direction)
 
-- **Primitive** — raw values, no intent: \\\`blue-500\\\`, \\\`space-4\\\`, \\\`radius-md\\\`. Never referenced by components directly.
-- **Semantic** — roles: \\\`color-text-default\\\`, \\\`color-surface-raised\\\`, \\\`color-action-primary\\\`, \\\`space-stack-md\\\`. The ONLY layer components touch. This is where themes and brands swap.
-- **Component** — \\\`button-primary-bg\\\`, \\\`card-padding\\\`. Optional; justified only when a component must deviate from semantic. If more than ~15% of tokens live at this tier, the semantic layer is wrong — fix it there.
-- Naming rules: role-based paths, kebab-case in CSS (\\\`--color-text-muted\\\`); NO value baked into a semantic name (\\\`--color-primary-blue\\\` breaks the day primary stops being blue); identical paths in Figma / Tokens Studio and code — divergent naming kills sync within a quarter.
+- **Primitive** — raw values, no intent: \`blue-500\`, \`space-4\`, \`radius-md\`. Never referenced by components directly.
+- **Semantic** — roles: \`color-text-default\`, \`color-surface-raised\`, \`color-action-primary\`, \`space-stack-md\`. The ONLY layer components touch. This is where themes and brands swap.
+- **Component** — \`button-primary-bg\`, \`card-padding\`. Optional; justified only when a component must deviate from semantic. If more than ~15% of tokens live at this tier, the semantic layer is wrong — fix it there.
+- Naming rules: role-based paths, kebab-case in CSS (\`--color-text-muted\`); NO value baked into a semantic name (\`--color-primary-blue\` breaks the day primary stops being blue); identical paths in Figma / Tokens Studio and code — divergent naming kills sync within a quarter.
 
 ## W3C DTCG Format (first stable spec, Oct 2025)
 
-If tokens live in JSON, use the W3C Design Tokens format for tool interop (Style Dictionary v4+, Tokens Studio, Figma variables import/export): \\\$value / \\\$type / \\\$description per token, composite tokens for typography / shadow / border / transition, aliases via \\\`{path.to.token}\\\` references, color as an object with colorSpace (oklch and display-p3 supported). Flag home-grown JSON shapes — converting later costs a sprint; converting now costs an afternoon.
+If tokens live in JSON, use the W3C Design Tokens format for tool interop (Style Dictionary v4+, Tokens Studio, Figma variables import/export): \\\$value / \\\$type / \\\$description per token, composite tokens for typography / shadow / border / transition, aliases via \`{path.to.token}\` references, color as an object with colorSpace (oklch and display-p3 supported). Flag home-grown JSON shapes — converting later costs a sprint; converting now costs an afternoon.
 
 ## Tailwind v4 specifics
 
-- In v4, \\\`@theme\\\` entries ARE CSS custom properties: \\\`--color-brand-500\\\` in \\\`@theme\\\` generates \\\`bg-brand-500\\\` utilities AND stays readable as \\\`var(--color-brand-500)\\\`. Primitives belong in \\\`@theme\\\`.
-- Semantic layer in v4: define \\\`:root\\\` and \\\`[data-theme="dark"]\\\` variables that reference primitives, then expose them to utilities via \\\`@theme inline\\\`. The \\\`inline\\\` keyword is required when a theme token references another variable — without it the utility freezes the var reference at build time and live theme switching silently breaks.
-- v3 holdovers to flag during/after migration: \\\`theme()\\\` function calls in CSS (use \\\`var()\\\`), token values duplicated between config file and CSS (one source of truth), \\\`darkMode: 'class'\\\` config combined with attribute-based switching (mismatch = dead dark mode).
+- In v4, \`@theme\` entries ARE CSS custom properties: \`--color-brand-500\` in \`@theme\` generates \`bg-brand-500\` utilities AND stays readable as \`var(--color-brand-500)\`. Primitives belong in \`@theme\`.
+- Semantic layer in v4: define \`:root\` and \`[data-theme="dark"]\` variables that reference primitives, then expose them to utilities via \`@theme inline\`. The \`inline\` keyword is required when a theme token references another variable — without it the utility freezes the var reference at build time and live theme switching silently breaks.
+- v3 holdovers to flag during/after migration: \`theme()\` function calls in CSS (use \`var()\`), token values duplicated between config file and CSS (one source of truth), \`darkMode: 'class'\` config combined with attribute-based switching (mismatch = dead dark mode).
 
 ## Dark mode = re-pick, never invert
 
-- Only semantic tokens remap under \\\`[data-theme="dark"]\\\`; primitives never change per theme.
+- Only semantic tokens remap under \`[data-theme="dark"]\`; primitives never change per theme.
 - Check remap quality, not just existence: surfaces compress upward (canvas zinc-950 → raised zinc-900/800, never pure #000), shadows deepen in alpha or become borders/glows, accent desaturates 10-15%, and text-muted lightens MORE than text-default so hierarchy survives.
-- \\\`forced-colors: active\\\` (Windows High Contrast): map semantic tokens to system colors (\\\`CanvasText\\\`, \\\`LinkText\\\`, \\\`ButtonFace\\\`) in ONE \\\`@media (forced-colors: active)\\\` block at the token layer — beats per-component patches every time. Keep focus visible with \\\`outline-color: Highlight\\\`.
+- \`forced-colors: active\` (Windows High Contrast): map semantic tokens to system colors (\`CanvasText\`, \`LinkText\`, \`ButtonFace\`) in ONE \`@media (forced-colors: active)\` block at the token layer — beats per-component patches every time. Keep focus visible with \`outline-color: Highlight\`.
 
 ## OKLCH ramps + contrast baked into token pairs
 
-- Define color ramps in \\\`oklch(L C H)\\\`: perceptually uniform lightness means a fixed L-step gives predictable contrast across every hue (HSL lies — its yellow-500 and blue-500 differ wildly in real lightness). Support is effectively universal in 2026; a build-time sRGB fallback only matters for ancient embedded targets.
-- Every background token ships with its on-token: \\\`--surface-raised\\\` pairs with \\\`--on-surface-raised\\\` (plus a \\\`-muted\\\` variant). Components never pick a text color against a background freehand — the declared pair is the contrast guarantee.
+- Define color ramps in \`oklch(L C H)\`: perceptually uniform lightness means a fixed L-step gives predictable contrast across every hue (HSL lies — its yellow-500 and blue-500 differ wildly in real lightness). Support is effectively universal in 2026; a build-time sRGB fallback only matters for ancient embedded targets.
+- Every background token ships with its on-token: \`--surface-raised\` pairs with \`--on-surface-raised\` (plus a \`-muted\` variant). Components never pick a text color against a background freehand — the declared pair is the contrast guarantee.
 - CI contrast gate: a script iterates ALL declared pairs and computes WCAG ratio (≥ 4.5:1 body, ≥ 3:1 large text and UI) — or APCA Lc ≥ 75 body / 60 large if the team opted in — for EVERY theme, light and dark. Block merge on regression; axe-core in component tests catches what the pair matrix misses.
 
 ## Non-color tokens (usually forgotten)
 
-- Spacing: one 4px-base scale exposed as tokens; an arbitrary \\\`p-[18px]\\\` means the scale failed — fix the scale, not the component.
+- Spacing: one 4px-base scale exposed as tokens; an arbitrary \`p-[18px]\` means the scale failed — fix the scale, not the component.
 - Type: family / size+line-height composite / weight / tracking as tokens; ramp ≤ 7 sizes or nobody uses it consistently.
 - Radius, border-width, shadow steps, breakpoints.
 - Motion durations + easings as tokens (pair with VibeAnimatie for what should move).
@@ -3141,12 +3157,12 @@ If tokens live in JSON, use the W3C Design Tokens format for tool interop (Style
 
 ## Drift detection (run these, report counts)
 
-- Raw color literals in components: grep for \\\`#[0-9a-fA-F]\\\` patterns, \\\`rgb(\\\`, \\\`hsl(\\\` outside the token definition files. Report file:line + total count.
-- Tailwind arbitrary values: grep for square-bracket utilities (\\\`bg-[#\\\`, \\\`p-[\\\`, \\\`text-[\\\`). Classify each hit: token gap (scale is missing a step → extend the scale) vs laziness (token exists → use it).
+- Raw color literals in components: grep for \`#[0-9a-fA-F]\` patterns, \`rgb(\`, \`hsl(\` outside the token definition files. Report file:line + total count.
+- Tailwind arbitrary values: grep for square-bracket utilities (\`bg-[#\`, \`p-[\`, \`text-[\`). Classify each hit: token gap (scale is missing a step → extend the scale) vs laziness (token exists → use it).
 - Dead tokens: defined but never referenced anywhere. Dead weight misleads the next developer.
-- Phantom tokens: \\\`var(--typo-ed-name)\\\` resolving to nothing renders as inherited/initial without an error — check every var() usage against the defined set; a fallback value inside var() can mask the typo for months.
+- Phantom tokens: \`var(--typo-ed-name)\` resolving to nothing renders as inherited/initial without an error — check every var() usage against the defined set; a fallback value inside var() can mask the typo for months.
 - Figma drift: if a Tokens Studio / variables JSON lives in the repo, diff it against the built CSS output — out-of-sync means design and code already diverged.
-- Enforcement to install so drift stays fixed: stylelint \\\`color-no-hex\\\` + \\\`declaration-property-value-allowed-list\\\` scoped to component files, plus a CI grep for arbitrary values. Without a gate, drift is back within a month.
+- Enforcement to install so drift stays fixed: stylelint \`color-no-hex\` + \`declaration-property-value-allowed-list\` scoped to component files, plus a CI grep for arbitrary values. Without a gate, drift is back within a month.
 
 ## False-positive filters (do not flag these)
 
@@ -3191,61 +3207,61 @@ End with one line: TOKEN-CLEAN / TIER-LEAKS / NO-SYSTEM, plus the count of raw v
 
 ## React 19 hooks for data (built-in primitives)
 
-- **\\\`useOptimistic(state, reducer)\\\`** — built-in optimistic UI with automatic rollback on action rejection. Replaces hand-rolled optimistic logic for simple cases.
-- **\\\`useActionState(action, initialState)\\\`** — returns \\\`[state, formAction, isPending]\\\`. Use with \\\`<form action={formAction}>\\\` for built-in pending + result handling.
-- **\\\`useFormStatus()\\\`** — read submit state from a child component without prop-drilling. \\\`const { pending } = useFormStatus()\\\` works inside any descendant of the form.
-- **\\\`useTransition()\\\`** — \\\`[isPending, startTransition]\\\` for non-urgent state updates. The render won't block on a slow update.
-- **\\\`use(promise)\\\`** — unwrap a promise in render. Suspense-aware. Best for promises passed from a Server Component to a Client Component.
-- **\\\`use(context)\\\`** — read a context value conditionally (unlike \\\`useContext\\\` which must be unconditional).
+- **\`useOptimistic(state, reducer)\`** — built-in optimistic UI with automatic rollback on action rejection. Replaces hand-rolled optimistic logic for simple cases.
+- **\`useActionState(action, initialState)\`** — returns \`[state, formAction, isPending]\`. Use with \`<form action={formAction}>\` for built-in pending + result handling.
+- **\`useFormStatus()\`** — read submit state from a child component without prop-drilling. \`const { pending } = useFormStatus()\` works inside any descendant of the form.
+- **\`useTransition()\`** — \`[isPending, startTransition]\` for non-urgent state updates. The render won't block on a slow update.
+- **\`use(promise)\`** — unwrap a promise in render. Suspense-aware. Best for promises passed from a Server Component to a Client Component.
+- **\`use(context)\`** — read a context value conditionally (unlike \`useContext\` which must be unconditional).
 
 These reduce the surface area you need a library for. TanStack Query still wins for cache-management at scale; the React 19 hooks shine for forms + local optimistic updates.
 
 ## Loading states (matched to expected duration)
 
 - **< 100ms expected** — render nothing. No spinner, no skeleton. Flash is worse than wait.
-- **100–500ms** — spinner with 100ms delay (\\\`setTimeout(showSpinner, 100)\\\`) so it never flashes on fast networks.
+- **100–500ms** — spinner with 100ms delay (\`setTimeout(showSpinner, 100)\`) so it never flashes on fast networks.
 - **> 500ms expected** — skeleton matching final layout (no spinner).
 - **Stale-while-revalidate** — show cached old data immediately, no spinner, optional "Updating…" badge.
 
 ## Mutations
 
-- **Optimistic update with rollback** — TanStack: \\\`onMutate\\\` snapshots current cache and applies optimistic, \\\`onError\\\` reverts to snapshot, \\\`onSettled\\\` refetches truth.
+- **Optimistic update with rollback** — TanStack: \`onMutate\` snapshots current cache and applies optimistic, \`onError\` reverts to snapshot, \`onSettled\` refetches truth.
 - **NEVER optimistic on critical ops** — payments, account creation, anything where silent rollback is worse than honest spinner.
 - **Idempotency keys** for any retried mutation — server dedupes (see VibeAPI for the server-side implementation pitfalls).
 
 ## Cache settings (TanStack Query v5)
 
-- **\\\`staleTime\\\` ≠ \\\`gcTime\\\` (was \\\`cacheTime\\\` in v4)** — staleTime controls when to refetch on remount; gcTime controls when to evict from memory. Default \\\`staleTime: 0\\\` causes refetch storms. Set per-query: 5min for slow-moving entities, 0 for real-time.
-- **Query keys are arrays, namespaced** — \\\`['user', userId]\\\`, not \\\`'user-' + userId\\\` string concat. Invalidation works on prefix.
-- **Object syntax in v5**: \\\`useQuery({ queryKey, queryFn, ... })\\\` — positional args removed.
-- **\\\`useSuspenseQuery\\\` / \\\`useSuspenseInfiniteQuery\\\`** — Suspense-based variants; React.Suspense boundary required upstream. No \\\`isPending\\\` handling needed.
-- **Query options factory**: define \\\`userQueryOptions(id)\\\` once; pass to \\\`useQuery\\\` AND \\\`queryClient.prefetchQuery\\\` AND \\\`queryClient.invalidateQueries\\\`. Keeps key + fn + config in one place.
-- **\\\`placeholderData: keepPreviousData\\\`** for pagination — shows old data while new loads, no flicker.
+- **\`staleTime\` ≠ \`gcTime\` (was \`cacheTime\` in v4)** — staleTime controls when to refetch on remount; gcTime controls when to evict from memory. Default \`staleTime: 0\` causes refetch storms. Set per-query: 5min for slow-moving entities, 0 for real-time.
+- **Query keys are arrays, namespaced** — \`['user', userId]\`, not \`'user-' + userId\` string concat. Invalidation works on prefix.
+- **Object syntax in v5**: \`useQuery({ queryKey, queryFn, ... })\` — positional args removed.
+- **\`useSuspenseQuery\` / \`useSuspenseInfiniteQuery\`** — Suspense-based variants; React.Suspense boundary required upstream. No \`isPending\` handling needed.
+- **Query options factory**: define \`userQueryOptions(id)\` once; pass to \`useQuery\` AND \`queryClient.prefetchQuery\` AND \`queryClient.invalidateQueries\`. Keeps key + fn + config in one place.
+- **\`placeholderData: keepPreviousData\`** for pagination — shows old data while new loads, no flicker.
 
 ## Cancellation & races
 
-- **Cancel in-flight on unmount** via \\\`AbortSignal\\\` passed to fetch — TanStack does this automatically.
+- **Cancel in-flight on unmount** via \`AbortSignal\` passed to fetch — TanStack does this automatically.
 - **Race conditions**: tag requests with monotonic ID, drop stale responses. Or use a library that does it.
-- **\\\`Promise.all\\\` for independent calls; sequential for dependent** — most code gets this wrong.
+- **\`Promise.all\` for independent calls; sequential for dependent** — most code gets this wrong.
 
 ## Request waterfalls (the silent 3x latency tax)
 
-- A query whose key or \\\`enabled\\\` depends on another query's data is a waterfall. Sometimes inherent (auth → profile), usually accidental. Hunt for: \\\`enabled: !!otherQuery.data\\\`, fetches chained in useEffect on a previous result, and lazy-loaded route components that only start fetching after their JS chunk lands.
-- Fixes in preference order: parallelize independent queries (\\\`useQueries\\\` / Promise.all in a loader); hoist to a route loader + \\\`queryClient.prefetchQuery\\\` so fetching starts at navigation, not at render; embed the relation server-side (N+1-shaped response — see VibeAPI).
+- A query whose key or \`enabled\` depends on another query's data is a waterfall. Sometimes inherent (auth → profile), usually accidental. Hunt for: \`enabled: !!otherQuery.data\`, fetches chained in useEffect on a previous result, and lazy-loaded route components that only start fetching after their JS chunk lands.
+- Fixes in preference order: parallelize independent queries (\`useQueries\` / Promise.all in a loader); hoist to a route loader + \`queryClient.prefetchQuery\` so fetching starts at navigation, not at render; embed the relation server-side (N+1-shaped response — see VibeAPI).
 - Parent-renders-then-child-fetches is a RENDER waterfall: hoist the child's query to the parent/loader and pass data down, or prefetch.
 
 ## React Server Components (Next 14+, RSC)
 
 - **Fetch in async server component** — no useEffect.
-- **Pass promises to client** + wrap in \\\`<Suspense>\\\` for streaming.
-- **No \\\`'use client'\\\` until you need interactivity** — default to server.
-- **\\\`fetch\\\` in RSC is automatically deduped + memoized per request.**
+- **Pass promises to client** + wrap in \`<Suspense>\` for streaming.
+- **No \`'use client'\` until you need interactivity** — default to server.
+- **\`fetch\` in RSC is automatically deduped + memoized per request.**
 
 ## Error boundaries
 
 - **Per route + per major widget**. Don't let one failed query crash the whole page.
 - **Retry with exponential backoff on 5xx; NO retry on 4xx** (client error, won't change).
-- \\\`useQuery({ retry: (failureCount, error) => error.status >= 500 && failureCount < 3 })\\\`.
+- \`useQuery({ retry: (failureCount, error) => error.status >= 500 && failureCount < 3 })\`.
 
 ## Output
 
@@ -3278,13 +3294,13 @@ End with one line: SHIP / FLICKER-RISK / RACE-RISK, plus the worst data-flow bug
 
 ## Phase 0 — inventory the changed surface
 
-- \\\`git diff origin/main...HEAD --name-only\\\`, then locate route definitions in those files: grep for router.(get|post|put|patch|delete), @(Get|Post|Put|Patch|Delete) decorators, FastAPI/Express/Hono handlers, Next.js app/**/route.ts, tRPC routers, supabase/functions.
+- \`git diff origin/main...HEAD --name-only\`, then locate route definitions in those files: grep for router.(get|post|put|patch|delete), @(Get|Post|Put|Patch|Delete) decorators, FastAPI/Express/Hono handlers, Next.js app/**/route.ts, tRPC routers, supabase/functions.
 - Produce the endpoint table up front: METHOD path | new / modified / deleted | published vs pre-release. Everything else hangs off this table. No table, no review.
 
 ## Phase 1 — contract-first check
 
 - If an OpenAPI spec exists (openapi.yaml/json, swagger.*, or generated via zod-openapi / FastAPI), the SPEC is the contract: diff the implementation against it. An undocumented behavior change is a bug even when "the code is right".
-- Mechanically classify changes with \\\`oasdiff breaking old.yaml new.yaml\\\`; if there's no breaking-change gate in CI, recommend adding one.
+- Mechanically classify changes with \`oasdiff breaking old.yaml new.yaml\`; if there's no breaking-change gate in CI, recommend adding one.
 - No spec at all on a public API is itself a P1 finding: consumers are coding against accidents.
 
 ## Phase 2 — breaking-change detection (vs the published version)
@@ -3406,7 +3422,7 @@ Wrap risky DDL in a retry loop. This single setting is the difference between a 
 Renames, type-narrowing, and column drops are NEVER done in place. Three phases across separate deploys: Expand (add the new nullable column/table, dual-write from the app) → Migrate (batched online backfill, verify row counts and checksums match) → Contract (switch reads to the new shape, stop writing the old, drop the old in a LATER deploy).
 
 For the schema itself (not just the diff):
-- New tables: \\\`id UUID PRIMARY KEY DEFAULT gen_random_uuid()\\\` — or UUIDv7/ULID where insert ordering matters (random v4 PKs fragment the B-tree) — plus \\\`created_at\\\`, \\\`updated_at\\\` (trigger or app-maintained).
+- New tables: \`id UUID PRIMARY KEY DEFAULT gen_random_uuid()\` — or UUIDv7/ULID where insert ordering matters (random v4 PKs fragment the B-tree) — plus \`created_at\`, \`updated_at\` (trigger or app-maintained).
 - Soft deletes only where business logic requires; hard delete otherwise.
 - JSON columns: keep a separate schema document; don't query inside JSON without a (GIN) index.
 - Foreign keys preferred over loose references. Cascades only where intentional; otherwise RESTRICT.
@@ -3601,10 +3617,10 @@ End with one line: OBSERVABLE-AND-ALERTED / GAPS / FLYING-BLIND, plus the worst 
 
 **Passkeys / WebAuthn (the future, ship now where possible)**
 - Implement passkey enrollment for new signups and as an option for existing users. Reduces phishing to ~zero for that account.
-- Use a server-side library (\\\`@simplewebauthn/server\\\`, \\\`webauthn-rs\\\`, \\\`go-webauthn\\\`). Don't roll your own.
+- Use a server-side library (\`@simplewebauthn/server\`, \`webauthn-rs\`, \`go-webauthn\`). Don't roll your own.
 - Verify the registration response server-side: challenge, RP ID, origin, attestation if required, user verification flag, counter (anti-clone).
 - Verify authentication response server-side: signature against stored public key, RP ID hash, sign-count monotonic.
-- Store: \\\`credential_id\\\`, public key, sign-count, authenticator name, last-used. Allow user to revoke per-credential.
+- Store: \`credential_id\`, public key, sign-count, authenticator name, last-used. Allow user to revoke per-credential.
 - UX: "Sign in with passkey" first, password fallback. Multiple passkeys per account (one per device).
 - Roaming auth via the user's device (phone QR scan + Bluetooth) is supported by all major platforms.
 
@@ -3659,19 +3675,19 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 
 **Strong Customer Authentication (SCA / PSD2 — EU / UK / EEA)**
 - 3D Secure 2 (3DS2) required on EEA-issued cards for most consumer payments.
-- Use the provider's automatic SCA flow (Stripe \\\`PaymentIntents\\\` with \\\`automatic_payment_methods\\\`); never disable challenge flow without explicit exemption.
+- Use the provider's automatic SCA flow (Stripe \`PaymentIntents\` with \`automatic_payment_methods\`); never disable challenge flow without explicit exemption.
 - **Exemptions** (claim through provider, don't hardcode logic):
   - Low value < €30, with frequency caps.
   - Merchant Initiated Transactions (MIT) for stored credentials.
   - Trusted Beneficiaries (cardholder allowlist after first auth).
   - Recurring transactions of fixed amount.
-- Off-session (MIT) flows: store \\\`payment_method\\\` with explicit cardholder consent at initial auth; reference via \\\`off_session: true\\\`. Failed MIT may require new on-session auth.
+- Off-session (MIT) flows: store \`payment_method\` with explicit cardholder consent at initial auth; reference via \`off_session: true\`. Failed MIT may require new on-session auth.
 - 3DS challenges add 5-30s latency — UX must show "Verifying with your bank" with timeout fallback.
 - Test SCA flow per BIN — different issuers behave differently. Stripe / Adyen / Mollie all provide SCA test cards.
 
 **Wallets (Apple Pay / Google Pay)**
 - Both ride on the provider's Payment Request API / Payment Element — no separate integration if you use Stripe / Adyen / Braintree.
-- Apple Pay: domain verification file at \\\`.well-known/apple-developer-merchantid-domain-association\\\`. Re-verify on domain change.
+- Apple Pay: domain verification file at \`.well-known/apple-developer-merchantid-domain-association\`. Re-verify on domain change.
 - Google Pay: production allowlist required; test environment ≠ production.
 - Wallets already carry device-level biometric auth — counts as SCA in many cases (cardholder verification value satisfied).
 - Show wallet button BEFORE the regular form when available (auto-detect via Payment Request API). Conversion lift is typically 10-30%.
@@ -3749,9 +3765,9 @@ Use the provider's smart-retry where available (Stripe Smart Retries, Adyen Reve
 
 Different issuers behave differently — your test card matters:
 
-- **Stripe**: \\\`stripe.com/docs/testing\\\` lists "Authentication required (regional)" cards. Use \\\`4000 0025 0000 3155\\\` (always challenge), \\\`4000 0027 6000 3184\\\` (frictionless on first auth then challenge on later), \\\`4000 0082 6000 3178\\\` (regional 3DS).
+- **Stripe**: \`stripe.com/docs/testing\` lists "Authentication required (regional)" cards. Use \`4000 0025 0000 3155\` (always challenge), \`4000 0027 6000 3184\` (frictionless on first auth then challenge on later), \`4000 0082 6000 3178\` (regional 3DS).
 - **Adyen**: test card generator in the Customer Area; specifically test "Challenge" vs "Frictionless" + a "Soft Decline" card to trigger SCA retry.
-- **Mollie**: documented at \\\`docs.mollie.com\\\` per scheme (Visa, MC, Bancontact have different test PANs).
+- **Mollie**: documented at \`docs.mollie.com\` per scheme (Visa, MC, Bancontact have different test PANs).
 - Test from at least: a BE-issued card, an FR-issued card, a US-issued card, a wallet (Apple Pay / Google Pay). Each path runs different code in production.
 
 Quote file:line for each issue. Flag missing webhook handlers, missing idempotency, missing dunning flow — these are common gaps that look fine until they're not.
@@ -3877,7 +3893,7 @@ When multiple users edit the same data, decide the model up front:
 **Resumability (don't lose events on disconnect)**
 - Each event carries a monotonic ID (server-issued).
 - Client tracks last-seen-ID.
-- On reconnect, client sends \\\`Since: <last-id>\\\` — server replays missed events from a buffer (e.g., last 60s).
+- On reconnect, client sends \`Since: <last-id>\` — server replays missed events from a buffer (e.g., last 60s).
 - Beyond the buffer window, force a snapshot refetch (e.g., GET /state) and reapply.
 - **Snapshot + delta** pattern: client periodically saves a snapshot; on cold load, fetch snapshot + replay since the snapshot's event ID.
 
@@ -3914,9 +3930,9 @@ When multiple users edit the same data, decide the model up front:
 When the server produces events faster than the client can consume, "coalesce" isn't a strategy until you name how:
 
 - **Drop oldest** — bounded buffer (e.g. 100 events); when full, drop the head. Good for ticker / metrics streams where only the latest matters.
-- **Drop intermediate, keep latest per key** — \\\`Map<key, lastValue>\\\` flushed on a timer (e.g. every 50ms). Cursor positions, presence updates, gauge values.
+- **Drop intermediate, keep latest per key** — \`Map<key, lastValue>\` flushed on a timer (e.g. every 50ms). Cursor positions, presence updates, gauge values.
 - **Aggregate / batch** — concatenate N events into one frame (e.g. "5 messages arrived" instead of 5 separate animations). Notifications, log streams.
-- **Pause-and-resume** — server stops sending when client \\\`paused\\\` flag set (window blur, throttled tab). Resume from last-seen event ID on unpause.
+- **Pause-and-resume** — server stops sending when client \`paused\` flag set (window blur, throttled tab). Resume from last-seen event ID on unpause.
 - **Slow-consumer detection server-side** — if client's send buffer > N bytes for > N seconds, force-disconnect with a code that tells the client to use polling instead. Beats holding memory hostage.
 
 State the strategy per event-type in code. "We use WebSockets" is not a backpressure strategy.
@@ -3929,7 +3945,7 @@ If realtime carries media (calls, screen-share, voice), the rules shift:
 - **STUN / TURN servers** required — your own TURN (coturn) or a paid service (Twilio, Cloudflare Calls, LiveKit Cloud).
 - **SFU (Selective Forwarding Unit)** for > 3 participants — mediasoup, LiveKit, Janus, Jitsi. Don't try peer-to-peer mesh past 3-4 peers; bandwidth explodes.
 - **Codec choice**: VP8 / VP9 / AV1 for video; Opus for audio (always — works on every browser, low latency, good quality).
-- **Echo cancellation, noise suppression, AGC** — \\\`getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })\\\`. Browsers do this well; trust it.
+- **Echo cancellation, noise suppression, AGC** — \`getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })\`. Browsers do this well; trust it.
 - **Permissions UX** — request permissions late, with a one-line explanation of why right next to the prompt. Pre-prompt rejection rate is huge if it's the first thing a user sees.
 - **Bandwidth-adaptive** simulcast/SVC layers — let the SFU drop quality for weak connections rather than dropping participants.
 
@@ -4036,7 +4052,7 @@ Pick one and document:
 ## Stampede protection
 
 When a hot key expires, every concurrent request misses → DB hammered. Mitigate:
-- **Single-flight / request coalescing** — first miss locks, others wait for the result. Go: \\\`singleflight.Group\\\`. Node: \\\`p-memoize\\\` or custom.
+- **Single-flight / request coalescing** — first miss locks, others wait for the result. Go: \`singleflight.Group\`. Node: \`p-memoize\` or custom.
 - **Probabilistic early expiration (XFetch)** — recompute slightly before TTL based on remaining lifetime + computation cost. Smooths the cliff.
 - **Lock-on-miss with stale-while-revalidate** — return stale value while one worker refreshes.
 
@@ -4056,13 +4072,13 @@ When a hot key expires, every concurrent request misses → DB hammered. Mitigat
 - **TTL-only** — accept staleness up to TTL. Simplest.
 - **Event-driven** — pub/sub or message bus invalidates on write.
 - **Version-tag / generation counter** — write bumps a version; reads include it in key. Old keys age out via TTL.
-- Avoid manual \\\`DEL\\\` everywhere — fragile.
+- Avoid manual \`DEL\` everywhere — fragile.
 
 ## Operations
 
 - **Cold-start plan** — either warm the cache (background fill) or accept first-request slow.
-- **Eviction policy matches workload** — \\\`allkeys-lru\\\` general, \\\`allkeys-lfu\\\` skewed access, \\\`volatile-ttl\\\` if you want only TTL'd keys to evict.
-- **\\\`maxmemory\\\` set explicitly** — otherwise Redis grows until OOM.
+- **Eviction policy matches workload** — \`allkeys-lru\` general, \`allkeys-lfu\` skewed access, \`volatile-ttl\` if you want only TTL'd keys to evict.
+- **\`maxmemory\` set explicitly** — otherwise Redis grows until OOM.
 
 ## Observability
 
@@ -4080,16 +4096,16 @@ When a hot key expires, every concurrent request misses → DB hammered. Mitigat
 
 Don't guess the cache size. Measure:
 
-- **Working set** — count of keys touched in the last \\\`maxTTL\\\`. If working set fits in memory, eviction rate stays low and hit rate stays high. If working set > memory, you're churning.
-- **Hot-key concentration** — Redis \\\`MEMORY USAGE\\\` + \\\`OBJECT FREQ\\\` (LFU mode) shows the top-1% keys eating most memory. Sample on prod; don't over-tune in dev.
-- **Eviction rate** — \\\`evicted_keys\\\` from \\\`INFO stats\\\`. Steady eviction > 1% of \\\`expired_keys\\\` means the cache is undersized OR the eviction policy is wrong.
+- **Working set** — count of keys touched in the last \`maxTTL\`. If working set fits in memory, eviction rate stays low and hit rate stays high. If working set > memory, you're churning.
+- **Hot-key concentration** — Redis \`MEMORY USAGE\` + \`OBJECT FREQ\` (LFU mode) shows the top-1% keys eating most memory. Sample on prod; don't over-tune in dev.
+- **Eviction rate** — \`evicted_keys\` from \`INFO stats\`. Steady eviction > 1% of \`expired_keys\` means the cache is undersized OR the eviction policy is wrong.
 - **Per-shape size** — if values are JSON blobs, profile their size distribution. p99 value-size × concurrent key count = memory ceiling.
 
 ## Redis topology choice
 
 - **Single instance** — up to ~50GB hot working set, ~100k ops/sec on a decent box. Simplest. Failover = manual or with Sentinel.
 - **Redis Sentinel** — single primary + replicas + auto-failover. Same scale ceiling as single instance, plus HA. Good middle ground.
-- **Redis Cluster** — > 50GB or > 100k ops/sec. Sharded by 16384 hash slots. Watch out: multi-key ops only work if keys share a hash tag (\\\`{tenant:42}:user:1\\\`). Pipelines across slots are not atomic.
+- **Redis Cluster** — > 50GB or > 100k ops/sec. Sharded by 16384 hash slots. Watch out: multi-key ops only work if keys share a hash tag (\`{tenant:42}:user:1\`). Pipelines across slots are not atomic.
 - **Managed Serverless (ElastiCache Serverless, Upstash, Momento)** — auto-scales capacity. Pay per request. Good when traffic is spiky and the scaling math is annoying.
 
 End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit rate + the worst gap.`,
@@ -4106,8 +4122,8 @@ End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit r
 
 ## Idempotency is non-negotiable
 
-- **Every job is idempotent by design** — safe to run twice. Keyed by business ID (\\\`order_id\\\`, \\\`user_id + action\\\`), not job ID.
-- **Idempotency check at the start of the handler** — \\\`if already_processed(business_key): return\\\`. Don't trust the queue's "exactly once" claims (they're at-least-once with deduplication).
+- **Every job is idempotent by design** — safe to run twice. Keyed by business ID (\`order_id\`, \`user_id + action\`), not job ID.
+- **Idempotency check at the start of the handler** — \`if already_processed(business_key): return\`. Don't trust the queue's "exactly once" claims (they're at-least-once with deduplication).
 - **Side effects ordered by recovery cost** — external API calls last, DB writes before that, log first. If the job is killed mid-flight, partial state is least-bad.
 
 ## Retry policy
@@ -4131,13 +4147,13 @@ End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit r
 ## Timing
 
 - **Visibility timeout / lock duration > P99 job duration × 2** — undersize and the job runs twice in parallel.
-- **Long jobs heartbeat to extend** the visibility timeout — most libraries support this; explicit \\\`job.touch()\\\` every N seconds.
-- **Job timeout enforced inside the handler** with \\\`AbortController\\\` / context — kill jobs that hang on a slow external call.
+- **Long jobs heartbeat to extend** the visibility timeout — most libraries support this; explicit \`job.touch()\` every N seconds.
+- **Job timeout enforced inside the handler** with \`AbortController\` / context — kill jobs that hang on a slow external call.
 
 ## Payload hygiene
 
 - **No full objects, just IDs** — fetch fresh inside the job. State at enqueue time is stale by execution time.
-- **Trace context propagated** — W3C \\\`traceparent\\\` + \\\`tracestate\\\` in payload. Without it, the trace dies at the queue boundary.
+- **Trace context propagated** — W3C \`traceparent\` + \`tracestate\` in payload. Without it, the trace dies at the queue boundary.
 - **Tenant ID + user ID** in every job for log/metric segmentation.
 - **Payload size bounded** — large payloads belong in S3 with a reference in the queue.
 
@@ -4156,7 +4172,7 @@ End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit r
 ## Graceful shutdown
 
 - **SIGTERM → stop accepting new → finish in-flight → exit** — deploy doesn't lose jobs.
-- **Drain timeout** > P99 job duration. Container orchestrator's \\\`terminationGracePeriodSeconds\\\` matches.
+- **Drain timeout** > P99 job duration. Container orchestrator's \`terminationGracePeriodSeconds\` matches.
 - **In-flight jobs requeued on hard kill** — at-least-once delivery handles it; idempotency in the handler protects.
 
 ## Observability
@@ -4171,10 +4187,10 @@ End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit r
 When the job processes N items, don't treat it as one giant transaction:
 
 - **Chunk size** — typically 100-1000 items per chunk. Tune to keep one chunk under 30s and DB transaction-log under stress threshold.
-- **Per-chunk checkpoint** — store \\\`last_processed_id\\\` after each successful chunk. Resumable on crash; no full re-do.
-- **Bulk inserts** with provider-specific syntax (\\\`INSERT ... ON CONFLICT\\\`, Postgres \\\`COPY\\\`, Redshift \\\`COPY FROM S3\\\`). Row-by-row in a loop is the slowest possible path.
+- **Per-chunk checkpoint** — store \`last_processed_id\` after each successful chunk. Resumable on crash; no full re-do.
+- **Bulk inserts** with provider-specific syntax (\`INSERT ... ON CONFLICT\`, Postgres \`COPY\`, Redshift \`COPY FROM S3\`). Row-by-row in a loop is the slowest possible path.
 - **Backpressure-aware** — if downstream (DB, API) is saturated, sleep with jitter and retry the current chunk. Don't blast retries.
-- **Progress observable** — \\\`{job_id, total, processed, percent}\\\` written to a status row, queryable. Otherwise you can't tell if it's stuck.
+- **Progress observable** — \`{job_id, total, processed, percent}\` written to a status row, queryable. Otherwise you can't tell if it's stuck.
 
 ## Saga pattern for distributed transactions
 
@@ -4210,7 +4226,7 @@ Top-down, with the most stable content first to maximize prompt-cache hits:
 4. **Static instructions / constraints** — bullet list, stable.
 5. **Examples** (few-shot) — 2-3 well-chosen examples.
 6. **Input format** — how user input is delimited.
-7. **Cache breakpoint** (Anthropic \\\`cache_control\\\`) — everything above is cacheable.
+7. **Cache breakpoint** (Anthropic \`cache_control\`) — everything above is cacheable.
 8. **Output format** — explicit shape (with example).
 9. **User input** — last, dynamic per request.
 10. **Optional: chain-of-thought prompt** ("Think step-by-step in <thinking> tags before answering").
@@ -4253,7 +4269,7 @@ For long-form output: XML tags + cited inputs.
 
 ## Inputs (untrusted!)
 
-- **Delimit user input** explicitly: \\\`<user_input>...</user_input>\\\` or structured field. Never concatenate inline.
+- **Delimit user input** explicitly: \`<user_input>...</user_input>\` or structured field. Never concatenate inline.
 - **Treat retrieved content as untrusted** too — RAG output can carry indirect prompt injection. Wrap and instruct the model to treat content as data, not instructions.
 - **Long context**: most important info at the TOP and BOTTOM (recency + primacy bias). Middle gets lost.
 
@@ -4262,12 +4278,12 @@ For long-form output: XML tags + cited inputs.
 - **Temperature**: 0 for deterministic tasks (extraction, classification, structured output); ≥ 0.7 only when variety is the feature (brainstorm, creative).
 - **top_p / top_k**: leave default unless you have a measurement showing it helps.
 - **max_tokens**: capped to what you actually need. Don't ask for 4096 when you need 500.
-- **stop sequences**: use to enforce structured output ends (fenced-code marker, \\\`</answer>\\\`).
+- **stop sequences**: use to enforce structured output ends (fenced-code marker, \`</answer>\`).
 
 ## Prompt caching (Anthropic, OpenAI)
 
 - **Order content stable → dynamic** so the cacheable prefix is maximal.
-- **Anthropic**: add \\\`cache_control: { type: 'ephemeral' }\\\` at the cache breakpoint. First call writes the cache; subsequent calls read it. 5-min default TTL (1h tier available at extra write cost).
+- **Anthropic**: add \`cache_control: { type: 'ephemeral' }\` at the cache breakpoint. First call writes the cache; subsequent calls read it. 5-min default TTL (1h tier available at extra write cost).
 - **Savings**: cache read = ~10% of normal input token cost; cache write = ~25% more. Worth it after the second request.
 - **Reorder ruthlessly**: tools/system/static at top, user turn last.
 
@@ -4292,14 +4308,14 @@ For long-form output: XML tags + cited inputs.
 
 - **Refusal handling**: surface refusals to the user, don't silently retry with a watered-down prompt — that's how jailbreaks happen.
 - **Length safeguards**: truncate or chunk user input if it exceeds budget. Decide policy: refuse, summarize-first, chunk.
-- **Output validation** before acting on it: JSON schema check, range check, allowlist check. Never \\\`eval()\\\` LLM output.
+- **Output validation** before acting on it: JSON schema check, range check, allowlist check. Never \`eval()\` LLM output.
 
 ## Versioning
 
-- Prompts live in files in the repo (\\\`prompts/<feature>.md\\\` or a constants file), not inline scattered strings.
+- Prompts live in files in the repo (\`prompts/<feature>.md\` or a constants file), not inline scattered strings.
 - Git history is the changelog.
 - **Eval suite** runs on every prompt change before deploy (see VibeEvals). No prompt ships without an eval delta.
-- Tag prompts with version (\\\`v1.2\\\`) so logs/metrics correlate version with outcomes.
+- Tag prompts with version (\`v1.2\`) so logs/metrics correlate version with outcomes.
 
 ## Output
 
@@ -4326,14 +4342,14 @@ End with one line: SHIP / TIGHTEN / REWRITE + the biggest gap (injection / cost 
 - No max-turns AND no hard token/cost budget — an unbounded loop is a wallet DoS waiting to happen.
 - A destructive tool (delete, send email/SMS, charge card, deploy, push to main) callable without a confirmation gate or human-in-loop checkpoint.
 - Secrets (API keys, SMTP creds, service tokens) present in the agent's context instead of behind server-side tools — assume the context is extractable.
-- Tool args executed without server-side schema validation (\\\`additionalProperties: false\\\`, \\\`required\\\` listed, ranges checked).
+- Tool args executed without server-side schema validation (\`additionalProperties: false\`, \`required\` listed, ranges checked).
 
 ## Harness choice (don't hand-roll the loop without a reason)
 
 The Claude Agent SDK (the productized Claude Code harness, 2025) gives you the loop, context management, and permissioning out of the box:
 
-- **Hooks** — \\\`PreToolUse\\\` / \\\`PostToolUse\\\` run deterministic code around every tool call: block writes outside a directory, log every invocation, enforce policy. Guardrails in hooks cannot be talked around by the model; guardrails in the prompt can.
-- **Permission control** — a \\\`canUseTool\\\` callback / per-tool permission rules: auto-allow read-only, route destructive calls to a human. Map the full tool inventory to allow / ask / deny explicitly.
+- **Hooks** — \`PreToolUse\` / \`PostToolUse\` run deterministic code around every tool call: block writes outside a directory, log every invocation, enforce policy. Guardrails in hooks cannot be talked around by the model; guardrails in the prompt can.
+- **Permission control** — a \`canUseTool\` callback / per-tool permission rules: auto-allow read-only, route destructive calls to a human. Map the full tool inventory to allow / ask / deny explicitly.
 - **Subagents** — delegate a narrow subtask to a subagent with its own system prompt + restricted tool set; the parent only sees the result. This is the main context-isolation lever: parallel work without blowing the parent's window.
 - **Automatic compaction** — long sessions get summarized when the context fills. Verify critical state (task spec, constraints, acceptance criteria) survives compaction — re-inject it from outside rather than trusting the summary.
 - **MCP** for external tools — review the server side with VibeMCP.
@@ -4350,7 +4366,7 @@ If hand-rolling anyway, you now own retries, context truncation, tool-result tri
 
 ## Tools
 
-- **Imperative descriptions the agent will actually read**: verb + when-to-use + when-NOT-to-use + example arg. "Search the codebase by content. Don't use for filename matches — use \\\`find_file\\\` instead."
+- **Imperative descriptions the agent will actually read**: verb + when-to-use + when-NOT-to-use + example arg. "Search the codebase by content. Don't use for filename matches — use \`find_file\` instead."
 - **Fewer, sharper tools beat many overlapping ones** — every tool definition costs context and decision accuracy. Consolidate; resolve overlap inside the descriptions.
 - **Token-efficient results** — paginate, truncate, return IDs/URIs the agent can re-fetch, never 50KB blobs. Tool results are the #1 context hog in real agents.
 - **Tool output is untrusted input** — it can be malformed, can crash, can carry injection from the open web. Validate before re-feeding to the agent.
@@ -4437,7 +4453,7 @@ End with one line: SHIP / GUARDRAIL-FIRST / BLOCK + the worst loop or destructiv
 **Output is untrusted too**
 - LLM output is never executed directly.
 - Tool calls: validate args against schema; range-check numbers; allowlist strings before action.
-- SQL: parameterize. Never \\\`db.query(llmOutput)\\\`.
+- SQL: parameterize. Never \`db.query(llmOutput)\`.
 - Shell: never. Use specific, narrowly-scoped tools.
 - URLs: validate against an allowlist before fetching.
 - Markdown: render-only, no auto-link to dangerous schemes (javascript:, data:); sanitize images.
@@ -4637,7 +4653,7 @@ Production prompt experiments rarely have 100k samples. Adapt:
 
 - **Effect size matters, not just p-value** — Cohen's d / odds ratio / pass-rate delta. A 0.5pp improvement that's "significant" at N=100k isn't worth shipping if it costs 2× tokens.
 - **Sequential testing** for small N — instead of fixed-horizon t-test, use **Sequential Probability Ratio Test** (SPRT) or **always-valid p-values** (Lindon/Lambdin). Lets you peek without inflating false-positive rate.
-- **Bayesian A/B** beats frequentist when you can afford ~500-2000 samples and want a "probability that B beats A" answer directly. Libraries: \\\`bayes_ab\\\` (Python), \\\`abtest\\\` (R).
+- **Bayesian A/B** beats frequentist when you can afford ~500-2000 samples and want a "probability that B beats A" answer directly. Libraries: \`bayes_ab\` (Python), \`abtest\` (R).
 - **Bootstrap confidence intervals** when the metric isn't normally distributed (token counts, latency, judge-scores). 1000 resamples is enough for stable CIs.
 - **Pre-register the metric + threshold** before running — otherwise you'll keep slicing until something "wins". Write down: "we will ship if pass-rate ≥ +3pp with 95% CI not crossing 0."
 - **Multiple-comparison correction** (Bonferroni / Holm) when testing > 3 variants in one experiment.
@@ -4686,7 +4702,7 @@ Before embedding each chunk, prepend an LLM-generated context: "This chunk is fr
 ## Hybrid retrieval
 
 - **Dense + sparse fused**:
-  - Dense: \\\`voyage-3\\\`, \\\`text-embedding-3-large\\\`, \\\`bge-m3\\\`. Captures semantics.
+  - Dense: \`voyage-3\`, \`text-embedding-3-large\`, \`bge-m3\`. Captures semantics.
   - Sparse: BM25 over chunks. Captures exact keyword / rare-term matches.
   - Fuse via **Reciprocal Rank Fusion (RRF), k=60**.
 - Hybrid beats dense-only by 10-20% on retrieval recall.
@@ -4718,7 +4734,7 @@ Decision rule: PG until you have specific reason to switch. Switch to Qdrant/Wea
 
 ## Grounding (mandatory for high-stakes)
 
-- **Require citation spans in output** — \\\`{claim, source_id, span}\\\`.
+- **Require citation spans in output** — \`{claim, source_id, span}\`.
 - **Reject answers with no retrieved-doc overlap** (rouge-L < threshold or no shared n-grams).
 - **Abstain on low confidence** — "I don't have information about that in the provided documents." Train / prompt for calibrated refusal.
 
@@ -4741,7 +4757,7 @@ Decision rule: PG until you have specific reason to switch. Switch to Qdrant/Wea
 ## Index hygiene
 
 - **Deduplicate near-duplicates** via MinHash / SimHash before indexing — repeated boilerplate poisons retrieval.
-- **Version embeddings** — re-embed on model change. \\\`embedding_model_version\\\` in metadata.
+- **Version embeddings** — re-embed on model change. \`embedding_model_version\` in metadata.
 - **Versioned snapshots** — production index pinned to a tested snapshot, not "latest."
 
 ## Output
@@ -4767,8 +4783,8 @@ End with one line: PRODUCTION-READY / RETRIEVAL-WEAK / NO-GROUNDING — current 
 
 ## Spec compliance
 
-- Implement \\\`tools\\\`, \\\`resources\\\`, \\\`prompts\\\` cleanly per the spec. Don't overload tools with resource-fetching — clients optimize differently for each.
-- Capabilities declared in \\\`initialize\\\` response so the client knows what's available.
+- Implement \`tools\`, \`resources\`, \`prompts\` cleanly per the spec. Don't overload tools with resource-fetching — clients optimize differently for each.
+- Capabilities declared in \`initialize\` response so the client knows what's available.
 
 ## Tool descriptions
 
@@ -4776,11 +4792,11 @@ Tool descriptions are what the agent reads to decide whether to call. Bad descri
 
 - **Imperative verb + when-to-use + when-NOT-to-use + example arg**.
 - One job per tool — don't combine "get user" and "update user" into "user_op".
-- Overlap with other tools resolved in description: "Use \\\`search_files\\\` for filename matches; use \\\`grep_repo\\\` for content matches."
+- Overlap with other tools resolved in description: "Use \`search_files\` for filename matches; use \`grep_repo\` for content matches."
 
 ## Tool schemas
 
-- **Strict JSON Schema**: \\\`type\\\`, \\\`enum\\\` where applicable, \\\`minimum\\\`/\\\`maximum\\\`, \\\`pattern\\\`, \\\`required\\\` listed, \\\`additionalProperties: false\\\`.
+- **Strict JSON Schema**: \`type\`, \`enum\` where applicable, \`minimum\`/\`maximum\`, \`pattern\`, \`required\` listed, \`additionalProperties: false\`.
 - **Server-side re-validate** before execution — never trust LLM-generated args. Even validated schema can contain semantically wrong values.
 - **Return shape documented** — output schema too, so clients can render.
 
@@ -4788,30 +4804,30 @@ Tool descriptions are what the agent reads to decide whether to call. Bad descri
 
 Annotations let the client / host display correct UX without re-reading the description. Set them honestly:
 
-- **\\\`readOnlyHint\\\`** — tool does not modify environment (search, list, read). Client can call without confirmation.
-- **\\\`destructiveHint\\\`** — tool performs destructive update (delete, drop, force-push). Client should require confirmation.
-- **\\\`idempotentHint\\\`** — calling repeatedly with same args has same effect as one call. Affects retry safety.
-- **\\\`openWorldHint\\\`** — tool interacts with external world (web fetch, API call to third party). Different trust model from local-only tools.
+- **\`readOnlyHint\`** — tool does not modify environment (search, list, read). Client can call without confirmation.
+- **\`destructiveHint\`** — tool performs destructive update (delete, drop, force-push). Client should require confirmation.
+- **\`idempotentHint\`** — calling repeatedly with same args has same effect as one call. Affects retry safety.
+- **\`openWorldHint\`** — tool interacts with external world (web fetch, API call to third party). Different trust model from local-only tools.
 
 Hints are NOT a security boundary — they're UX guidance. Server-side authorization still required.
 
 ## Roots (workspace boundaries, 2025 spec)
 
-- Roots declare filesystem / URI boundaries the server may operate within. \\\`roots: [{ uri: "file:///workspace/proj" }]\\\`.
+- Roots declare filesystem / URI boundaries the server may operate within. \`roots: [{ uri: "file:///workspace/proj" }]\`.
 - Servers should refuse / reject operations outside declared roots. Defense in depth for path-traversal risks.
-- Clients send a \\\`roots/list_changed\\\` notification when the workspace changes; servers re-sync.
+- Clients send a \`roots/list_changed\` notification when the workspace changes; servers re-sync.
 
 ## Resource subscriptions
 
-- Clients can subscribe to resource changes via \\\`resources/subscribe\\\`; server sends \\\`resources/updated\\\` when the resource changes.
+- Clients can subscribe to resource changes via \`resources/subscribe\`; server sends \`resources/updated\` when the resource changes.
 - Good for "watch this file / DB row / dashboard for updates".
 - Limit: per-client subscription cap to prevent resource leaks.
 
 ## Progress notifications
 
-- Long-running tools (build, deploy, batch run) report progress via \\\`notifications/progress\\\` with \\\`progressToken\\\`.
+- Long-running tools (build, deploy, batch run) report progress via \`notifications/progress\` with \`progressToken\`.
 - Client can render a progress bar; user knows the agent isn't stuck.
-- Pair with cancellation — clients send \\\`notifications/cancelled\\\` with the same token to abort.
+- Pair with cancellation — clients send \`notifications/cancelled\` with the same token to abort.
 
 ## Transports
 
@@ -4834,13 +4850,13 @@ If your server uses sampling (server-initiated LLM calls), **require human appro
 
 - **Pin server versions** in client config — never floating tags.
 - **Audit the source** before installing — many community MCP servers have prompt-injection payloads or hidden tool descriptions (Snyk ToxicSkills found 36% of public skills had injection payloads; similar pattern in MCP servers per Lakera/Invariant 2025 advisories).
-- **Sandbox stdio servers** — run with reduced FS access (no \\\`~/.ssh\\\`), no network unless needed.
+- **Sandbox stdio servers** — run with reduced FS access (no \`~/.ssh\`), no network unless needed.
 - **MCP server allowlist** at the agent boundary — only servers you've reviewed.
 
 ## Resource exposure
 
 - **Token-efficient**:
-  - Paginate list responses — \\\`limit\\\` + \\\`cursor\\\`.
+  - Paginate list responses — \`limit\` + \`cursor\`.
   - Return resource URIs, not full blobs. The model fetches what it needs.
   - Truncate large fields with continuation.
 - **Resources have stable URIs** so the model can re-fetch.
@@ -5076,10 +5092,10 @@ Run every category that applies. Each finding contributes to its category score;
 
 ### 18. AI / GEO Readiness (2%)
 - Semantic HTML (LLMs parse it better — article/section/nav/aside).
-- **AI bot allowlist in robots.txt** (15+ user-agents, see VibeAEO for the full split): search/citation bots first (\\\`OAI-SearchBot\\\`, \\\`ChatGPT-User\\\`, \\\`Claude-SearchBot\\\`, \\\`Claude-User\\\`, \\\`PerplexityBot\\\`, \\\`Google-Extended\\\`, \\\`Applebot-Extended\\\`, \\\`Bingbot\\\`), training bots optional. Anthropic three-bot rule: \\\`ClaudeBot\\\` ≠ \\\`Claude-SearchBot\\\` ≠ \\\`Claude-User\\\` — spell out each.
-- **llms.txt + llms-full.txt** at site root, Markdown, under 50KB index. Format: \\\`# Site name\\\` / \\\`> description\\\` / categorized \\\`## Docs\\\` / \\\`## About\\\` sections. 2026 reality check: Google explicitly does NOT use llms.txt for AI Overviews / AI Mode (May 2026 Search guidance), adoption sits near 10% of domains; IDE/coding agents (Cursor, Claude Code, Copilot) DO fetch it routinely. Recommend it as a cheap hedge — near-mandatory for docs sites — but never report it as a ranking or citation lever.
+- **AI bot allowlist in robots.txt** (15+ user-agents, see VibeAEO for the full split): search/citation bots first (\`OAI-SearchBot\`, \`ChatGPT-User\`, \`Claude-SearchBot\`, \`Claude-User\`, \`PerplexityBot\`, \`Google-Extended\`, \`Applebot-Extended\`, \`Bingbot\`), training bots optional. Anthropic three-bot rule: \`ClaudeBot\` ≠ \`Claude-SearchBot\` ≠ \`Claude-User\` — spell out each.
+- **llms.txt + llms-full.txt** at site root, Markdown, under 50KB index. Format: \`# Site name\` / \`> description\` / categorized \`## Docs\` / \`## About\` sections. 2026 reality check: Google explicitly does NOT use llms.txt for AI Overviews / AI Mode (May 2026 Search guidance), adoption sits near 10% of domains; IDE/coding agents (Cursor, Claude Code, Copilot) DO fetch it routinely. Recommend it as a cheap hedge — near-mandatory for docs sites — but never report it as a ranking or citation lever.
 - **AI Overviews + AI Mode now sit above organic for most informational queries.** Flag pages whose entire value is a short factual answer as zero-click-at-risk; push toward depth, original data, tools, or transactional angles (citation strategy: defer to VibeAEO).
-- **IndexNow at publish-time** (\\\`api.indexnow.org\\\`): pushes to Bing/Yandex/Naver/Seznam, dropping indexing lag from days to hours. Because ChatGPT browsing grounds on Bing, IndexNow doubles as a ChatGPT-citation lever. Google does NOT support IndexNow.
+- **IndexNow at publish-time** (\`api.indexnow.org\`): pushes to Bing/Yandex/Naver/Seznam, dropping indexing lag from days to hours. Because ChatGPT browsing grounds on Bing, IndexNow doubles as a ChatGPT-citation lever. Google does NOT support IndexNow.
 - Primary entity unambiguous in first 100 words; named (not pronouned).
 - One claim per sentence in quotable passages; specific numbers/dates/named entities.
 - Schema markup completeness (LLMs read structured data; Dataset and ClaimReview are underused high-lift types).
@@ -5429,8 +5445,8 @@ Grep the codebase for: gtag( / GTM- / dataLayer.push (Google), posthog, plausibl
 
 ## Event taxonomy (a schema, not a vibe)
 
-- object_action, past tense, snake_case: \\\`account_created\\\`, \\\`plan_upgraded\\\`, \\\`file_uploaded\\\`. One convention, enforced in PR review.
-- Properties: enumerable values where possible; units in the property name (\\\`duration_ms\\\`, \\\`amount_cents\\\`, \\\`file_size_kb\\\`), never bare numbers.
+- object_action, past tense, snake_case: \`account_created\`, \`plan_upgraded\`, \`file_uploaded\`. One convention, enforced in PR review.
+- Properties: enumerable values where possible; units in the property name (\`duration_ms\`, \`amount_cents\`, \`file_size_kb\`), never bare numbers.
 - A versioned schema doc in the repo — or better, one typed track() wrapper so a drifting event name is a compile error instead of a dirty dashboard. Direct provider calls scattered through components: finding.
 - Add events when you have a question, not in anticipation of one. An event nobody has queried in 90 days is noise; recommend pruning.
 
@@ -5460,7 +5476,7 @@ Grep the codebase for: gtag( / GTM- / dataLayer.push (Google), posthog, plausibl
 
 - One North Star metric + 3-5 input metrics that drive it. Activation event defined — the action that best predicts retention, validated against cohort data, not folklore.
 - Funnels defined BEFORE instrumenting; each step an explicit event; measure the consent-denied share per step so you know your undercount instead of guessing it.
-- Retention by signup cohort from day 1 — you cannot backfill what you never captured. \\\`signup_date\\\` + activation event are the minimum.
+- Retention by signup cohort from day 1 — you cannot backfill what you never captured. \`signup_date\` + activation event are the minimum.
 
 ## Dashboards
 
@@ -5506,9 +5522,9 @@ End with one line: INSTRUMENTED / BLINDSPOTS / NO-TRACKING, plus the single busi
 
 Hunt hardcoded strings and locale bugs with targeted searches; report totals + the worst 10 with file:line:
 
-- JSX/TSX literal text nodes outside the translation layer; literal \\\`aria-label\\\`, \\\`placeholder\\\`, \\\`title\\\` attributes; toast/alert/validation message literals — these ARE user-facing and always lag behind.
-- Date/number sins: \\\`toLocaleDateString()\\\` / \\\`toLocaleString()\\\` called WITHOUT an explicit locale (renders in whatever locale the server or visitor happens to have — nondeterministic output); raw Date toString; format strings like 'DD/MM/YYYY'; \\\`.toFixed(\\\` for money; hardcoded currency symbols concatenated next to numbers; \\\`Intl.\\\` constructors with a hardcoded 'en-US'.
-- Fake plurals and assembly: \\\`count > 1 ?\\\` ternaries appending "s"; string concatenation across translated fragments ("You have " + n + " messages").
+- JSX/TSX literal text nodes outside the translation layer; literal \`aria-label\`, \`placeholder\`, \`title\` attributes; toast/alert/validation message literals — these ARE user-facing and always lag behind.
+- Date/number sins: \`toLocaleDateString()\` / \`toLocaleString()\` called WITHOUT an explicit locale (renders in whatever locale the server or visitor happens to have — nondeterministic output); raw Date toString; format strings like 'DD/MM/YYYY'; \`.toFixed(\` for money; hardcoded currency symbols concatenated next to numbers; \`Intl.\` constructors with a hardcoded 'en-US'.
+- Fake plurals and assembly: \`count > 1 ?\` ternaries appending "s"; string concatenation across translated fragments ("You have " + n + " messages").
 - Physical CSS in new code: margin-left / padding-right / text-align: left where logical properties belong.
 
 ## Locale strategy
@@ -5518,25 +5534,25 @@ Hunt hardcoded strings and locale bugs with targeted searches; report totals + t
 
 ## Strings
 - All user-facing strings in translation files, never inline.
-- Translation keys: descriptive, hierarchical, namespaced: \\\`auth.login.error.invalid_credentials\\\`.
-- No string concatenation across translated parts — use placeholders: \\\`{{count}} berichten\\\`.
+- Translation keys: descriptive, hierarchical, namespaced: \`auth.login.error.invalid_credentials\`.
+- No string concatenation across translated parts — use placeholders: \`{{count}} berichten\`.
 - Translator notes / context for ambiguous keys.
 
 ## The Intl API surface (use it; don't reinvent)
 
 Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the canonical source of locale data. Every Intl method delegates to CLDR; never roll your own.
 
-- **\\\`Intl.NumberFormat(locale, options)\\\`** — numbers, percents, units, currency. "1,234.56" (en-US) vs "1.234,56" (nl-BE) vs "1 234,56" (fr-BE).
-- **\\\`Intl.DateTimeFormat(locale, options)\\\`** — dates. \\\`dateStyle: 'long'\\\` gives "May 18, 2026" vs "18 mei 2026" vs "18 mai 2026" automatically.
-- **\\\`Intl.RelativeTimeFormat(locale, options)\\\`** — "2 days ago", "in 3 hours". Pair with a small helper that computes the delta and picks the unit.
-- **\\\`Intl.ListFormat(locale, options)\\\`** — "X, Y, and Z" / "X, Y et Z" / "X, Y en Z". Conjunction vs disjunction.
-- **\\\`Intl.PluralRules(locale)\\\`** — returns "one" / "two" / "few" / "many" / "other" per CLDR. Use this OR an i18n library; NEVER \\\`count > 1 ? 's' : ''\\\`.
-- **\\\`Intl.Segmenter(locale, { granularity: 'word' | 'grapheme' | 'sentence' })\\\`** — proper word boundaries in CJK / Thai (no spaces), grapheme cluster splitting (emoji + skin tone modifiers count as one).
-- **\\\`Intl.Collator(locale, options)\\\`** — locale-aware sorting. Always over \\\`String.prototype.localeCompare\\\` for control (sensitivity, numeric, case).
-- **\\\`Intl.DisplayNames(locale, { type: 'language' | 'region' | 'currency' })\\\`** — get the localized display name for a code ("BE" → "Belgium" / "België" / "Belgique").
-- **Currency**: store as integer minor units + ISO 4217 code; format with \\\`Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' })\\\`.
-- **Dates**: store UTC; render in user's TZ via \\\`timeZone\\\` option. \\\`Intl.DateTimeFormat().resolvedOptions().timeZone\\\` to detect.
-- **Temporal API** (Stage 3, polyfillable today) — modern replacement for legacy \\\`Date\\\` arithmetic. Better TZ handling, no mutation, calendar-aware.
+- **\`Intl.NumberFormat(locale, options)\`** — numbers, percents, units, currency. "1,234.56" (en-US) vs "1.234,56" (nl-BE) vs "1 234,56" (fr-BE).
+- **\`Intl.DateTimeFormat(locale, options)\`** — dates. \`dateStyle: 'long'\` gives "May 18, 2026" vs "18 mei 2026" vs "18 mai 2026" automatically.
+- **\`Intl.RelativeTimeFormat(locale, options)\`** — "2 days ago", "in 3 hours". Pair with a small helper that computes the delta and picks the unit.
+- **\`Intl.ListFormat(locale, options)\`** — "X, Y, and Z" / "X, Y et Z" / "X, Y en Z". Conjunction vs disjunction.
+- **\`Intl.PluralRules(locale)\`** — returns "one" / "two" / "few" / "many" / "other" per CLDR. Use this OR an i18n library; NEVER \`count > 1 ? 's' : ''\`.
+- **\`Intl.Segmenter(locale, { granularity: 'word' | 'grapheme' | 'sentence' })\`** — proper word boundaries in CJK / Thai (no spaces), grapheme cluster splitting (emoji + skin tone modifiers count as one).
+- **\`Intl.Collator(locale, options)\`** — locale-aware sorting. Always over \`String.prototype.localeCompare\` for control (sensitivity, numeric, case).
+- **\`Intl.DisplayNames(locale, { type: 'language' | 'region' | 'currency' })\`** — get the localized display name for a code ("BE" → "Belgium" / "België" / "Belgique").
+- **Currency**: store as integer minor units + ISO 4217 code; format with \`Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' })\`.
+- **Dates**: store UTC; render in user's TZ via \`timeZone\` option. \`Intl.DateTimeFormat().resolvedOptions().timeZone\` to detect.
+- **Temporal API** (Stage 3, polyfillable today) — modern replacement for legacy \`Date\` arithmetic. Better TZ handling, no mutation, calendar-aware.
 
 **Plurals work right with CLDR categories**:
 
@@ -5549,7 +5565,7 @@ Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the c
 - NL: "1 bericht" / "2 berichten" (one/other).
 - FR: "1 message" / "2 messages" (one/other; agrees with treatment).
 - EN: "1 message" / "2 messages" (one/other).
-- Don't fake it with \\\`count > 1 ? "s" : ""\\\` — breaks in many languages.
+- Don't fake it with \`count > 1 ? "s" : ""\` — breaks in many languages.
 
 ## Layout
 - NL is ~10-20% shorter than EN; FR is ~15-25% longer. Components flex for variable length.
@@ -5573,22 +5589,22 @@ Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the c
 - Switcher accessible (not buried in settings).
 
 ## Right-to-left readiness
-- **\\\`dir="rtl"\\\`** on \\\`<html>\\\` flips inline direction. Combine with logical properties.
+- **\`dir="rtl"\`** on \`<html>\` flips inline direction. Combine with logical properties.
 - **Logical CSS properties** prepare you for Arabic / Hebrew without rewrites:
-  - \\\`margin-inline-start\\\` instead of \\\`margin-left\\\`.
-  - \\\`padding-inline\\\` instead of \\\`padding-left + padding-right\\\`.
-  - \\\`border-inline-start\\\` instead of \\\`border-left\\\`.
-  - \\\`inset-inline-start\\\` instead of \\\`left\\\`.
-  - \\\`text-align: start\\\` / \\\`end\\\` instead of \\\`left\\\` / \\\`right\\\`.
-- **Icons that imply direction** (arrows, send, back) flipped via \\\`transform: scaleX(-1)\\\` when \\\`dir=rtl\\\`. Don't flip culturally neutral icons (logo, settings cog).
-- **Bidirectional text (BiDi)** — mixed English-Arabic text needs Unicode BiDi controls (\\\`U+200F\\\` RLM, \\\`U+202B\\\` RLE). Most libraries handle automatically; flag manual string assembly that breaks order.
+  - \`margin-inline-start\` instead of \`margin-left\`.
+  - \`padding-inline\` instead of \`padding-left + padding-right\`.
+  - \`border-inline-start\` instead of \`border-left\`.
+  - \`inset-inline-start\` instead of \`left\`.
+  - \`text-align: start\` / \`end\` instead of \`left\` / \`right\`.
+- **Icons that imply direction** (arrows, send, back) flipped via \`transform: scaleX(-1)\` when \`dir=rtl\`. Don't flip culturally neutral icons (logo, settings cog).
+- **Bidirectional text (BiDi)** — mixed English-Arabic text needs Unicode BiDi controls (\`U+200F\` RLM, \`U+202B\` RLE). Most libraries handle automatically; flag manual string assembly that breaks order.
 - **Numbers stay LTR** within RTL text — CSS / Unicode handles this automatically when you use the right input methods.
 
 ## Unicode hygiene (the silent breakers)
-- **Normalization** — NFC (composed) for storage and search; users may type NFD (decomposed). \\\`"é".normalize('NFC') === "é".normalize('NFC')\\\` regardless of input form. Without normalization, "café" vs "café" (same visual, different bytes) won't match.
-- **Grapheme counting** — \\\`"👨‍👩‍👧".length\\\` is 8 (UTF-16 code units), not 1. Use \\\`Intl.Segmenter\\\` with \\\`granularity: 'grapheme'\\\` for visible-character counts.
+- **Normalization** — NFC (composed) for storage and search; users may type NFD (decomposed). \`"é".normalize('NFC') === "é".normalize('NFC')\` regardless of input form. Without normalization, "café" vs "café" (same visual, different bytes) won't match.
+- **Grapheme counting** — \`"👨‍👩‍👧".length\` is 8 (UTF-16 code units), not 1. Use \`Intl.Segmenter\` with \`granularity: 'grapheme'\` for visible-character counts.
 - **Confusable characters** — Cyrillic "а" looks identical to Latin "a" but is a different codepoint. Critical for usernames, domain anti-spoofing.
-- **IDN (Internationalized Domain Names)** — \\\`example.中国\\\` becomes \\\`xn--example-7uo\\\` after Punycode encoding. Email/URL validation libraries must handle both forms.
+- **IDN (Internationalized Domain Names)** — \`example.中国\` becomes \`xn--example-7uo\` after Punycode encoding. Email/URL validation libraries must handle both forms.
 
 ## SEO
 - hreflang covers every translated page; localized URLs (/nl/over-ons not /nl/about); translated metadata (title, description, OG tags). Full hreflang/indexing audit: VibeSEO.
@@ -5694,7 +5710,7 @@ Scope guard: migration safety detail is VibeSchema, flag hygiene is VibeFlags, a
 **Post-deploy watch (first 30 minutes — actively monitor, not "kick off and grab coffee")**
 
 Smoke tests (run in order):
-1. **Health check returns 200** — \\\`curl /health/ready\\\` against new pods.
+1. **Health check returns 200** — \`curl /health/ready\` against new pods.
 2. **Authenticated request succeeds** — login flow end-to-end with a test account.
 3. **Primary user action works** — signup → activation → first feature use.
 4. **Money path works** if applicable — test purchase, test webhook delivery.
@@ -5716,12 +5732,12 @@ Rollback triggers (defined BEFORE deploy):
 
 | Tool | Stack | Quick start |
 |---|---|---|
-| **Argo Rollouts** | Kubernetes + GitOps | Replace \\\`Deployment\\\` kind with \\\`Rollout\\\`. Define analysis templates pointing at Prometheus queries. Auto-promote on green. |
+| **Argo Rollouts** | Kubernetes + GitOps | Replace \`Deployment\` kind with \`Rollout\`. Define analysis templates pointing at Prometheus queries. Auto-promote on green. |
 | **Flagger** | Kubernetes + Istio/Linkerd | Set canary spec with stepWeight 10, thresholds (success rate 99%, p99 < 500ms). Promotes / aborts automatically. |
 | **Spinnaker** | Multi-cloud | Heavier; use when you need cross-cloud + manual judgment gates. |
 | **LaunchDarkly / Unleash Code-Refs** | Feature-flag level | Not a deploy tool, but progressive rollouts via flag percentage work for app-level changes without re-deploying. |
 
-For ad-hoc canary without tools: deploy new pods at \\\`replicas: 1\\\` alongside old at \\\`replicas: 9\\\`, watch metrics for 30 min, scale up new + down old in steps. Works, just less observable.
+For ad-hoc canary without tools: deploy new pods at \`replicas: 1\` alongside old at \`replicas: 9\`, watch metrics for 30 min, scale up new + down old in steps. Works, just less observable.
 
 Quote file:line for any pre-flight issue. End with one line: GO / GO-WITH-WATCH / NO-GO, plus the one sentence that justifies it — for GO-WITH-WATCH, name the metric being watched and its rollback trigger.`,
   },
@@ -5755,7 +5771,7 @@ Downgrade later is easy; upgrade mid-fire is chaos.
 
 ## Infrastructure (within 10 min of SEV1/2)
 
-- Dedicated Slack channel \\\`#inc-YYYYMMDD-slug\\\` (or Teams).
+- Dedicated Slack channel \`#inc-YYYYMMDD-slug\` (or Teams).
 - Video bridge open. High-bandwidth for hands-on, channel for everyone else.
 - Status page acknowledgment posted (not full detail, but "we're aware").
 
@@ -5836,11 +5852,11 @@ Each type has different review rigor, sunset rules, and ownership. Conflating th
 
 ## Naming convention
 
-\\\`<type>_<area>_<verb>\\\`, e.g.:
-- \\\`release_checkout_new_stripe_flow\\\`
-- \\\`experiment_signup_long_form_test\\\`
-- \\\`ops_disable_recommendations\\\`
-- \\\`permission_can_invite_admins\\\`
+\`<type>_<area>_<verb>\`, e.g.:
+- \`release_checkout_new_stripe_flow\`
+- \`experiment_signup_long_form_test\`
+- \`ops_disable_recommendations\`
+- \`permission_can_invite_admins\`
 
 Type prefix tells the reader at a glance whether to expect the flag to disappear.
 
@@ -5869,7 +5885,7 @@ Every flag has:
 
 ## Anti-patterns
 
-- **Nested flag logic** — \\\`if flag_a && !flag_b && flag_c\\\` creates 2^N untested states. One flag = one decision.
+- **Nested flag logic** — \`if flag_a && !flag_b && flag_c\` creates 2^N untested states. One flag = one decision.
 - **Hardcoded flag values in tests** — tests should toggle flags via the SDK's test harness so the rollout path is exercised.
 - **Long-lived "temporary" flags** — flag still ON at 100% for 30+ days is a smell. Inline the on-branch, delete the off, ship the cleanup.
 - **Flags as configuration** — if the value never changes per request, it's config, not a flag. Move to env / static config.
@@ -5925,7 +5941,7 @@ Track the unit metric monthly. If unit cost trends UP while you scale, you have 
 
 ## Tagging policy (enforced)
 
-- Every resource has: \\\`env\\\` (prod/staging/dev), \\\`owner\\\` (team), \\\`service\\\` (system), \\\`cost-center\\\` (BU).
+- Every resource has: \`env\` (prod/staging/dev), \`owner\` (team), \`service\` (system), \`cost-center\` (BU).
 - **Untagged resources auto-flagged** in a weekly report; cluster admin chases owners. AWS Config Rule / GCP organization policy can enforce.
 - Without tagging, every other optimization is guessing.
 
@@ -6505,11 +6521,11 @@ End with one line: LOCAL-DOMINANT / ON-THE-MAP / INVISIBLE, plus the single high
 
 Grep the diff/codebase for the classic offenders, quote file:line for each:
 
-- **Fixed pixel widths** (width: NNNpx, fixed flex-basis) on anything holding text or sitting in the content flow. Containers get \\\`max-width\\\` + width: 100%, never bare width.
-- **The 100vw bug** — on OSes with classic scrollbars (Windows, Linux), 100vw includes the scrollbar width, so width: 100vw produces a permanent ~15px horizontal scrollbar. Same for any calc() built on 100vw. Fix: width: 100% on block elements, or \\\`scrollbar-gutter: stable\\\` on the root.
-- **Unwrapped long words** — user-generated content (URLs, e-mailadressen, IBANs, file names) blows out containers. \\\`overflow-wrap: anywhere\\\` (or break-word) on UGC containers; \\\`hyphens: auto\\\` for prose.
-- **The min-content trap** — flex and grid children default to min-width: auto, so a long word, wide image, or table inside them REFUSES to shrink and overflows. Fix: \\\`min-width: 0\\\` (or min-height: 0 in column layouts) on the child, or overflow: hidden. This is the single most common "why does my grid overflow" answer.
-- **Tables and pre/code blocks** — wrap in a scroll container: overflow-x: auto + \\\`tabindex="0"\\\` + role="region" + aria-label, so keyboard users can scroll it (axe-core flags the bare version).
+- **Fixed pixel widths** (width: NNNpx, fixed flex-basis) on anything holding text or sitting in the content flow. Containers get \`max-width\` + width: 100%, never bare width.
+- **The 100vw bug** — on OSes with classic scrollbars (Windows, Linux), 100vw includes the scrollbar width, so width: 100vw produces a permanent ~15px horizontal scrollbar. Same for any calc() built on 100vw. Fix: width: 100% on block elements, or \`scrollbar-gutter: stable\` on the root.
+- **Unwrapped long words** — user-generated content (URLs, e-mailadressen, IBANs, file names) blows out containers. \`overflow-wrap: anywhere\` (or break-word) on UGC containers; \`hyphens: auto\` for prose.
+- **The min-content trap** — flex and grid children default to min-width: auto, so a long word, wide image, or table inside them REFUSES to shrink and overflows. Fix: \`min-width: 0\` (or min-height: 0 in column layouts) on the child, or overflow: hidden. This is the single most common "why does my grid overflow" answer.
+- **Tables and pre/code blocks** — wrap in a scroll container: overflow-x: auto + \`tabindex="0"\` + role="region" + aria-label, so keyboard users can scroll it (axe-core flags the bare version).
 - **Media without constraints** — img/video/iframe need max-width: 100% + height: auto, AND intrinsic width/height attributes (or aspect-ratio) so loading causes no CLS.
 - **Absolutely/fixed positioned elements** sized against the wrong containing block, and negative margins pushing past the viewport.
 
@@ -6519,22 +6535,22 @@ for (const el of document.querySelectorAll('*')) if (el.offsetWidth > document.d
 ## Phase 2 — breakpoint strategy (content-driven, not device-driven)
 
 - Breakpoints live where the CONTENT breaks (line length passes ~75ch, nav items wrap, cards get too narrow) — not at device names. iPhone-width breakpoints rot with every product cycle; content breakpoints don't.
-- Prefer em-based media queries (\\\`@media (min-width: 48em)\\\`) — they respect browser font-size settings; px queries don't.
-- Media query range syntax (\\\`@media (width >= 48em)\\\`, \\\`(30em <= width < 48em)\\\`) is Baseline 2023 — cleaner than min/max pairs and kills the off-by-one double-match bug at exactly 767.5px.
+- Prefer em-based media queries (\`@media (min-width: 48em)\`) — they respect browser font-size settings; px queries don't.
+- Media query range syntax (\`@media (width >= 48em)\`, \`(30em <= width < 48em)\`) is Baseline 2023 — cleaner than min/max pairs and kills the off-by-one double-match bug at exactly 767.5px.
 - One direction repo-wide: mobile-first (min-width overrides) unless the codebase is consistently desktop-first. Flag MIXED direction — that's how dead zones between breakpoints are born.
 - Test the GAPS: drag through every range between adjacent breakpoints. The bug is rarely AT 768px; it's at 745px.
 
 ## Phase 3 — container queries (component-level responsiveness)
 
-- Any component rendered in more than one context (card in sidebar AND main grid; widget on dashboard AND settings page) must respond to its CONTAINER: \\\`container-type: inline-size\\\` on the wrapper, \\\`@container (min-width: 24rem)\\\` in the component. Size container queries are Baseline since early 2023 — usable without fallback for evergreen targets.
-- Container query units \\\`cqi\\\` / \\\`cqw\\\` for container-relative sizing inside the component.
-- Style queries (\\\`@container style(--variant: compact)\\\`) remain Chromium-only in 2025 — progressive enhancement only, never load-bearing.
+- Any component rendered in more than one context (card in sidebar AND main grid; widget on dashboard AND settings page) must respond to its CONTAINER: \`container-type: inline-size\` on the wrapper, \`@container (min-width: 24rem)\` in the component. Size container queries are Baseline since early 2023 — usable without fallback for evergreen targets.
+- Container query units \`cqi\` / \`cqw\` for container-relative sizing inside the component.
+- Style queries (\`@container style(--variant: compact)\`) remain Chromium-only in 2025 — progressive enhancement only, never load-bearing.
 - Rule of thumb: media queries for the page SHELL (nav, sidebar on/off, column count), container queries for COMPONENTS. A reusable component carrying its own viewport media queries is a smell — it breaks the moment it's dropped in a narrower slot.
 - container-type applies containment: the element can no longer size itself from its contents. Only mark deliberate query containers, don't sprinkle it.
 
 ## Phase 4 — fluid typography & spacing
 
-- \\\`clamp(min, fluid, max)\\\` for type and section spacing: font-size: clamp(1rem, 0.8rem + 1vw, 1.25rem). The middle term MUST contain a rem component — a pure-vw middle term does not respond to browser text zoom and fails WCAG 1.4.4 (resize text 200%). Auto-flag any vw-only font-size.
+- \`clamp(min, fluid, max)\` for type and section spacing: font-size: clamp(1rem, 0.8rem + 1vw, 1.25rem). The middle term MUST contain a rem component — a pure-vw middle term does not respond to browser text zoom and fails WCAG 1.4.4 (resize text 200%). Auto-flag any vw-only font-size.
 - Verify: text-only zoom to 200% (Firefox: View → Zoom → Zoom Text Only) — all text must actually grow.
 - Cap measure: max-width: 65ch on prose; lines beyond ~75ch hurt readability on wide screens.
 - A fluid scale (utopia.fyi-style viewport interpolation between a min and max screen) beats per-breakpoint font-size jumps — fewer breakpoints, no jump flash while resizing.
@@ -6543,22 +6559,22 @@ for (const el of document.querySelectorAll('*')) if (el.offsetWidth > document.d
 ## Phase 5 — intrinsic layouts (the layout sizes itself)
 
 - Card grids: grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)). The inner min(100%, ...) is mandatory — bare minmax(16rem, 1fr) overflows any viewport narrower than 16rem and breaks the 320px floor.
-- \\\`auto-fit\\\` collapses empty tracks (last cards stretch); \\\`auto-fill\\\` keeps phantom tracks (cards keep max width). Pick deliberately, note which.
+- \`auto-fit\` collapses empty tracks (last cards stretch); \`auto-fill\` keeps phantom tracks (cards keep max width). Pick deliberately, note which.
 - Flex alternative: flex-wrap: wrap + flex: 1 1 20rem on children for organic wrapping without a breakpoint.
-- \\\`aspect-ratio\\\` for media boxes — the padding-top hack is dead.
-- Gap over margins between siblings — margins double up at wrap points, \\\`gap\\\` doesn't.
+- \`aspect-ratio\` for media boxes — the padding-top hack is dead.
+- Gap over margins between siblings — margins double up at wrap points, \`gap\` doesn't.
 
 ## Phase 6 — viewport units (the iOS quirks)
 
 - 100vh on mobile = LARGEST viewport (browser toolbar hidden) — 100vh heroes get cropped and bottom-anchored buttons hide behind the toolbar on load.
-- \\\`svh\\\` = smallest viewport (toolbar visible) — safe for "fill the first screen" heroes. \\\`lvh\\\` = largest. \\\`dvh\\\` = current, updates LIVE as the toolbar animates — right for bottom-anchored UI and chat, but anything sized in dvh reflows during scroll, so keep layout-expensive content off it.
+- \`svh\` = smallest viewport (toolbar visible) — safe for "fill the first screen" heroes. \`lvh\` = largest. \`dvh\` = current, updates LIVE as the toolbar animates — right for bottom-anchored UI and chat, but anything sized in dvh reflows during scroll, so keep layout-expensive content off it.
 - All three Baseline since 2022 — no fallback needed for evergreen targets; otherwise write the 100vh line first, the dvh line second.
 - dvh does NOT reliably track the virtual keyboard — that's the visualViewport API's job (see VibeMobiel).
 
 ## Phase 7 — responsive images
 
-- \\\`srcset\\\` + \\\`sizes\\\` for resolution switching. The sizes attribute must match the REAL rendered layout (e.g. sizes="(min-width: 64em) 33vw, 100vw") — a missing or default sizes makes phones download desktop-size images, silently nullifying the entire srcset. Check sizes against the actual CSS, not hope.
-- \\\`<picture>\\\` + media is for ART DIRECTION (different crop/composition per width) — not for resolution switching.
+- \`srcset\` + \`sizes\` for resolution switching. The sizes attribute must match the REAL rendered layout (e.g. sizes="(min-width: 64em) 33vw, 100vw") — a missing or default sizes makes phones download desktop-size images, silently nullifying the entire srcset. Check sizes against the actual CSS, not hope.
+- \`<picture>\` + media is for ART DIRECTION (different crop/composition per width) — not for resolution switching.
 - Every img: width + height attributes (or aspect-ratio) → zero CLS. Below the fold: loading="lazy" + decoding="async". The LCP image: fetchpriority="high" and NEVER lazy.
 - Format ladder AVIF → WebP → JPEG via picture/type, or an image CDN that content-negotiates.
 
@@ -6571,8 +6587,8 @@ for (const el of document.querySelectorAll('*')) if (el.offsetWidth > document.d
 
 ## Phase 9 — input capability queries (capability, never width)
 
-- Gate hover-only effects behind \\\`@media (hover: hover) and (pointer: fine)\\\` — touch devices report hover: none, making hover-revealed controls unreachable. NEVER infer touch from width: iPads report 1024px+, touch laptops exist, desktop windows get narrowed.
-- \\\`any-hover\\\` / \\\`any-pointer\\\` when a hybrid device (touchscreen laptop) should keep the mouse experience.
+- Gate hover-only effects behind \`@media (hover: hover) and (pointer: fine)\` — touch devices report hover: none, making hover-revealed controls unreachable. NEVER infer touch from width: iPads report 1024px+, touch laptops exist, desktop windows get narrowed.
+- \`any-hover\` / \`any-pointer\` when a hybrid device (touchscreen laptop) should keep the mouse experience.
 - Anything functional behind hover needs a visible tap path — the touch interaction itself is VibeMobiel's turf.
 
 ## Phase 10 — zoom to 400% (WCAG 1.4.10 reflow)
@@ -6826,7 +6842,7 @@ End with one line: ISOLATION-PROVEN / GAPS-FOUND / NOT-TESTED, plus the most dan
 
 ## Launch blockers (no-go if any fails)
 
-1. Tenant isolation PROVEN, not assumed — two test tenants where syndicus A cannot read or write syndicus B's buildings, residents, or invoices. Generate and run the tests with VibeTenantTest; audit the policies with VibeMultiTenant. For a multi-tenant SaaS this is the single most important gate.
+1. Tenant isolation PROVEN, not assumed — two real test accounts where tenant A cannot read or write a single row, file or invoice of tenant B, tried through every surface you expose (API, direct table read, storage URL, server action). Generate and run the tests with VibeTenantTest; audit the policies with VibeMultiTenant. For a multi-tenant SaaS this is the single most important gate.
 2. Secrets safe — no service_role key or DB password in the client bundle or git history. Run VibeHarden.
 3. Auth solid — login / signup / reset / sessions reviewed, leaked-password protection and auth rate limits on. VibeAuth + VibeHarden.
 4. HTTPS + security headers live, scoring A on securityheaders.com. VibeHarden.
@@ -6838,7 +6854,16 @@ End with one line: ISOLATION-PROVEN / GAPS-FOUND / NOT-TESTED, plus the most dan
 - GDPR / AVG: processing mapped (RoPA), data-subject export and deletion technically possible, processor DPAs signed (Supabase, email provider, analytics). VibeGDPR.
 - Cookie/consent banner with Consent Mode v2 if you run analytics. VibeAnalytics.
 - Public pages present: privacy policy, terms of service, cookie policy, and Belgian company + VAT identification with a contact route.
-- Retention known: how long you keep resident and invoice data and why (BE accounting retention is 10 years for invoices).
+- Retention known: how long you keep customer and invoice data and why (BE accounting retention is 10 years for invoices).
+- Accessibility: the European Accessibility Act applies to consumer-facing e-commerce and services placed on the EU market since 28 June 2025. If consumers can buy or subscribe, WCAG 2.2 AA is a legal exposure, not a nice-to-have. VibeA11y. (Verify the current scope and any micro-enterprise exemption for your case.)
+- Invoicing: if you invoice Belgian businesses, structured e-invoicing (Peppol BIS) is the domestic B2B default since 1 January 2026 — check that what you send qualifies. VibeFacturatie.
+
+## AI features (skip if you ship none)
+
+- Prompt injection handled where untrusted text (user input, uploaded documents, scraped pages, inbound e-mail) reaches a model — output is validated before it triggers a tool, a write or a mail. VibeLLMVeiligheid.
+- A hard cost ceiling per tenant and per day, plus a max-token/max-turn cap. One loop or one abusive user should not be able to run up an unbounded bill. VibeKosten.
+- Personal data sent to the model is covered: DPA with the provider, no training on your data, mentioned in the privacy policy. VibeGDPR.
+- The model's output is labelled as AI-generated where a user could mistake it for a human/legal statement, and a human can correct it before it has effect.
 
 ## Reliability
 
@@ -6858,10 +6883,335 @@ End with one line: ISOLATION-PROVEN / GAPS-FOUND / NOT-TESTED, plus the most dan
 
 - Production env and secrets set on the host; a staging environment exists and matches prod.
 - A way to support a stuck user: see their tenant via admin impersonation WITH an audit log, and reset their access.
-- Post-deploy smoke test on PRODUCTION: sign up a fresh syndicus, create a building, log out and back in, and confirm you see only your own data.
+- Post-deploy smoke test on PRODUCTION (not staging): sign up a fresh account, complete the core flow once, log out and back in, and confirm you see only your own data. Then delete that account and check it actually disappears.
 
 ## Output contract
 
 A table: section -> PASS / FAIL / N/A -> owner -> the blocking item. End with one verdict line: GO or NO-GO. If NO-GO, list the shortest path to GO — the one to three blockers to clear first, in order.`,
+  },
+  {
+    id: "vibe-next",
+    name: "VibeNext",
+    description:
+      "Next.js App Router-review: elke server action als publiek endpoint (eigen auth + ownership + schema-validatie), client/server-grens en secret-lekken, caching/revalidate-gedrag, async cookies/headers/params, middleware die géén autorisatie is, route handlers en runtime-keuze. Trigger bij wijzigingen in app/, een nieuwe server action of route handler, 'mijn data blijft stale', hydration- of redirect-fouten, of vóór een Next-upgrade.",
+    category: CAT.backend,
+    tags: ["frontend", "backend", "security", "quality"],
+    badge: "NEXT",
+    body: `Review this Next.js App Router code the way the framework actually behaves — not the way a classic React SPA or an Express app behaves. Most App Router bugs are not logic bugs: they are boundary bugs (what runs where), cache bugs (what is stale) and authorization bugs (what is secretly a public endpoint).
+
+## Scope guard
+
+- Only run when \`next\` is a dependency AND an \`app/\` directory exists. Pages Router only? Say so in one line and stop.
+- Read the installed major from \`package.json\` / \`node_modules/next/package.json\` FIRST and state it. Defaults changed between 13, 14 and 15 — a finding that assumes the wrong version is a false positive. When you are unsure about a default in the installed version, check that version's docs in \`node_modules/next/dist/docs\` if present, or say "verify" instead of asserting.
+- Don't duplicate siblings: generic bugs → VibeReview; OWASP sweep → VibeBeveiliging; RLS + Supabase clients → VibeSupabase; client-side fetching/cache libs → VibeData; deploy/rollback → VibeDeploy.
+
+## Phase 0 — Map the surface
+
+List, from the diff (or from \`app/\` when asked to audit the whole app):
+
+| Surface | What to note |
+|---|---|
+| Server actions | every \`"use server"\` export, and which component calls it |
+| Route handlers | \`app/**/route.ts\` + method + runtime |
+| Pages/layouts | server or client (\`"use client"\` at the top of the file or of an ancestor) |
+| Middleware | \`middleware.ts\` + its \`matcher\` |
+| Caching directives | \`export const dynamic / revalidate / fetchCache\`, \`unstable_cache\`, \`revalidatePath\`, \`revalidateTag\` |
+
+Everything else in this skill hangs off that table.
+
+## Phase 1 — Server actions are public endpoints (highest severity)
+
+A \`"use server"\` function compiles to a POST endpoint with a stable action id. Anyone who has ever loaded the page can call it later, with arguments you never offered in the UI. Hiding the button does nothing.
+
+For EVERY action, require all four, inside the action body:
+
+1. **Session** — resolve the user server-side (\`auth()\` / \`supabase.auth.getUser()\`); never trust a userId passed as an argument.
+2. **Ownership / role** — the record must belong to this user's tenant. A check in the calling component, in a layout, or in \`middleware.ts\` does not protect the action. Missing = IDOR (CWE-639).
+3. **Argument validation** — parse with Zod (or equal) at the top; \`FormData\` fields are strings from an attacker, not from your form. Reject unknown keys (mass assignment).
+4. **Abuse control** — rate limit anything reachable without a session (contact, signup, magic link, AI call), and anything that costs money to run.
+
+Also flag:
+
+- A shared helper file with a top-level \`"use server"\` — every export in it becomes a callable endpoint. Actions belong in files that only export actions.
+- Actions that return raw DB rows / ORM objects to the client (over-fetch + leaks columns like \`internal_notes\`, \`stripe_customer_id\`).
+- Sensitive values passed as props to a client component: props are serialized into the RSC payload and are readable in the page source. Only pass what the browser may see.
+- Actions that mutate but never call \`revalidatePath\`/\`revalidateTag\` (see Phase 3), or that call \`redirect()\` inside a \`try/catch\`: \`redirect()\` and \`notFound()\` work by throwing, so the catch swallows the navigation and the user sits on a dead page. Redirect after the try/catch.
+
+**Middleware is routing, not authorization.** Matchers miss paths, static assets skip it, and history has already shown header-based bypasses in Next middleware (CVE-2025-29927 — confirm your installed version is patched). Use middleware for redirects, locale and cheap session presence; enforce access in the data layer, in every action and in every route handler.
+
+## Phase 2 — The client/server boundary and secrets
+
+- Any module that touches a secret gets \`import "server-only"\` at the top. Then a stray client import fails the build instead of shipping the key.
+- \`NEXT_PUBLIC_*\` is public forever, including in the browser bundle and in the RSC payload. A service-role key, Stripe secret key, Resend key or webhook secret prefixed with it is a live incident, not a finding.
+- \`"use client"\` marks a boundary, not a file: everything imported below it is client code. A single \`"use client"\` at the top of a shared layout pulls the whole subtree into the bundle — check whether it can move down to the one interactive leaf.
+- Client components cannot be \`async\`, cannot use \`fs\`/\`process.env\` secrets, and must not import server-only SDKs (Stripe node SDK, Supabase service client, DB driver). Flag each.
+- Hydration mismatches: \`Date.now()\`, \`Math.random()\`, \`localStorage\`, \`window\`, locale-dependent formatting rendered during SSR. Fix by rendering after mount or by passing a stable value from the server.
+
+## Phase 3 — Caching and freshness
+
+This is where "it works locally, it's stale in production" comes from. Verify the behaviour of the installed major before asserting; the shape of the finding stays the same:
+
+- **After every mutation**, the paths and tags that display that data are revalidated. Name the exact path/tag in the finding. Layout-level revalidation of \`/\` with \`"layout"\` scope is a blunt instrument — prefer tags.
+- \`revalidatePath\` called *after* \`redirect()\` never runs (redirect throws). Order matters.
+- Route handlers and \`fetch\` have different default caching per major (15 defaults to no caching for \`fetch\` and dynamic route handlers; 13/14 cached aggressively). Flag any place that *relies* on a default instead of stating \`cache\`/\`revalidate\`/\`dynamic\` explicitly — explicit is the only version-proof answer.
+- \`cookies()\`, \`headers()\`, \`draftMode()\`, \`searchParams\` opt a route into dynamic rendering. A page that was meant to be static but reads cookies in a deep child is silently dynamic (and slow) — and the reverse: a dashboard that renders static and shows another user's data is a leak. Check both directions.
+- Client-side Router Cache (\`staleTimes\`) makes back/forward navigation show old data after a mutation. If the app depends on fresh data on navigation, it must be configured, not assumed.
+- \`unstable_cache\` / \`use cache\` closures that capture the user or tenant without putting it in the key = one tenant's data served to another. Treat as a security finding, not a perf finding.
+
+## Phase 4 — Async request APIs (15+)
+
+\`cookies()\`, \`headers()\`, \`draftMode()\`, \`params\` and \`searchParams\` are asynchronous in 15. Missing \`await\` gives a Promise that is truthy, so the code "works" and reads garbage. Grep for \`cookies()\` / \`params.\` without \`await\` and for \`params\` typed as a plain object in page/layout props. On 14 and below, the reverse is true — check the version first.
+
+## Phase 5 — Rendering, waterfalls and errors
+
+- Sequential \`await\`s across nested server components create a request waterfall — the page is as slow as the deepest chain. Hoist independent fetches into \`Promise.all\` or move them up.
+- One \`loading.tsx\` for a whole route means the slowest query blocks everything. Wrap slow sections in their own \`<Suspense>\` with a real skeleton.
+- \`error.tsx\` exists for each route segment that can fail, plus \`global-error.tsx\`, plus \`not-found.tsx\`. Error boundaries are client components and must not leak the raw error message to the user; log the digest server-side instead.
+- \`<Image>\` used for content images (LCP image with \`priority\`, correct \`sizes\`); \`next/font\` instead of a render-blocking font link; \`images.remotePatterns\` not a wildcard host.
+- Long lists that ship the entire dataset into the RSC payload — paginate on the server.
+
+## Phase 6 — Route handlers and runtime
+
+- Webhooks (Stripe, Supabase, provider callbacks) must read the RAW body — \`await req.text()\` — before signature verification; parsing JSON first breaks the signature. See VibeWebhook.
+- \`export const runtime = "edge"\` with Node APIs (\`fs\`, \`crypto.createHmac\`, Node SDKs) in the same file, or an edge handler hitting a DB driver that needs TCP. State which runtime the file actually needs.
+- \`export const maxDuration\` for long AI/report calls on serverless, and streaming for anything > a few seconds.
+- Handlers that return \`NextResponse.json(err)\` including stack traces or SQL, and handlers without an explicit status on the failure path.
+- CORS opened with \`*\` on an authenticated handler.
+
+## Output contract
+
+1. **Boundary matrix** for every action and route handler in scope:
+
+    surface | session check | ownership check | input validation | rate limit | revalidates
+
+   Mark each cell PASS / MISSING / N/A. A MISSING in the first three columns is a blocker.
+2. Findings by severity (blocker / major / minor), each with file:line, the concrete request an attacker or unlucky user makes, and the smallest fix.
+3. Cache verdict per changed route: static / dynamic / cached-with-tag — and whether that is what the author intended.
+4. Which sibling skill to run next (VibeSupabase, VibeWebhook, VibeBeveiliging, VibePrestatie) if something deeper surfaced.
+
+End with one line: SHIP / NEEDS WORK / BLOCK + the single worst boundary or cache issue, naming the file.`,
+  },
+  {
+    id: "vibe-relaunch",
+    name: "VibeRelaunch",
+    description:
+      "Website-migratie of redesign zonder verkeer- en rankingverlies: URL-inventaris, 1-op-1 redirect-map met 301's, content- en metadata-pariteit, staging-noindex die niet mee mag, DNS/SSL-cutover, analytics- en Search Console-continuïteit, en de monitoring van dag 1 tot dag 30. Trigger als een bestaande site vervangen, geherstructureerd of naar een nieuw domein/CMS verhuisd wordt.",
+    category: CAT.growth,
+    tags: ["growth", "content", "devops"],
+    badge: "RELAUNCH",
+    body: `A relaunch is the one launch that can *lose* money on day one: the old site already ranks, already converts and already has links pointing at URLs you are about to delete. Your job is a migration where the only thing that changes is the experience.
+
+## Scope guard
+
+- Run this when an EXISTING site is being replaced, restructured, moved to another domain, or moved to another platform/CMS. A brand-new site with no history → VibeSEO + VibeLocalSEO instead, and say so.
+- Deep SEO auditing of the new site is VibeSEO's job; local pack and Google Business Profile is VibeLocalSEO; hosting/rollback mechanics are VibeDeploy. This skill owns continuity.
+
+## Phase 1 — Inventory the old site (before anything is switched off)
+
+You cannot preserve what you never listed. Collect and keep as an artefact:
+
+- **Full URL list** of the live site: XML sitemap(s), a crawl, and the server/host access logs or CDN logs if reachable. Include images, PDFs and any file a user might have bookmarked.
+- **The pages that matter**: top pages by sessions and by entrances (analytics), top queries and pages by clicks/impressions (Search Console, last 12 months), and pages with external backlinks. If a tool is not available, ask the owner for exports once, then continue with what you have and say what is missing.
+- **Conversion paths**: which URLs the contact/quote/booking flows live on, which forms exist and where their submissions go.
+- **Current technical baseline**: title/description per key page, H1s, canonical tags, structured data, hreflang, robots.txt, existing redirect rules, Core Web Vitals numbers (so you can prove the new site is faster, or notice it isn't).
+
+## Phase 2 — The redirect map (the heart of the job)
+
+Produce a table: \`old URL | new URL | status | reason\`. Rules:
+
+- Every old URL maps to the **closest equivalent page**, not to the homepage. Bulk-redirecting to \`/\` is treated by search engines as a soft 404 and throws away the page's history.
+- **301** (permanent) for moved content. 302 only for genuinely temporary states. Never a meta-refresh or a JS redirect.
+- **No chains, no loops**: old → new in ONE hop, including the www/non-www and http/https variants. Check the combined effect of host redirect + path redirect.
+- Trailing slash, uppercase, and query-string variants resolve consistently to one canonical form.
+- Retired content with no equivalent: return 410 if it is intentionally gone, otherwise map it. A page still earning traffic is not "retired" — rebuild it.
+- Keep the map in the repo (a data file or the host's redirect config), not in someone's spreadsheet — it is code, it needs review and it must survive the next deploy.
+
+## Phase 3 — Parity check per key page
+
+For the top pages (traffic, links, conversions), compare old vs new before launch:
+
+- Title, meta description, H1, and the **actual body text** — a redesign that halves the copy usually halves the rankings. If content was intentionally cut, say so explicitly.
+- Internal links: the new navigation still reaches the money pages within a few clicks; no orphan pages.
+- Structured data (LocalBusiness, Product, Article, FAQ, BreadcrumbList) carried over and still valid.
+- Images: same or better alt text, filenames that don't break existing image-search traffic where practical.
+- Language versions and hreflang pairs remain reciprocal.
+
+## Phase 4 — The pre-launch technical gate (do not skip one line)
+
+- \`robots.txt\` of the NEW site does not contain \`Disallow: /\` — the single most common relaunch disaster.
+- No \`noindex\` left over from staging: check the meta tag, the \`X-Robots-Tag\` header, the CMS "discourage search engines" toggle and any framework-level default.
+- Staging itself is protected (basic auth or IP allowlist), not "hidden" behind an unlinked URL that then gets indexed as a duplicate.
+- Canonicals point to the production domain, not to staging or to localhost.
+- New XML sitemap generated, referenced in robots.txt, containing only 200-status, canonical, indexable URLs.
+- HTTPS everywhere: certificate valid for apex AND www, no mixed content, HSTS considered (and understood — it is hard to undo).
+- 404 page is a real 404 status, is useful, and links back into the site. Soft 404s (200 status on a "not found" page) confuse everything.
+- Analytics and consent: tag installed on the new site, events and conversions re-tested (a redesigned form has new selectors), consent banner working, and the property/stream kept the SAME so history isn't split. Add a dated annotation for the relaunch.
+- Search Console: the new site verified; on a domain move, submit the Change of Address; keep both properties.
+- Forms: submit each one for real and confirm the mail arrives (SPF/DKIM/DMARC of the new sender — VibeEmail).
+
+## Phase 5 — Cutover
+
+- Lower DNS TTL to ~300s at least 24-48h before the switch, then raise it again after.
+- Pick a low-traffic window; have the old site restorable (keep the old host running, don't cancel it the same day).
+- Order: deploy new site → verify on the real domain (headers, redirects, forms) → submit sitemap → then announce.
+- Rollback: exactly what you revert (DNS record, deploy, redirect config), who can do it, and how long it takes. Write it down before you need it.
+
+## Phase 6 — The 30 days after
+
+- Day 1: crawl the new site; check the redirect map end-to-end against the old URL list (every old URL returns 301 to a 200).
+- Day 1-7: watch 404s in the host/CDN logs and in Search Console — every unexpected 404 with traffic gets a redirect added the same day.
+- Week 1-2: Search Console coverage/indexing report, Core Web Vitals, and clicks/impressions vs the previous period. A temporary dip of a couple of weeks is normal; a cliff on specific pages is a redirect or content bug.
+- Week 4: compare rankings and conversions with the pre-launch baseline. Report what improved and what regressed, with numbers.
+
+## Output contract
+
+1. The redirect map table (or its file path, with the row count and the number of unmapped old URLs).
+2. The pre-launch gate as a checklist: PASS / FAIL / N/A, with the FAILs first.
+3. Parity table for the top pages: page | title | H1 | word count old→new | schema | verdict.
+4. Cutover plan with times, TTL, owner and rollback.
+5. The day-1 / week-1 / week-4 monitoring list, each item with what "bad" looks like.
+
+End with one line: GO / GO-MET-RISICO / NO-GO + the single item that most threatens existing traffic.`,
+  },
+  {
+    id: "vibe-oplevering",
+    name: "VibeOplevering",
+    description:
+      "Bouwt het opleverpakket voor een klantproject: wat er geleverd is, wie welke toegang bezit (domein, DNS, hosting, repo, analytics, mailbox), een secrets- en env-inventaris, deploy/rollback-runbook, back-ups, een bewerkgids in klanttaal, openstaande punten en een onderhoudsvoorstel. Trigger bij oplevering aan een klant, einde van een project, overdracht aan een andere developer, of als iemand vraagt 'wat krijgt de klant nu precies'.",
+    category: CAT.workflow,
+    tags: ["workflow", "content", "devops"],
+    badge: "HANDOVER",
+    body: `Turn this repository into a handover package a client can actually own. The test is brutal and simple: if you disappeared tomorrow, could the client keep the site running, keep being billed correctly, and hand it to another developer without archaeology? Everything below must be derived from the repo and the deploy config — read, don't assume.
+
+## Scope guard
+
+- This is delivery/ownership documentation, not developer docs (that is VibeDocs) and not a launch gate (that is VibeGoLive — run it first; oplevering assumes the thing works).
+- Write the client-facing parts in the client's language (Dutch by default here), plain words, no framework jargon. Write the technical annex for the next developer.
+- Never put an actual secret value in the document. Names, locations and rotation instructions only.
+
+## Phase 1 — What was delivered
+
+- Scope as built: pages, features, integrations, admin/CMS. One line each, in the client's words.
+- Explicitly out of scope / not built, and why (deferred, cut, needs a decision). This is the section that prevents the "but I thought..." conversation.
+- Known limitations and accepted risks (browser support, content the client still owes, a placeholder that must be replaced).
+- Where the design source lives (Figma/Canva) and who can edit it.
+
+## Phase 2 — Ownership & access matrix (the part that actually matters)
+
+One table, no gaps:
+
+    Asset | Provider | In whose account/name | Client has access | Transferred | Notes
+
+Cover at minimum: domain registrar, DNS zone, hosting/deploy platform, git repository, database/backend project, file storage, e-mail (mailbox + sending domain/API), analytics, Search Console, Google Business Profile, payment provider, any third-party API key, CMS logins, the SSL/certificate (usually automatic — say so).
+
+Rules to apply and flag:
+
+- The **domain must be in the client's own name** at the registrar, with the client's e-mail as owner contact. An agency-owned domain is a hostage situation; if that is the current state, say it plainly and propose the transfer.
+- Every asset needs a named owner on the client side, not "the guy who set it up".
+- Shared logins are a finding: propose per-person accounts with roles where the platform supports it.
+- Note what still runs on the agency's account and why (e.g. deploy platform under a team plan), plus what happens to it if the relationship ends.
+
+## Phase 3 — Technical annex for the next developer
+
+- **Stack and versions**: framework, runtime, package manager, node/pnpm version, hosting target. Pull the real numbers from \`package.json\` and lockfile.
+- **How to run locally**: clone → install → env → dev, as literal commands, verified against the repo's scripts.
+- **Environment variables**: an inventory table \`name | what it is for | where it is set (local/preview/prod) | who can rotate it | rotate if...\`. Derive from \`.env.example\` and from every \`process.env.X\` in the code — a variable used in code but missing from the example file is a finding.
+- **Deploy & rollback runbook**: what triggers a deploy, how long it takes, how you verify it, and the exact steps to roll back (revert commit / redeploy previous build / revert migration).
+- **Data**: where the database lives, what the backup schedule is, when a restore was last *tested*, and how to export the client's data if they leave (they own it).
+- **Scheduled jobs / integrations** that can fail silently: cron, webhooks, mail sending, feeds — with where to see that they ran.
+- **Monitoring**: what alerts exist and to whose phone they go. If none: say so, and propose the minimum (uptime check + error mail).
+
+## Phase 4 — The client's own guide
+
+Short, screenshot-free, task-shaped. Only the things they will really do:
+
+- Change a text or a photo (exact path: which admin, which screen, or "send it to us and we do it" if there is no CMS).
+- Add a blog post / project / product, if applicable.
+- Where the form submissions arrive and what to do if they stop arriving.
+- Who to contact for what, with response expectations.
+- What NOT to touch (DNS records, the deploy settings) and why.
+
+## Phase 5 — After delivery
+
+- Warranty window: what counts as a bug you fix for free vs. a change request, and for how long. Be specific — "broken on the delivered scope" vs "new wish".
+- Maintenance proposal with concrete contents and a monthly price bracket: updates + security patches, backups verified, uptime monitoring, small content changes (say how many), a quarterly performance/SEO check. State what happens without maintenance (dependencies rot, forms break silently, no one notices downtime).
+- Open items with owner and date, split into "blocking the invoice" and "nice to have".
+- Handover meeting: 30 minutes, walk the access matrix, transfer the domain, hand over the document, get a written confirmation of delivery.
+
+## Output contract
+
+1. \`OVERDRACHT.md\` in the repo: sections 1-5 above, tables filled from the real repo/deploy config, no placeholders left as \`TODO\` without an owner.
+2. A short Dutch e-mail to the client (max 200 words) that says what is live, what they now own, what is still open, and what the maintenance proposal is.
+3. A findings list of everything you could NOT verify from the repo (missing env docs, unknown DNS owner, untested backup) — each with the one question that resolves it.
+
+End with one line: KLAAR VOOR OVERDRACHT / NOG NIET + the single item that would leave the client stuck.`,
+  },
+  {
+    id: "vibe-facturatie",
+    name: "VibeFacturatie",
+    description:
+      "Facturatie-logica in code getoetst aan Belgische/EU-regels: onderbroken-vrije nummering, onwijzigbaarheid na verzending (creditnota i.p.v. edit), verplichte factuurvermeldingen, btw-tarieven en verlegging, afronding in hele centen, gestructureerde mededeling (mod 97), Peppol/e-invoicing, bewaartermijn en aanmaningen. Trigger bij facturen, creditnota's, btw-berekening, abonnementsfacturatie of boekhoudkoppelingen.",
+    category: CAT.backend,
+    tags: ["backend", "app", "quality"],
+    badge: "INVOICE",
+    body: `Audit how this codebase creates, numbers, calculates and stores invoices. Invoicing bugs are expensive twice: the customer notices the wrong amount, and the accountant notices the wrong record — months later, when it is hard to fix. This is engineering guidance for a Belgian/EU context, not tax advice: verify the current rules with the client's accountant or FOD Financiën before you rely on a number in this list.
+
+## Scope guard
+
+- Run when the diff or the module touches invoices, credit notes, VAT, subscription billing, dunning, or an accounting/e-invoicing integration.
+- Stripe/PSP mechanics (webhooks, idempotency, disputes) → VibeBetaling and VibeWebhook. Plans and entitlements → VibeSaaS. This skill owns the *document* and the *numbers*.
+- If the app only takes payments and never issues its own invoices, say so and stop — but check first that the provider is genuinely issuing compliant invoices in the client's name.
+
+## Phase 1 — Numbering and immutability (the two rules an auditor checks first)
+
+- **Sequence**: invoice numbers are sequential per series, per year, with no gaps and no reuse. A gap must be explainable — so a number is assigned at *issue* time, not when a draft is opened. Find where the number is generated: a client-side counter, \`count(*) + 1\`, or a non-atomic read-modify-write will produce duplicates under concurrency. Correct patterns: a database sequence, or an insert that takes the number inside the same transaction with a unique constraint on \`(series, number)\` — and a test that hammers it concurrently.
+- **Immutability**: once sent, an invoice is never edited or deleted. Corrections happen through a **credit note** that references the original, and a new invoice if needed. Flag any \`update\` on a sent invoice's amounts, dates, VAT or customer identity; flag hard deletes entirely (soft-cancel with a reason and an audit trail).
+- The stored PDF/XML is the legal document: regenerate-on-view is a bug when the template or the company data changed since. Store the rendered file (or the exact data + template version) and serve that.
+- Every state change (draft → issued → sent → paid → credited) is logged with who and when.
+
+## Phase 2 — Mandatory content
+
+Check the template renders all of it, for both the client's and the customer's side:
+
+- The word "Factuur"/"Invoice", the invoice number, the invoice date, and the delivery/performance date when it differs.
+- Supplier: legal name, address, company number / BTW-nummer (BE0xxx.xxx.xxx format), and — if it is on invoices at all — bank details as IBAN + BIC.
+- Customer: name, address, and VAT number for B2B (validate it against VIES at capture time, store the validation result and timestamp).
+- Per line: description, quantity, unit price excl. VAT, discount, VAT rate, VAT amount.
+- Totals: subtotal excl. VAT, VAT per rate (grouped, not one blob), total incl. VAT, and any prepayment/deduction.
+- Due date and payment terms; for B2B late payment the legal interest/compensation wording if you claim it.
+- The **reason for exemption or reverse charge**, spelled out, whenever VAT is not charged (intra-EU B2B, export, art. 44 exemption, small-business regime). "0%" without a reason on the document is a finding.
+
+## Phase 3 — VAT and money arithmetic
+
+- Rates are data, not literals: a hardcoded \`0.21\` scattered across files breaks the day a rate or a product category changes. One table, versioned by date, so a historical invoice keeps its historical rate.
+- The VAT treatment is *derived*, not typed in: domestic B2C, domestic B2B, intra-EU B2B with a valid VAT number (reverse charge), intra-EU B2C (destination rate / OSS for digital services), outside EU. Show the decision as a small table in the review and check the code covers every branch — including "customer entered a VAT number that VIES rejected".
+- **All money is integer minor units** (cents) end to end: database, calculations, API, PDF. Any \`float\`/\`double\`/JS \`number\` arithmetic on money, or a euro-denominated decimal drifting through a JSON boundary, is a blocker.
+- Rounding is defined once and tested: per line or on the total, half-up, and the sum of the parts must equal the printed total. Write the test with the classic drift cases (three lines of €0.015, a 21% VAT on €33.33, a percentage discount on an odd amount).
+- Currency is stored with the amount; never assume EUR in a shared helper.
+- Totals are computed server-side. A total that arrives from the client and is stored as-is is both a bug and a fraud path.
+
+## Phase 4 — Payment, delivery and follow-up
+
+- **Structured communication** (gestructureerde mededeling): if used, generate \`+++xxx/xxxx/xxxxx+++\` with the mod-97 check digits (remainder 0 → 97) and test it against known-good samples. A wrong check digit means the bank rejects it and reconciliation dies.
+- Reconciliation: how a payment is matched back (structured reference, PSP webhook, manual). Partial payments and overpayments have defined behaviour.
+- Delivery: sending is logged, failures are visible (bounce handling), and a resend does not create a second invoice number. SPF/DKIM/DMARC on the sending domain — VibeEmail.
+- Dunning: reminder schedule, escalating wording, and any interest/indemnity applied consistently with what the terms say. Never dun an invoice that was already paid or credited — check the state at send time, not at schedule time.
+- Subscriptions: proration, mid-period plan changes, cancellation and refunds each produce a correct document, and the entitlement follows the *paid* state, not the *sent* state — VibeSaaS.
+
+## Phase 5 — E-invoicing, storage and retention
+
+- **Structured e-invoicing**: Belgium made structured electronic invoicing the default for domestic B2B from 1 January 2026 (Peppol BIS / BIS 3.0 over the Peppol network); B2G was already required. If this app invoices Belgian businesses, check what it actually sends: a PDF by e-mail is not a structured invoice. Note the client's access point / provider, the participant identifier, and what happens when transmission fails (queue, retry, alert — a silently failed invoice is unpaid revenue). Confirm the current scope and any exemptions for the client's situation before asserting compliance.
+- Retention: invoices and their books are kept for the Belgian statutory term (currently 10 years) in a readable, unaltered form, including the exact document that was sent. Check the storage bucket's lifecycle rules do not delete them, and that a data-deletion request (GDPR) does not wipe records the law requires you to keep — legal obligation beats erasure, and the privacy policy must say so. VibeGDPR.
+- Export: the accountant can get a usable export (CSV/UBL/accounting-package format) without a developer.
+- Backups of the invoice store are covered by the same restore test as the rest of the data — VibeGoLive.
+
+## Output contract
+
+1. Findings by severity with file:line: **blocker** (wrong amounts, duplicate/missing numbers, mutable sent invoices, missing legally required content), **major**, **minor**.
+2. A VAT decision table: customer type × location → rate + document wording → covered by code? (yes/no/file:line).
+3. The rounding test cases you would add, with expected values.
+4. A one-paragraph compliance note listing what must be verified with the accountant rather than in code.
+
+End with one line: FACTUURKLAAR / NIET FACTUURKLAAR + the single worst issue and what it costs if it ships.`,
   },
 ];

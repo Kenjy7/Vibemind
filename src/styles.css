@@ -1478,6 +1478,8 @@ button {
   padding: 8px 12px 14px;
   border-top: 1px solid var(--line-soft);
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   justify-content: flex-end;
 }
 .btn--small {

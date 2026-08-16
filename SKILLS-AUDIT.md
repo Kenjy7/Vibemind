@@ -1,6 +1,55 @@
 # Auditrapport — Vibemind skill-library
 
-_Datum: 2026-06-21 · Scope: alle skills in `src/lib/skills.ts` · SKILLS_VERSION 13 → 14_
+---
+
+# Ronde 2 — 2026-08-16 · SKILLS_VERSION 14 → 15 · BUNDLES_VERSION 1 → 2
+
+_Scope: hele library opnieuw nagekeken, hoofdskills aangescherpt, gaten gevuld richting het echte werk (Juke-klantsites + CRM, Beheerly-SaaS)._
+
+## Wat er mis was en gefixt is
+
+| # | Bevinding | Impact | Fix |
+|---|---|---|---|
+| 1 | **1663 overbodige backslashes.** Inline code stond in de bodies als drie backslashes + backtick; in een template literal wordt dat een backslash **plus** een backtick. Elke geïnjecteerde prompt bevatte dus zichtbare backslashes rond elk stukje code. | Alle 63 skills | Teruggebracht tot één backslash + backtick; de generator faalt nu als het terugkomt. |
+| 2 | **Badge-botsing** `PROMPT` (VibePrompt + VibePromptCoach). | 2 skills | VibePromptCoach → `COACH`. |
+| 3 | **Geen Next.js App Router-dekking**, terwijl crm-juke én Beheerly er volledig op draaien. Een `"use server"`-functie is een publiek POST-endpoint; geen enkele skill zei dat. | Groot beveiligingsgat | Nieuwe skill **VibeNext** + kruisverwijzingen in VibeUltraguard (lens 1 + 2) en VibeReview. |
+| 4 | **Verbeteringen aan bestaande defaults bereikten bestaande installs nooit** — `bootstrapSkills` seedt bij een bump alleen nieuwe id's. | Alle updates | `refreshDefaultSkills()` in de store + knop **"Update built-ins"** in het skills-paneel (eigen skills blijven staan). |
+| 5 | **Zoeken verborg de bundels** (`query === "" && <BundlesSection/>`). | UI | Bundels filteren nu mee op naam/badge/omschrijving. |
+| 6 | Docs waren "auto-gegenereerd" maar met de hand bijgehouden. | Onderhoud | `scripts/gen-skills-doc.mjs` genereert `SKILLS.md` én valideert (dubbele id's/badges, onbekende tags, ontbrekende trigger-zin, bundel-members die niet bestaan). |
+
+## Aangescherpte hoofdskills
+
+- **VibeUltraguard** — expliciete parallelle fan-out (één subagent per lens, scoring blijft bij de dirigent); Next.js-hazards in de bug-lens; server actions/RPC als trust boundary in de security-lens (CWE-639).
+- **VibeReview** — stack-blok uitgebreid met Next.js App Router (server action zonder eigen authz, ontbrekende `revalidate`, `await` op `cookies()/params`, secret in een client-geïmporteerde module, `redirect()` in `try/catch`).
+- **VibeArchitect** — nieuwe **Step 0: read before you plan** (CLAUDE.md/AGENTS.md, het dichtstbijzijnde bestaande patroon, grep vóór je een helper schrijft). Het plan opent nu met "Pattern I'm following: …".
+- **VibeGoLive** — jargon uit de blockers gehaald (was letterlijk over syndici geschreven), tenant-bewijs over álle oppervlakken, nieuwe **AI-features**-sectie (injection, kostenplafond, DPA, AI-labeling), European Accessibility Act en Belgische e-facturatie in de juridische sectie, en een strengere productie-rooktest.
+
+## Nieuwe skills (63 → 67)
+
+| Skill | Badge | Waarom |
+|---|---|---|
+| **VibeNext** | `NEXT` | App Router-review: server actions als publiek endpoint, client/server-grens + secret-lekken, caching/revalidate, async `cookies()/params`, middleware ≠ autorisatie, route handlers en runtime. Levert een boundary-matrix per action. |
+| **VibeRelaunch** | `RELAUNCH` | Bestaande site vervangen zonder rankingverlies: URL-inventaris, 1-op-1 redirect-map, pariteit, staging-noindex, DNS-cutover, en monitoring dag 1 → dag 30. |
+| **VibeOplevering** | `HANDOVER` | Het opleverpakket voor een klant: eigendom/toegang-matrix (domein op naam van de klant!), env-inventaris, deploy/rollback-runbook, klantgids, onderhoudsvoorstel. Levert `OVERDRACHT.md` + een klantmail. |
+| **VibeFacturatie** | `INVOICE` | Belgische/EU facturatie in code: onderbroken-vrije nummering, onwijzigbaarheid + creditnota's, verplichte vermeldingen, btw-beslisboom, centen als integers, mod-97 gestructureerde mededeling, Peppol/e-invoicing, 10 jaar bewaren. |
+
+## Nieuwe bundels (7 → 14)
+
+`Klantsite opleveren` (WEBSITE) · `Website-relaunch` (RELAUNCH) · `Feature end-to-end` (FEATURE) · `Betalen & factureren` (BILLING) · `AI-features` (AI) · `Snelheid & kosten` (SPEED) · `Incident & nazorg` (INCIDENT).
+
+Daarnaast: `Pre-launch` en `Code-review (diep)` kregen VibeNext erbij, en het `Bundle`-type kreeg **`runNote`** — zodat een bundel die een *volgorde* is (Feature end-to-end, Incident & nazorg) de standaard "waaier parallel uit"-instructie overschrijft in plaats van tegelijk te plannen en te reviewen.
+
+## Open punten
+
+- De tekstverbeteringen van deze ronde landen op bestaande desktop-installs pas na een klik op **Update built-ins** (of Reset to defaults). Nieuwe installs en de web-versie krijgen ze meteen.
+- Tijdgebonden claims om periodiek te herzien: EAA-scope, Belgische Peppol-mandaatdetails, Next.js-defaults per major (VibeNext zegt zelf "check de installed version").
+- Klik-om-te-spawnen voor bundels is nog niet gebouwd (zie `BUNDLES.md` §8).
+
+---
+
+# Ronde 1 — 2026-06-21 · SKILLS_VERSION 13 → 14
+
+_Scope: alle skills in `src/lib/skills.ts`_
 
 ## Samenvatting
 

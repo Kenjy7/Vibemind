@@ -49,11 +49,26 @@ function BundleCard({ bundle }: BundleCardProps) {
   );
 }
 
-export function BundlesSection() {
+export function BundlesSection({ query = "" }: { query?: string }) {
+  // Bundels doen mee met de zoekbalk van het skills-paneel: bij een zoekterm
+  // filteren op naam, badge en omschrijving in plaats van de hele strook te
+  // verbergen (anders vind je "pre-launch" nooit terug via zoeken).
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? DEFAULT_BUNDLES.filter(
+        (b) =>
+          b.name.toLowerCase().includes(q) ||
+          b.description.toLowerCase().includes(q) ||
+          (b.badge ?? "").toLowerCase().includes(q)
+      )
+    : DEFAULT_BUNDLES;
+
+  if (shown.length === 0) return null;
+
   return (
     <div className="skills-group">
       <div className="skills-group__label">BUNDELS</div>
-      {DEFAULT_BUNDLES.map((b) => (
+      {shown.map((b) => (
         <BundleCard key={b.id} bundle={b} />
       ))}
     </div>

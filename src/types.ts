@@ -88,6 +88,10 @@ export interface Bundle {
   // Pre-launch, vibe-ultraguard voor de review-bundel). Staat normaal óók in
   // skillIds; de prompt-builder zet 'm vooraan als kader.
   conductorSkillId?: string;
+  // Optionele run-instructie die de standaard "waaier parallel uit"-aanpak
+  // overschrijft. Nodig voor bundels die een VOLGORDE zijn i.p.v. een set
+  // lenzen (bv. eerst plannen → dan bouwen → dan reviewen).
+  runNote?: string;
 }
 
 export type TaskStatus = "todo" | "doing" | "review" | "done";

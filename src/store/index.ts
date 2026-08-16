@@ -19,7 +19,7 @@ import { savePresets } from "../lib/presetsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
 import { track } from "../lib/analytics";
 
-export const SKILLS_VERSION = 14;
+export const SKILLS_VERSION = 15;
 
 const WORKSPACE_COLORS = [
   "#60a5fa",
@@ -94,6 +94,12 @@ interface StoreActions {
   updateSkill: (id: string, patch: Partial<Skill>) => Promise<void>;
   removeSkill: (id: string) => Promise<void>;
   resetSkillsToDefault: () => Promise<void>;
+  // Werk alleen de ingebouwde vibe-* skills bij naar de huidige DEFAULT_SKILLS
+  // (nieuwe skills erbij, verwijderde weg, verbeterde bodies overschreven) en
+  // laat zelfgemaakte skills ongemoeid. Nodig omdat bootstrapSkills bij een
+  // versie-bump alleen NIEUWE id's seedt, zodat tekst-verbeteringen aan
+  // bestaande defaults anders nooit op een bestaande install landen.
+  refreshDefaultSkills: () => Promise<void>;
   // Claim de lokale cache voor deze gebruiker (eerste login / legacy data).
   adoptOwner: (userId: string) => void;
   // Een ándere gebruiker logde in: wis alle team-/werkdata uit de store en
@@ -403,6 +409,26 @@ export const useStore = create<Store>((set, get) => ({
       await saveSkill(skill);
     }
     set({ skills: DEFAULT_SKILLS });
+  },
+
+  refreshDefaultSkills: async () => {
+    const { DEFAULT_SKILLS } = await import("../lib/skills");
+    const current = get().skills;
+    const custom = current.filter((s) => !s.id.startsWith("vibe-"));
+    const defaultIds = new Set(DEFAULT_SKILLS.map((s) => s.id));
+
+    for (const skill of DEFAULT_SKILLS) {
+      await saveSkill(skill);
+    }
+    // Defaults die uit de library verdwenen zijn opruimen; custom skills
+    // (nanoid-id's zonder vibe-prefix) blijven staan.
+    for (const s of current) {
+      if (s.id.startsWith("vibe-") && !defaultIds.has(s.id)) {
+        await deleteSkill(s.id);
+      }
+    }
+
+    set({ skills: [...DEFAULT_SKILLS, ...custom] });
   },
 
   addTask: async (workspaceId, title, body) => {

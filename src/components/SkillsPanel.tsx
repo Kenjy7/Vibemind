@@ -85,6 +85,7 @@ type EditorState = { kind: "new" } | { kind: "edit"; skill: Skill } | null;
 export function SkillsPanel() {
   const skills = useStore((s) => s.skills);
   const resetSkillsToDefault = useStore((s) => s.resetSkillsToDefault);
+  const refreshDefaultSkills = useStore((s) => s.refreshDefaultSkills);
   const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [editor, setEditor] = useState<EditorState>(null);
@@ -132,7 +133,7 @@ export function SkillsPanel() {
         Drag a skill or bundle onto a terminal to inject the prompt.
       </div>
       <div className="skills-panel__list">
-        {query.trim() === "" && <BundlesSection />}
+        <BundlesSection query={query} />
         {grouped.map(([category, items]) => (
           <div key={category} className="skills-group">
             <div className="skills-group__label">{category.toUpperCase()}</div>
@@ -150,6 +151,25 @@ export function SkillsPanel() {
         )}
       </div>
       <div className="skills-panel__footer">
+        <button
+          type="button"
+          className="btn btn--ghost btn--small"
+          title="Haal nieuwe en verbeterde ingebouwde skills op; eigen skills blijven staan"
+          onClick={async () => {
+            const ok = await confirm({
+              title: "Ingebouwde skills bijwerken",
+              message:
+                "Overschrijf de ingebouwde skills met de nieuwste versie? Nieuwe skills komen erbij, verwijderde gaan weg. Je eigen skills blijven staan; eigen wijzigingen aan ingebouwde skills gaan verloren.",
+              confirmLabel: "Bijwerken",
+            });
+            if (!ok) return;
+            refreshDefaultSkills().catch((err) =>
+              console.error("refresh default skills failed", err)
+            );
+          }}
+        >
+          Update built-ins
+        </button>
         <button
           type="button"
           className="btn btn--ghost btn--small"
