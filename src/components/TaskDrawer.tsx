@@ -2,8 +2,35 @@ import { useMemo, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 
 import { useStore } from "../store";
+import { useRunsStore } from "../store/runs";
 import type { Member, Task, TaskStatus } from "../types";
 import { TaskEditor } from "./TaskEditor";
+import { RunsTab } from "./RunsTab";
+import { DiffTab } from "./DiffTab";
+
+// De lade is niet meer alleen taken: Runs en Wijzigingen delen dezelfde
+// segmented toggle in de header, zodat er geen vierde paneel om schermruimte
+// hoeft te vechten en Cmd+J blijft kloppen.
+type DrawerView = "board" | "people" | "runs" | "diff";
+
+const TITLES: Record<DrawerView, string> = {
+  board: "Taken",
+  people: "Taken",
+  runs: "Runs",
+  diff: "Wijzigingen",
+};
+
+const HINTS: Record<DrawerView, string> = {
+  board: "Sleep een taak op een pane om hem toe te wijzen",
+  people: "Klik een taak om toe te wijzen of te bewerken",
+  runs: "Elke geïnjecteerde prompt, met uitvoer en terugdraaipunt",
+  diff: "Wat de agent veranderde sinds deze run begon",
+};
+
+/** Tonen we de taken-UI (board of per persoon) of een van de nieuwe tabs? */
+function isTaskView(view: DrawerView): boolean {
+  return view === "board" || view === "people";
+}
 
 const COLUMNS: { id: TaskStatus; label: string }[] = [
   { id: "todo", label: "Todo" },
@@ -238,7 +265,9 @@ export function TaskDrawer() {
   const [filterMemberId, setFilterMemberId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
-  const [view, setView] = useState<"board" | "people">("board");
+  const [view, setView] = useState<DrawerView>("board");
+  const [diffRunId, setDiffRunId] = useState<string | null>(null);
+  const detailRunId = useRunsStore((s) => s.detailRunId);
 
   // Only the active workspace's team is shown — members are per-workspace.
   const members = useMemo(
@@ -314,19 +343,22 @@ export function TaskDrawer() {
   return (
     <div className="task-drawer">
       <div className="task-drawer__header">
-        <span className="task-drawer__title">Tasks</span>
-        <button
-          type="button"
-          className="btn btn--cta"
-          onClick={() => setEditor({ kind: "new" })}
-          disabled={!activeWorkspaceId}
-        >
-          + New task
-        </button>
+        <span className="task-drawer__title">{TITLES[view]}</span>
+        {isTaskView(view) && (
+          <button
+            type="button"
+            className="btn btn--cta"
+            onClick={() => setEditor({ kind: "new" })}
+            disabled={!activeWorkspaceId}
+          >
+            + Nieuwe taak
+          </button>
+        )}
+        {isTaskView(view) && (
         <button
           type="button"
           className="btn btn--ghost btn--small"
-          title="Reload tasks from disk (sync with MCP changes)"
+          title="Taken opnieuw van schijf lezen (MCP-wijzigingen ophalen)"
           disabled={refreshing}
           onClick={async () => {
             setRefreshing(true);
@@ -339,6 +371,7 @@ export function TaskDrawer() {
         >
           {refreshing ? "…" : "↻"}
         </button>
+        )}
         <div className="view-toggle">
           <button
             type="button"
@@ -354,13 +387,23 @@ export function TaskDrawer() {
           >
             Per persoon
           </button>
+          <button
+            type="button"
+            className={`view-toggle__btn ${view === "runs" ? "view-toggle__btn--active" : ""}`}
+            onClick={() => setView("runs")}
+          >
+            Runs
+          </button>
+          <button
+            type="button"
+            className={`view-toggle__btn ${view === "diff" ? "view-toggle__btn--active" : ""}`}
+            onClick={() => setView("diff")}
+          >
+            Wijzigingen
+          </button>
         </div>
         <div className="task-drawer__spacer" />
-        <span className="task-drawer__hint">
-          {view === "board"
-            ? "Drag a task onto a pane to assign it"
-            : "Klik een taak om toe te wijzen of te bewerken"}
-        </span>
+        <span className="task-drawer__hint">{HINTS[view]}</span>
         <button
           type="button"
           className="modal__close"
@@ -445,11 +488,20 @@ export function TaskDrawer() {
       <div
         className={`task-drawer__body ${
           view === "people" ? "task-drawer__body--people" : ""
-        }`}
+        } ${isTaskView(view) ? "" : "task-drawer__body--single"}`}
       >
-        {!activeWorkspaceId && (
+        {view === "runs" && (
+          <RunsTab
+            onOpenDiff={(runId) => {
+              setDiffRunId(runId);
+              setView("diff");
+            }}
+          />
+        )}
+        {view === "diff" && <DiffTab runId={diffRunId ?? detailRunId} />}
+        {isTaskView(view) && !activeWorkspaceId && (
           <div className="task-drawer__empty">
-            Select a workspace to see its tasks.
+            Kies een workspace om z'n taken te zien.
           </div>
         )}
         {activeWorkspaceId &&

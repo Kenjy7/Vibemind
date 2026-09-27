@@ -16,12 +16,14 @@ import { BillingSection } from "./BillingSettings";
 import { TerminalSection } from "./TerminalSettings";
 import { NotificationsSection } from "./NotificationSettings";
 import { McpSection } from "./McpSettings";
+import { RunSettings } from "./RunSettings";
 
 export type Section =
   | "appearance"
   | "account"
   | "billing"
   | "terminal"
+  | "runs"
   | "notifications"
   | "shortcuts"
   | "keys"
@@ -41,6 +43,7 @@ const NAV: { id: Section; icon: string; label: string }[] = [
   { id: "billing", icon: "💳", label: "Abonnement" },
   { id: "appearance", icon: "🎨", label: "Weergave" },
   { id: "terminal", icon: "🖥️", label: "Terminal" },
+  { id: "runs", icon: "🧪", label: "Runs & veiligheidsnet" },
   { id: "notifications", icon: "🔔", label: "Notificaties" },
   { id: "shortcuts", icon: "⌨️", label: "Sneltoetsen" },
   { id: "keys", icon: "🔑", label: "API-keys & accounts" },
@@ -91,6 +94,7 @@ export function SettingsModal({ onClose, onOpenGuide, initialSection }: Props) {
             {section === "account" && <AccountSection />}
             {section === "billing" && <BillingSection />}
             {section === "terminal" && <TerminalSection />}
+            {section === "runs" && <RunSettings />}
             {section === "notifications" && <NotificationsSection />}
             {section === "shortcuts" && <ShortcutsSection />}
             {section === "keys" && (

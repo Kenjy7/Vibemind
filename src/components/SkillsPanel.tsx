@@ -5,6 +5,7 @@ import { useStore } from "../store";
 import type { Skill } from "../types";
 import { SkillEditor } from "./SkillEditor";
 import { BundlesSection } from "./BundlesPanel";
+import { FlowsSection } from "./FlowsPanel";
 import { useConfirm } from "./ConfirmModal";
 
 interface SkillCardProps {
@@ -130,9 +131,10 @@ export function SkillsPanel() {
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="skills-panel__hint">
-        Drag a skill or bundle onto a terminal to inject the prompt.
+        Sleep een skill, bundel of flow op een terminal om de prompt te injecteren.
       </div>
       <div className="skills-panel__list">
+        <FlowsSection query={query} />
         <BundlesSection query={query} />
         {grouped.map(([category, items]) => (
           <div key={category} className="skills-group">

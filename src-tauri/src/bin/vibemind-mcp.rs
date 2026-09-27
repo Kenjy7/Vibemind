@@ -156,6 +156,106 @@ fn sanitize_pane_id(id: &str) -> String {
         .collect()
 }
 
+fn read_runs() -> Vec<Value> {
+    let v = read_json(&data_dir().join("runs.json"));
+    v.as_array().cloned().unwrap_or_default()
+}
+
+/// Het runjournaal. Hiermee kan de agent in pane 1 opvragen wat de run in pane 2
+/// opleverde — inclusief of de build daarna nog groen was.
+///
+/// Bewust ALLEEN-LEZEN, net als de andere run-tools hieronder: een write-tool die
+/// een flow kan starten zou een model prompts laten versturen in andere sessies.
+fn tool_list_runs(args: &Value) -> Value {
+    let workspace_id = args.get("workspaceId").and_then(|v| v.as_str());
+    let limit = args
+        .get("limit")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(20)
+        .clamp(1, 200) as usize;
+
+    let mut runs: Vec<Value> = read_runs()
+        .into_iter()
+        .filter(|r| match workspace_id {
+            Some(id) => r.get("workspaceId").and_then(|v| v.as_str()) == Some(id),
+            None => true,
+        })
+        .map(|r| {
+            // Alleen de velden die een agent kan gebruiken; de prompt en de volle
+            // output blijven achter read_run_output.
+            json!({
+                "id": r.get("id"),
+                "workspaceId": r.get("workspaceId"),
+                "paneId": r.get("paneId"),
+                "label": r.get("label"),
+                "source": r.get("source"),
+                "status": r.get("status"),
+                "startedAt": r.get("startedAt"),
+                "endedAt": r.get("endedAt"),
+                "diff": r.get("diff"),
+                "verify": r.get("verify"),
+                "hasOutput": r.get("hasOutput"),
+                "checkpoint": r.get("checkpoint"),
+            })
+        })
+        .collect();
+    runs.truncate(limit);
+    Value::Array(runs)
+}
+
+/// De vastgelegde uitvoer of prompt van één run.
+fn tool_read_run_output(args: &Value) -> Result<Value, String> {
+    let run_id = args
+        .get("runId")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "missing 'runId'".to_string())?;
+    let kind = args.get("kind").and_then(|v| v.as_str()).unwrap_or("output");
+    let safe = sanitize_pane_id(run_id);
+    if safe.is_empty() {
+        return Err("invalid runId".to_string());
+    }
+    let name = match kind {
+        "output" => format!("{safe}.txt"),
+        "prompt" => format!("{safe}.prompt.txt"),
+        other => return Err(format!("unknown kind: {other}")),
+    };
+    let path = data_dir().join("runs").join(name);
+    match std::fs::read_to_string(&path) {
+        Ok(content) => Ok(json!({
+            "runId": run_id,
+            "kind": kind,
+            "available": true,
+            "content": content,
+        })),
+        Err(_) => Ok(json!({
+            "runId": run_id,
+            "kind": kind,
+            "available": false,
+            "note": "Nothing recorded for this run yet (it may still be running).",
+        })),
+    }
+}
+
+/// De flows (stap-pipelines) die deze install kent.
+fn tool_list_flows(_args: &Value) -> Value {
+    let v = read_json(&data_dir().join("flows.json"));
+    let flows = v.as_array().cloned().unwrap_or_default();
+    Value::Array(
+        flows
+            .into_iter()
+            .map(|f| {
+                json!({
+                    "id": f.get("id"),
+                    "name": f.get("name"),
+                    "description": f.get("description"),
+                    "badge": f.get("badge"),
+                    "steps": f.get("steps"),
+                })
+            })
+            .collect(),
+    )
+}
+
 fn tool_read_pane_output(args: &Value) -> Result<Value, String> {
     let pane_id = args
         .get("paneId")
@@ -464,6 +564,34 @@ fn tools_definition() -> Value {
             "name": "list_skills",
             "description": "List all Vibemind skills (prompt templates) with their id, name, description, category and body.",
             "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "list_runs",
+            "description": "List the run journal: every prompt that was injected into a pane, with its verify result (did the build stay green?), diff stats and git checkpoint. Newest first. Use this to find out what another pane already did.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "workspaceId": { "type": "string", "description": "Only runs in this workspace." },
+                    "limit": { "type": "number", "description": "How many runs to return (default 20, max 200)." }
+                }
+            }
+        },
+        {
+            "name": "read_run_output",
+            "description": "Read the recorded output of a run (what the agent produced), or its prompt. Use after list_runs to see what another session concluded.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "runId": { "type": "string" },
+                    "kind": { "type": "string", "enum": ["output", "prompt"], "description": "Default 'output'." }
+                },
+                "required": ["runId"]
+            }
+        },
+        {
+            "name": "list_flows",
+            "description": "List the step pipelines (flows) this Vibemind install knows, with their steps. Read-only: starting a flow is deliberately not exposed, because it would let a model submit prompts in other sessions.",
+            "inputSchema": { "type": "object", "properties": {} }
         }
     ])
 }
@@ -480,6 +608,9 @@ fn handle_call(name: &str, args: &Value) -> Result<Value, String> {
         "assign_task_to_pane" => Ok(json_result(tool_assign_task_to_pane(args)?)),
         "read_pane_output" => Ok(json_result(tool_read_pane_output(args)?)),
         "list_skills" => Ok(json_result(tool_list_skills(args)?)),
+        "list_runs" => Ok(json_result(tool_list_runs(args))),
+        "read_run_output" => Ok(json_result(tool_read_run_output(args)?)),
+        "list_flows" => Ok(json_result(tool_list_flows(args))),
         _ => Err(format!("unknown tool: {name}")),
     }
 }

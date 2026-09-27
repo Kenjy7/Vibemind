@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useStore } from "../store";
-import { injectSkill } from "../lib/terminals";
+import { startRun } from "../lib/runner";
 import type { Skill } from "../types";
 
 interface Props {
@@ -54,7 +54,15 @@ export function SkillPicker({ onClose }: Props) {
       onClose();
       return;
     }
-    injectSkill(focusedPaneId, skill.body);
+    // Via startRun, zodat ook een skill uit het palet een checkpoint en een
+    // journaalregel krijgt.
+    void startRun({
+      paneId: focusedPaneId,
+      source: "skill",
+      sourceId: skill.id,
+      label: skill.name,
+      body: skill.body,
+    });
     onClose();
   }
 

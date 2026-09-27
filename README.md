@@ -2,6 +2,13 @@
 
 Parallel Claude Code orchestration. Spawn meerdere Claude-sessies in panes, sleep skills/taken erin, en zie in één oogopslag welke wachten op input.
 
+Elke geïnjecteerde prompt wordt een **run**: vastgelegd in een journaal, met een
+git-terugdraaipunt van vlak ervoor, de uitvoer van de agent, en — als je dat
+aanzet — het resultaat van je build erna. **Flows** draaien skills als echte
+stap-pipeline met goedkeuringspoorten ertussen. Zie [RUNS.md](./RUNS.md) voor het
+ontwerp, [SKILLS.md](./SKILLS.md) voor de catalogus en [BUNDLES.md](./BUNDLES.md)
+voor de bundels.
+
 ## Development
 
 ```bash
@@ -35,6 +42,13 @@ claude mcp add --scope user vibemind "<pad-naar-vibemind-mcp>"
 | `assign_task_to_pane` | Koppel taak aan een lopende pane. GUI auto-injecteert de body in die pane. |
 | `read_pane_output` | Lees gerenderde tekst (geen ANSI) van een pane. Optioneel `maxLines` voor tail. |
 | `list_skills` | Lijst van alle skills met body — om bv. via `create_task` als prompt te hergebruiken. |
+| `list_runs` | Het runjournaal: elke geïnjecteerde prompt met verify-uitslag, diff-stat en checkpoint. Zo ziet de agent in pane 1 wat pane 2 al deed. |
+| `read_run_output` | De vastgelegde uitvoer (of de prompt) van één run. |
+| `list_flows` | De stap-pipelines die deze install kent. |
+
+De drie run-tools zijn **alleen-lezen**. Een write-tool die een flow kan starten
+zou een model prompts laten versturen in andere sessies; dat is bewust niet
+beschikbaar.
 
 Mutaties via MCP zijn file-locked (`tasks.json.lock`) en de GUI ziet ze live via een fs-watcher (~250ms latency). De GUI dump't ook elke 5s de gerenderde tekst van elke pane naar `<config>/panes/<paneId>.txt` zodat `read_pane_output` actuele output kan teruggeven.
 
@@ -56,6 +70,7 @@ De server leest direct uit `~/Library/Application Support/be.jukecoding.vibemind
 | `Cmd+Shift+T` | Nieuwe shell pane |
 | `Cmd+W` | Sluit focused pane |
 | `Cmd+1..9` | Switch workspace |
+| `Cmd+J` | Lade openen (Taken · Runs · Wijzigingen) |
 | `Cmd+[` / `Cmd+]` | Focus vorige/volgende pane |
 | `Cmd+P` | Skill picker |
 | `Cmd+J` | Toggle task drawer |

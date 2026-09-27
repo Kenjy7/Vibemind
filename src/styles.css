@@ -2992,3 +2992,516 @@ button {
   justify-content: flex-end;
   margin-top: 16px;
 }
+/* ---- RUNS ---- Het journaal in de lade: één rij per geïnjecteerde prompt, met
+   de verify-uitslag en de diff-stat als chips. Kleuren komen uit de
+   theme-variabelen, zodat lichte thema's meekleuren. */
+.runs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  gap: 8px;
+}
+.runs__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.runs__search {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.runs__search:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.runs__scope {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.runs__count {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.runs__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.run {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  overflow: hidden;
+}
+.run--failed {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line-soft));
+}
+.run--passed {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line-soft));
+}
+.run__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.run__head:hover {
+  background: var(--row-hover);
+}
+.run__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+.run__dot--working,
+.run__dot--verifying {
+  background: var(--status-doing);
+  animation: run-pulse 1.4s ease-in-out infinite;
+}
+.run__dot--injected {
+  background: var(--status-review);
+}
+.run__dot--passed {
+  background: var(--accent);
+}
+.run__dot--failed {
+  background: var(--danger);
+}
+@keyframes run-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.run__time {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.run__label {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+.run__meta {
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.run__chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--bg-elev-2);
+  color: var(--text-dim);
+}
+.run__chip--ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.run__chip--bad {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.run__chip--warn {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.run__status {
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.run__detail {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.run__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.run__rate {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  cursor: pointer;
+  opacity: 0.5;
+  font-size: 12px;
+}
+.run__rate--on {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.run__note {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin: 0;
+}
+.run__note--dim {
+  color: var(--text-muted);
+}
+.run__fail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--danger-text);
+}
+.run__pre {
+  margin: 0;
+  padding: 8px;
+  max-height: 220px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-dim);
+}
+.run__pre--output {
+  max-height: 320px;
+  color: var(--text);
+}
+
+/* Run-chip op de pane-header, naast de bestaande "ready"-badge. */
+.pane__run {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--bg-elev-2);
+  color: var(--text-dim);
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-family: inherit;
+}
+.pane__run:hover {
+  border-color: var(--line);
+}
+.pane__run--passed {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pane__run--failed {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.pane__run--working,
+.pane__run--verifying {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+
+/* ---- DIFF ---- Wat de agent veranderde sinds het checkpoint. Bewust een <pre>
+   met per-regel-klassen in plaats van een extra editor-dependency. */
+.diff {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  gap: 8px;
+}
+.diff__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.diff__title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.diff__body {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) 1fr;
+  gap: 10px;
+  min-height: 0;
+  flex: 1;
+}
+.diff__files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+.diff__file {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+}
+.diff__file:hover,
+.diff__file--active {
+  background: var(--row-hover);
+}
+.diff__filebtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.diff__badge {
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--bg-elev-2);
+  color: var(--text-dim);
+}
+.diff__badge--A {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.diff__badge--D {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.diff__badge--M {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+.diff__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.diff__nums {
+  color: var(--text-muted);
+  font-size: 10px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.diff__patch {
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+}
+.diff__pre {
+  margin: 0;
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre;
+  color: var(--text-dim);
+}
+.diff__line {
+  display: block;
+}
+.diff__line--add {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.diff__line--del {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+.diff__line--hunk {
+  color: var(--status-review);
+}
+.diff__line--file {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Runs en Wijzigingen vullen de hele lade; de kanban houdt z'n kolommen. */
+.task-drawer__body--single {
+  display: block;
+  overflow: hidden;
+}
+.task-drawer__body--single > * {
+  height: 100%;
+}
+
+/* ---- FLOWS ---- Een flow-kaart in het skills-paneel, en de stap-editor. */
+.flow .bundle__meta {
+  color: var(--status-review);
+}
+.skills-group__add {
+  margin-left: 6px;
+  padding: 0 5px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.skills-group__add:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.modal--flow {
+  width: min(860px, 100%);
+}
+.flow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.flow-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 6px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+}
+.flow-step__num {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-elev-2);
+  color: var(--text-dim);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+.flow-step__toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.flow-step__btns {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.field__input--tiny {
+  width: auto;
+  min-width: 86px;
+  flex-shrink: 0;
+}
+.field__input--small {
+  flex: 1;
+  min-width: 120px;
+  font-size: 11px;
+}
+.field__error {
+  color: var(--danger-text);
+  font-size: 11px;
+  margin: 0;
+}
+
+/* Verify-uitslag in de bestaande banner-vorm. */
+.update-banner--verify-ok {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.update-banner--verify-ok .update-banner__dot {
+  background: var(--accent);
+  box-shadow: none;
+}
+.update-banner--verify-bad {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+.update-banner--verify-bad .update-banner__dot {
+  background: var(--danger);
+  box-shadow: none;
+}
+.update-banner--verify-ask .update-banner__dot {
+  background: var(--status-review);
+  box-shadow: none;
+}
+
+/* De flow-strook staat BEWUST in de flow (niet fixed zoals de toasts): hij blijft
+   staan zolang een pipeline loopt, en mag de banners niet overlappen. */
+.update-banner--flow {
+  position: static;
+  /* .app is een flex-column; zonder dit wordt de strook platgedrukt door de
+     body eronder (die flex: 1 heeft). */
+  flex-shrink: 0;
+  transform: none;
+  left: auto;
+  top: auto;
+  max-width: none;
+  width: 100%;
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  box-shadow: none;
+  animation: none;
+  background: var(--bg-elev);
+  border-bottom-color: color-mix(in srgb, var(--status-review) 40%, var(--line));
+}
+.update-banner--flow .update-banner__dot {
+  background: var(--status-review);
+  box-shadow: none;
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useStore } from "../store";
-import { injectSkill } from "../lib/terminals";
+import { startRun } from "../lib/runner";
 import {
   isVoiceSupported,
   startVoiceRecording,
@@ -34,7 +34,15 @@ export function VoiceOverlay({ onClose }: Props) {
       const text = await session.stop();
       sessionRef.current = null;
       if (text && focusedPaneId) {
-        injectSkill(focusedPaneId, text);
+        // Ook ingesproken prompts horen in het journaal — en krijgen zo een
+        // terugdraaipunt. Label = de eerste woorden, zodat de rij leesbaar is.
+        void startRun({
+          paneId: focusedPaneId,
+          source: "manual",
+          label: text.slice(0, 60).trim() || "Ingesproken prompt",
+          body: text,
+          waitReady: false,
+        });
       }
       onClose();
     } catch (err) {

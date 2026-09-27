@@ -18,7 +18,15 @@ import { supabase } from "../lib/supabase";
 import { useAuthStore } from "./auth";
 import { useStore } from "./index";
 import { saveSkill, deleteSkill } from "../lib/skillsApi";
-import type { Member, Skill, Task, TaskStatus, Workspace } from "../types";
+import { SKILL_TAGS } from "../types";
+import type {
+  Member,
+  Skill,
+  SkillTag,
+  Task,
+  TaskStatus,
+  Workspace,
+} from "../types";
 
 // Default skills (vibe-*) ship with the app; only user-created skills sync.
 const isCustomSkill = (s: Skill) => !s.id.startsWith("vibe-");
@@ -55,6 +63,7 @@ interface ServerSkill {
   body: string;
   category: string;
   badge: string | null;
+  tags: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -65,6 +74,9 @@ interface ServerWorkspace {
   name: string;
   cwd: string | null;
   color: string | null;
+  // Projectbriefing: team-breed, i.t.t. cwd. Zie migratie 0014.
+  briefing: string | null;
+  briefing_enabled: boolean | null;
   created_at: string;
   updated_at: string;
 }
@@ -141,7 +153,18 @@ function serverToLocalSkill(s: ServerSkill): Skill {
     body: s.body,
     category: s.category,
     badge: s.badge ?? undefined,
+    tags: normalizeTags(s.tags),
   };
+}
+
+// Het vocabulaire staat in types.ts; filter onbekende waarden zodat een tag uit
+// een oudere client de UI-filters niet vervuilt.
+const KNOWN_TAGS = new Set<string>(SKILL_TAGS);
+
+function normalizeTags(raw: string[] | null): SkillTag[] | undefined {
+  if (!raw || raw.length === 0) return undefined;
+  const tags = raw.filter((t): t is SkillTag => KNOWN_TAGS.has(t));
+  return tags.length > 0 ? tags : undefined;
 }
 
 function localToServerSkill(s: Skill, teamId: string) {
@@ -153,6 +176,7 @@ function localToServerSkill(s: Skill, teamId: string) {
     body: s.body,
     category: s.category,
     badge: s.badge ?? null,
+    tags: s.tags ?? [],
   };
 }
 
@@ -207,7 +231,8 @@ function skillFieldsChanged(a: Skill, b: Skill): boolean {
     a.description !== b.description ||
     a.body !== b.body ||
     a.category !== b.category ||
-    (a.badge ?? "") !== (b.badge ?? "")
+    (a.badge ?? "") !== (b.badge ?? "") ||
+    (a.tags ?? []).join(",") !== (b.tags ?? []).join(",")
   );
 }
 
@@ -294,6 +319,12 @@ function serverToLocalWorkspace(
     color: s.color ?? "#60a5fa",
     layout: existing?.layout ?? null,
     paneIds: existing?.paneIds ?? [],
+    // De briefing komt WEL van de server: een projecteigenschap die op elke
+    // machine waar is. De verify-commando's blijven bewust lokaal (het zijn
+    // commando's die hier uitgevoerd worden), dus die houden we uit `existing`.
+    briefing: s.briefing ?? undefined,
+    briefingEnabled: s.briefing_enabled ?? false,
+    checks: existing?.checks ?? [],
   };
 }
 
@@ -305,6 +336,8 @@ function localToServerWorkspace(w: Workspace, teamId: string) {
     team_id: teamId,
     name: w.name,
     color: w.color,
+    briefing: w.briefing ?? null,
+    briefing_enabled: w.briefingEnabled ?? false,
   };
 }
 
@@ -645,8 +678,15 @@ function pushTaskDiffs(prev: Task[], next: Task[]): void {
 }
 
 function wsFieldsChanged(a: Workspace, b: Workspace): boolean {
-  // cwd intentionally excluded — local-only, never synced.
-  return a.name !== b.name || a.color !== b.color;
+  // cwd is bewust uitgesloten — lokaal pad, nooit gesynct. checks ook: die zijn
+  // commando's voor déze machine (zie lib/checks.ts). De briefing hoort er juist
+  // WEL bij; zonder deze regel zou een gewijzigde briefing nooit gepusht worden.
+  return (
+    a.name !== b.name ||
+    a.color !== b.color ||
+    (a.briefing ?? "") !== (b.briefing ?? "") ||
+    (a.briefingEnabled ?? false) !== (b.briefingEnabled ?? false)
+  );
 }
 
 function pushWorkspaceDiffs(

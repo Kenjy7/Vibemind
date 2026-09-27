@@ -9,6 +9,20 @@ import { applyTerminalPrefs, type TerminalPrefs } from "../lib/terminals";
 
 export type LimitMode = "off" | "ask" | "auto";
 
+// Hoe ver de app zelf mag gaan zonder te vragen. Bewust dezelfde drietrap als
+// LimitMode: voorstellen-en-wachten is het patroon dat de gebruiker al kent van
+// de limiet-controller.
+export type GateMode = "off" | "ask" | "auto";
+
+// Wanneer de app zelf Enter mag sturen na een geplakte prompt. injectSkill plakt
+// bewust zonder Enter — de gebruiker beoordeelt en verstuurt. Een flow kan alleen
+// doorlopen als er iemand verstuurt, en "flows" staat dat alleen daar toe.
+export type AutoSubmit = "never" | "flows" | "always";
+
+// Hoe vaak de projectbriefing meegestuurd wordt. Claude houdt hem in
+// sessiecontext, dus hem bij elke stap herhalen kost alleen tokens.
+export type BriefingMode = "off" | "first-per-pane" | "always";
+
 export interface NotificationPrefs {
   master: boolean;
   paneReady: boolean;
@@ -37,12 +51,30 @@ interface PrefsState {
   limitMode: LimitMode;
   terminal: TerminalPrefs;
   notifications: NotificationPrefs;
+  // Git-snapshot vóór elke injectie. Staat aan: het raakt de werkmap niet en is
+  // het enige dat een kapotte run omkeerbaar maakt.
+  checkpointsEnabled: boolean;
+  verifyMode: GateMode;
+  flowAdvanceMode: GateMode;
+  autoSubmit: AutoSubmit;
+  briefingMode: BriefingMode;
+  checkpointRetentionDays: number;
 }
 
 interface PrefsActions {
   setLimitMode: (mode: LimitMode) => void;
+  setCheckpointsEnabled: (on: boolean) => void;
+  setVerifyMode: (mode: GateMode) => void;
+  setFlowAdvanceMode: (mode: GateMode) => void;
+  setAutoSubmit: (mode: AutoSubmit) => void;
+  setBriefingMode: (mode: BriefingMode) => void;
+  setCheckpointRetentionDays: (days: number) => void;
   setTerminal: (patch: Partial<TerminalPrefs>) => void;
   setNotifications: (patch: Partial<NotificationPrefs>) => void;
+}
+
+function gate(value: unknown, fallback: GateMode): GateMode {
+  return value === "off" || value === "ask" || value === "auto" ? value : fallback;
 }
 
 function loadPrefs(): PrefsState {
@@ -50,6 +82,12 @@ function loadPrefs(): PrefsState {
     limitMode: "ask",
     terminal: { ...DEFAULT_TERMINAL },
     notifications: { ...DEFAULT_NOTIFICATIONS },
+    checkpointsEnabled: true,
+    verifyMode: "ask",
+    flowAdvanceMode: "ask",
+    autoSubmit: "flows",
+    briefingMode: "first-per-pane",
+    checkpointRetentionDays: 14,
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -79,6 +117,32 @@ function loadPrefs(): PrefsState {
             ? parsed.terminal.cursorBlink
             : DEFAULT_TERMINAL.cursorBlink,
       },
+      checkpointsEnabled:
+        typeof parsed.checkpointsEnabled === "boolean"
+          ? parsed.checkpointsEnabled
+          : defaults.checkpointsEnabled,
+      verifyMode: gate(parsed.verifyMode, defaults.verifyMode),
+      flowAdvanceMode: gate(parsed.flowAdvanceMode, defaults.flowAdvanceMode),
+      autoSubmit:
+        parsed.autoSubmit === "never" ||
+        parsed.autoSubmit === "flows" ||
+        parsed.autoSubmit === "always"
+          ? parsed.autoSubmit
+          : defaults.autoSubmit,
+      briefingMode:
+        parsed.briefingMode === "off" ||
+        parsed.briefingMode === "first-per-pane" ||
+        parsed.briefingMode === "always"
+          ? parsed.briefingMode
+          : defaults.briefingMode,
+      checkpointRetentionDays: Math.min(
+        365,
+        Math.max(
+          1,
+          Math.round(Number(parsed.checkpointRetentionDays)) ||
+            defaults.checkpointRetentionDays
+        )
+      ),
       notifications: {
         master:
           typeof parsed.notifications?.master === "boolean"
@@ -107,6 +171,12 @@ function savePrefs(state: PrefsState) {
         limitMode: state.limitMode,
         terminal: state.terminal,
         notifications: state.notifications,
+        checkpointsEnabled: state.checkpointsEnabled,
+        verifyMode: state.verifyMode,
+        flowAdvanceMode: state.flowAdvanceMode,
+        autoSubmit: state.autoSubmit,
+        briefingMode: state.briefingMode,
+        checkpointRetentionDays: state.checkpointRetentionDays,
       })
     );
   } catch {
@@ -119,6 +189,36 @@ export const usePrefsStore = create<PrefsState & PrefsActions>((set, get) => ({
 
   setLimitMode: (mode) => {
     set({ limitMode: mode });
+    savePrefs(get());
+  },
+
+  setCheckpointsEnabled: (on) => {
+    set({ checkpointsEnabled: on });
+    savePrefs(get());
+  },
+
+  setVerifyMode: (mode) => {
+    set({ verifyMode: mode });
+    savePrefs(get());
+  },
+
+  setFlowAdvanceMode: (mode) => {
+    set({ flowAdvanceMode: mode });
+    savePrefs(get());
+  },
+
+  setAutoSubmit: (mode) => {
+    set({ autoSubmit: mode });
+    savePrefs(get());
+  },
+
+  setBriefingMode: (mode) => {
+    set({ briefingMode: mode });
+    savePrefs(get());
+  },
+
+  setCheckpointRetentionDays: (days) => {
+    set({ checkpointRetentionDays: days });
     savePrefs(get());
   },
 

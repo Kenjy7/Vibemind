@@ -1,6 +1,7 @@
 // Genereert SKILLS.md uit src/lib/skills.ts + src/lib/bundles.ts en valideert
 // de library (dubbele id's/badges, onbekende tags, bundel-members die niet
-// bestaan, conductors die niet in hun eigen bundel zitten).
+// bestaan, conductors die niet in hun eigen bundel zitten, en flow-stappen die
+// naar een verwijderde skill of bundel wijzen).
 //
 //   node scripts/gen-skills-doc.mjs          → valideer + schrijf SKILLS.md
 //   node scripts/gen-skills-doc.mjs --check  → alleen valideren (exit 1 bij fout)
@@ -75,6 +76,7 @@ const skills = readArrayLiteral(
   catBlock
 );
 const bundles = readArrayLiteral("src/lib/bundles.ts", "DEFAULT_BUNDLES");
+const flows = readArrayLiteral("src/lib/flows.ts", "DEFAULT_FLOWS");
 
 // ── Validatie ────────────────────────────────────────────────────────────
 const problems = [];
@@ -111,12 +113,47 @@ for (const b of bundles) {
     );
 }
 
+// Flows verwijzen naar skills en checks; een stap die naar een verwijderde skill
+// wijst wordt bij het draaien stil overgeslagen, dus die fout moet hier boven
+// komen en niet pas in productie.
+const flowIds = new Set();
+for (const f of flows) {
+  if (flowIds.has(f.id)) problems.push(`dubbel flow-id: ${f.id}`);
+  flowIds.add(f.id);
+  if (!f.id.startsWith("flow-"))
+    problems.push(`flow ${f.name}: ingebouwde flow-id moet met "flow-" beginnen`);
+  if (f.builtin !== true)
+    problems.push(`flow ${f.name}: DEFAULT_FLOWS moet builtin: true hebben`);
+  if (!/Trigger/i.test(f.description ?? ""))
+    problems.push(`flow ${f.name}: description zonder trigger-zin`);
+  if (!f.steps?.length) problems.push(`flow ${f.name}: geen stappen`);
+  for (const t of f.tags ?? [])
+    if (!TAGS.includes(t)) problems.push(`flow ${f.name}: onbekende tag "${t}"`);
+
+  const stepIds = new Set();
+  for (const s of f.steps ?? []) {
+    if (stepIds.has(s.id)) problems.push(`flow ${f.name}: dubbel stap-id ${s.id}`);
+    stepIds.add(s.id);
+    if (s.kind === "skill" && !seenIds.has(s.ref))
+      problems.push(`flow ${f.name}: stap "${s.label}" wijst naar onbekende skill ${s.ref}`);
+    if (s.kind === "prompt" && !s.prompt?.trim())
+      problems.push(`flow ${f.name}: stap "${s.label}" is een prompt zonder tekst`);
+    if (s.kind === "bundle" && !bundles.some((b) => b.id === s.ref))
+      problems.push(`flow ${f.name}: stap "${s.label}" wijst naar onbekende bundel ${s.ref}`);
+  }
+  // Een flow die alleen uit poorten en controles bestaat injecteert nooit iets.
+  if ((f.steps ?? []).every((s) => s.kind === "gate" || s.kind === "check"))
+    problems.push(`flow ${f.name}: geen enkele stap injecteert een prompt`);
+}
+
 if (problems.length) {
   console.error("Problemen gevonden:");
   for (const p of problems) console.error("  - " + p);
   process.exitCode = 1;
 } else {
-  console.log(`OK — ${skills.length} skills, ${bundles.length} bundels.`);
+  console.log(
+    `OK — ${skills.length} skills, ${bundles.length} bundels, ${flows.length} flows.`
+  );
 }
 
 if (checkOnly) process.exit(process.exitCode ?? 0);

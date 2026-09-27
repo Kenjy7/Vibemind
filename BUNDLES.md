@@ -152,6 +152,21 @@ tags/skills) = latere uitbreiding; dan krijgt `Bundle` een persist-laag zoals sk
   `getBundleSkills()` + `buildBundlePrompt()`, en de volledige UI-haak (strook, drag,
   kosten-hint, zoeken). Gevalideerd door `node scripts/gen-skills-doc.mjs`: alle member-ids
   bestaan en elke conductor staat in z'n eigen `skillIds`.
-- **Te doen:** klik-om-te-spawnen (bundel klikken → verse pane + run) — vraagt pty-ready
-  timing, daarom nog niet gebouwd.
-- **Later:** parallel-modus (fase 2), custom/gebruiker-bundels met persist.
+- **Klaar: klik-om-te-spawnen.** De knop **"als stappen"** op elke bundelkaart
+  draait de lenzen één voor één in een verse pane. De pty-ready-timing die dit
+  blokkeerde is opgelost met `waitForPaneReady()` in `src/lib/terminals.ts`: die
+  wacht tot de terminal-handle bestaat (`addPane` zet de pane alleen in de store —
+  `ensureTerminal` start pas als `TerminalPane` mount), dan op de spawn-promise, en
+  dan tot de REPL z'n prompt getekend heeft. Zie [RUNS.md](./RUNS.md) §5.
+- **Klaar: bundel → pipeline.** `flowFromBundle()` in `src/lib/flows.ts` maakt van
+  elke bundel een flow: één stap per member-skill, een poort na de eerste stap bij
+  een `runNote`-bundel, en de bestaande synthese-instructie als slotstap. Slepen
+  blijft de conductor-prompt in één pane — dat is voor een waaier van lenzen nog
+  altijd goedkoper.
+- **Later: parallel-modus** (fase 2). Technisch kan het nu (`waitForPaneReady` +
+  de vastgelegde `run.output` per pane als bron voor de synthese-prompt), maar N
+  agents die tegelijk in dezelfde werkmap schrijven conflicteren. De echte
+  oplossing is een git-worktree per pane; dat is een eigen project.
+- **Later:** custom/gebruiker-bundels met persist. `BUNDLES_VERSION` staat op 2
+  maar wordt door geen migratie gebruikt; flows dekken die behoefte inmiddels wel
+  (die hebben `flows.json` + `FLOWS_VERSION` en een editor).

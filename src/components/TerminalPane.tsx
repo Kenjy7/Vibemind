@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 
 import { useStore } from "../store";
+import { useRunsStore } from "../store/runs";
+import type { Run } from "../types";
 import {
   clearSearch,
   dumpPaneText,
@@ -36,6 +38,10 @@ export function TerminalPane({ paneId }: Props) {
     )
   );
   const setTaskStatus = useStore((s) => s.setTaskStatus);
+  // De laatste run van deze pane: laat zien of de build daarna nog groen was.
+  const lastRun = useRunsStore((s) => s.runs.find((r) => r.paneId === paneId));
+  const setDetailRun = useRunsStore((s) => s.setDetailRun);
+  const setTaskDrawerOpen = useStore((s) => s.setTaskDrawerOpen);
   const searchOpen = useStore((s) => s.searchActivePaneId === paneId);
   const setSearchActivePane = useStore((s) => s.setSearchActivePane);
   const [searchQuery, setSearchQuery] = useState("");
@@ -141,6 +147,20 @@ export function TerminalPane({ paneId }: Props) {
           </button>
         )}
         <div className="pane__spacer" />
+        {lastRun && lastRun.status !== "cancelled" && (
+          <button
+            type="button"
+            className={`pane__run pane__run--${lastRun.status}`}
+            title={runChipTitle(lastRun)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setDetailRun(lastRun.id);
+              setTaskDrawerOpen(true);
+            }}
+          >
+            {runChipText(lastRun)}
+          </button>
+        )}
         {idle && status === "live" && (
           <span className="pane__status pane__status--ready" title="Awaiting input">
             ready
@@ -249,4 +269,39 @@ function SearchBar({ query, setQuery, onNext, onPrev, onClose }: SearchBarProps)
       </button>
     </div>
   );
+}
+/** Korte tekst op de run-chip: de verify-uitslag als die er is, anders de fase. */
+function runChipText(run: Run): string {
+  switch (run.status) {
+    case "injected":
+      return "prompt staat klaar";
+    case "working":
+      return "bezig";
+    case "verifying":
+      return "controleren…";
+    case "passed":
+      return `✓ ${run.verify.map((v) => v.label).join(" ")}`;
+    case "failed": {
+      const bad = run.verify.find((v) => !v.ok);
+      return `✗ ${bad ? bad.label : "controle"}`;
+    }
+    case "idle":
+      return run.diff && run.diff.files > 0
+        ? `${run.diff.files} gewijzigd`
+        : "klaar";
+    default:
+      return "";
+  }
+}
+
+function runChipTitle(run: Run): string {
+  const parts = [run.label];
+  if (run.diff) {
+    parts.push(
+      `${run.diff.files} bestanden, +${run.diff.insertions}/−${run.diff.deletions}`
+    );
+  }
+  if (!run.checkpoint && run.note) parts.push(run.note);
+  parts.push("Klik om deze run in de lade te openen");
+  return parts.join(" · ");
 }

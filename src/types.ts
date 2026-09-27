@@ -2,6 +2,15 @@ import type { MosaicNode } from "react-mosaic-component";
 
 export type PaneId = string;
 
+// Eén verificatie-commando van een project ("pnpm build", "tsc --noEmit"). Draait
+// ná een run via run_check (niet in een PTY — die geeft geen exit code terug).
+export interface WorkspaceCheck {
+  id: string;
+  label: string;
+  command: string;
+  enabled: boolean;
+}
+
 export interface Workspace {
   id: string;
   name: string;
@@ -9,6 +18,12 @@ export interface Workspace {
   color: string;
   layout: MosaicNode<PaneId> | null;
   paneIds: PaneId[];
+  // Projectbriefing: stack/conventies/do-nots die vóór elke geïnjecteerde prompt
+  // meegaan zolang briefingEnabled aan staat. Synct via Supabase (project-niveau,
+  // dus teambreed nuttig) — in tegenstelling tot cwd, dat per machine verschilt.
+  briefing?: string;
+  briefingEnabled?: boolean;
+  checks?: WorkspaceCheck[];
 }
 
 export interface Pane {
@@ -127,8 +142,133 @@ export interface PersistedState {
   activeWorkspaceId: string | null;
   version: number;
   skillsVersion?: number;
+  flowsVersion?: number;
   // Supabase user-id van wie deze lokale cache is. Logt een ándere gebruiker
   // in op deze machine, dan wordt de cache gewist i.p.v. ingeladen — data is
   // per gebruiker gescheiden, delen gaat uitsluitend via teams (Supabase).
   ownerUserId?: string | null;
+}
+
+// ---- Runs ---------------------------------------------------------------
+// Een Run is één beurt werk in een pane: de geïnjecteerde prompt, wat de agent
+// eruit produceerde, of de build daarna nog groen was, en het git-terugdraaipunt
+// van vlak ervoor. Het is het object waar het journaal, het veiligheidsnet, de
+// verificatie en de flows allemaal aan hangen.
+
+export type RunSource = "skill" | "bundle" | "task" | "flow" | "manual";
+
+export type RunStatus =
+  | "injected" // prompt staat in de pane (nog niet verstuurd)
+  | "working" // pane produceert output
+  | "idle" // pane stil → deze beurt is klaar
+  | "verifying"
+  | "passed"
+  | "failed"
+  | "cancelled";
+
+export interface RunVerify {
+  checkId: string;
+  label: string;
+  command: string;
+  // null = timeout of niet kunnen starten.
+  code: number | null;
+  ok: boolean;
+  durationMs: number;
+  timedOut: boolean;
+  // Laatste ~4k tekens stdout+stderr, genoeg om de fout te zien.
+  tail: string;
+  ranAt: number;
+}
+
+export interface RunDiffStat {
+  files: number;
+  insertions: number;
+  deletions: number;
+}
+
+export interface Run {
+  id: string;
+  workspaceId: string;
+  paneId: PaneId;
+  source: RunSource;
+  // skill/bundle/task/flow-id, of null bij een losse prompt.
+  sourceId: string | null;
+  label: string;
+  // De volledige prompt staat op schijf (runs/<id>.prompt.txt); hier alleen de
+  // maat, zodat runs.json klein blijft.
+  promptChars: number;
+  startedAt: number;
+  endedAt: number | null;
+  status: RunStatus;
+  // Sha op refs/vibemind/checkpoints/<runId>, of null (geen git / uitgezet /
+  // buiten het tijdsbudget).
+  checkpoint: string | null;
+  // HEAD bij de start — het anker voor de diff-weergave.
+  headAtStart: string | null;
+  verify: RunVerify[];
+  diff: RunDiffStat | null;
+  // Output-snapshot staat in runs/<id>.txt.
+  hasOutput: boolean;
+  // Laatste ~1500 tekens van die snapshot, zodat zoeken en de rij-preview niet
+  // voor elke run de schijf op hoeven.
+  outputTail: string;
+  flowRunId: string | null;
+  stepIndex: number | null;
+  rating: "up" | "down" | null;
+  note: string | null;
+}
+
+// ---- Flows --------------------------------------------------------------
+// Waar een bundel één samengestelde mega-prompt is, is een flow een échte
+// pipeline: stap voor stap injecteren, doorgaan zodra de pane idle is, met
+// optionele goedkeuringspoorten ertussen. Zie RUNS.md.
+
+export type FlowStepKind = "skill" | "bundle" | "prompt" | "check" | "gate";
+
+export interface FlowStep {
+  id: string;
+  kind: FlowStepKind;
+  label: string;
+  // kind "skill" | "bundle" → het id van de skill/bundel.
+  ref?: string;
+  // kind "prompt" → letterlijke prompttekst.
+  prompt?: string;
+  // kind "check" → welke WorkspaceCheck er moet draaien.
+  checkId?: string;
+  // Draait de stap in dezelfde pane of in een verse?
+  target: "same" | "new";
+  // Alleen doorgaan als de vorige check groen was.
+  requirePass?: boolean;
+}
+
+export interface Flow {
+  id: string;
+  name: string;
+  description: string;
+  badge?: string;
+  tags?: SkillTag[];
+  steps: FlowStep[];
+  // false = door de gebruiker gemaakt; die worden nooit geprund bij een
+  // FLOWS_VERSION-bump (zelfde regel als custom skills).
+  builtin: boolean;
+}
+
+export type FlowRunStatus =
+  | "running"
+  | "waiting-gate"
+  | "done"
+  | "failed"
+  | "cancelled";
+
+export interface FlowRun {
+  id: string;
+  flowId: string;
+  workspaceId: string;
+  stepIndex: number;
+  status: FlowRunStatus;
+  // Eén Run-id per uitgevoerde stap.
+  runIds: string[];
+  paneId: PaneId | null;
+  startedAt: number;
+  endedAt: number | null;
 }

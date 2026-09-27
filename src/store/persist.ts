@@ -1,10 +1,13 @@
 import { invoke, isTauri } from "../lib/tauri";
-import type { PanePreset, PersistedState, Skill, Task } from "../types";
-import { useStore, SKILLS_VERSION } from "./index";
+import type { Flow, PanePreset, PersistedState, Skill, Task } from "../types";
+import { useStore, FLOWS_VERSION, SKILLS_VERSION } from "./index";
 import { deleteSkill, listSkills, saveSkill } from "../lib/skillsApi";
 import { listTasks, saveTasks } from "../lib/tasksApi";
 import { listPresets, savePresets } from "../lib/presetsApi";
 import { clearAllPaneBuffers } from "../lib/paneBuffer";
+import { listFlows, saveFlows } from "../lib/runsApi";
+import { DEFAULT_FLOWS } from "../lib/flows";
+import { purgeRuns } from "./runs";
 
 export async function loadPersisted(): Promise<PersistedState | null> {
   try {
@@ -111,6 +114,53 @@ export async function purgeLocalUserData(): Promise<void> {
   } catch (err) {
     console.error("purge: pane-buffers wissen mislukt", err);
   }
+  // Runs bevatten output-snapshots van terminals — die horen bij één gebruiker.
+  try {
+    await purgeRuns();
+  } catch (err) {
+    console.error("purge: runs wissen mislukt", err);
+  }
+  // Eigen flows zijn werkdata van de vorige gebruiker; ingebouwde blijven.
+  try {
+    const disk = await listFlows();
+    await saveFlows(disk.filter((f) => f.builtin));
+  } catch (err) {
+    console.error("purge: flows wissen mislukt", err);
+  }
+}
+
+/**
+ * Welke flows de app moet laden: schijf lezen, en de ingebouwde seeden/prunen bij
+ * een FLOWS_VERSION-bump. Zelfde discipline als bootstrapSkills — nieuwe
+ * `flow-*`-ids erbij, verwijderde eruit, eigen flows onaangeroerd.
+ */
+export async function bootstrapFlows(
+  persisted: PersistedState | null
+): Promise<Flow[]> {
+  if (!isTauri()) return DEFAULT_FLOWS;
+
+  let disk: Flow[] = [];
+  try {
+    disk = await listFlows();
+  } catch (err) {
+    console.error("bootstrapFlows: lezen mislukt", err);
+  }
+
+  const versionMismatch = persisted?.flowsVersion !== FLOWS_VERSION;
+  if (!versionMismatch && disk.length > 0) return disk;
+
+  const builtinIds = new Set(DEFAULT_FLOWS.map((f) => f.id));
+  // Eigen flows hebben geen flow-*-id en blijven altijd staan.
+  const custom = disk.filter((f) => !f.builtin && !builtinIds.has(f.id));
+  // Ingebouwde flows worden overschreven met de huidige definitie, zodat
+  // verbeteringen aan de stappen ook op een bestaande install landen.
+  const next = [...DEFAULT_FLOWS, ...custom];
+  try {
+    await saveFlows(next);
+  } catch (err) {
+    console.error("bootstrapFlows: seeden mislukt", err);
+  }
+  return next;
 }
 
 export async function bootstrapTasks(): Promise<Task[]> {

@@ -1,4 +1,6 @@
+mod git;
 mod mcp;
+mod runs;
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
@@ -37,7 +39,7 @@ struct SpawnResult {
     id: String,
 }
 
-fn user_shell() -> String {
+pub(crate) fn user_shell() -> String {
     #[cfg(windows)]
     {
         // PowerShell zit op elke moderne Windows. Power users kunnen overschrijven
@@ -444,8 +446,8 @@ fn save_tasks(app: AppHandle, tasks: serde_json::Value) -> Result<(), String> {
 // `..`-resolutie — niet onder een van die roots valt.
 
 #[derive(Default)]
-struct FsRoots {
-    roots: Mutex<HashSet<PathBuf>>,
+pub(crate) struct FsRoots {
+    pub(crate) roots: Mutex<HashSet<PathBuf>>,
 }
 
 #[derive(Serialize)]
@@ -477,7 +479,10 @@ fn register_fs_roots(roots: Vec<String>, state: State<FsRoots>) -> Result<(), St
 /// Canonicaliseer `path` en verifieer dat het onder een geregistreerde root
 /// valt. Voor een nog-niet-bestaand bestand (write naar een nieuw bestand)
 /// canonicaliseren we de parent en hangen we de bestandsnaam er weer aan.
-fn resolve_within_roots(path: &str, state: &State<FsRoots>) -> Result<PathBuf, String> {
+pub(crate) fn resolve_within_roots(
+    path: &str,
+    state: &State<FsRoots>,
+) -> Result<PathBuf, String> {
     let requested = Path::new(path);
     let canon = match std::fs::canonicalize(requested) {
         Ok(c) => c,
@@ -588,6 +593,12 @@ struct SkillData {
     category: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     badge: Option<String>,
+    // Tags overleefden de schijf-round-trip niet: serialize/parse kenden ze niet,
+    // dus het tag-vocabulaire uit src/types.ts bestond alleen in het geheugen.
+    // Vec<String> en niet een enum: het vocabulaire hoort in de frontend, en die
+    // filtert onbekende waarden bij het inlezen.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    tags: Vec<String>,
 }
 
 fn skills_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -676,6 +687,16 @@ fn serialize_skill(skill: &SkillData) -> String {
             out.push_str(&format!("badge: {}\n", yaml_quote(badge)));
         }
     }
+    if !skill.tags.is_empty() {
+        // YAML flow-sequence: tags: [a, b, c]
+        let list = skill
+            .tags
+            .iter()
+            .map(|t| yaml_quote(t))
+            .collect::<Vec<_>>()
+            .join(", ");
+        out.push_str(&format!("tags: [{list}]\n"));
+    }
     out.push_str("---\n\n");
     out.push_str(&skill.body);
     if !skill.body.ends_with('\n') {
@@ -696,6 +717,7 @@ fn parse_skill_file(path: &Path) -> Result<SkillData, String> {
     let mut description = String::new();
     let mut category = "Custom".to_string();
     let mut badge: Option<String> = None;
+    let mut tags: Vec<String> = Vec::new();
     let body: String;
 
     if let Some(after_open) = raw.strip_prefix("---\n") {
@@ -717,6 +739,7 @@ fn parse_skill_file(path: &Path) -> Result<SkillData, String> {
                                 badge = Some(value);
                             }
                         }
+                        "tags" => tags = parse_tag_list(&value),
                         _ => {}
                     }
                 }
@@ -735,7 +758,20 @@ fn parse_skill_file(path: &Path) -> Result<SkillData, String> {
         body,
         category,
         badge,
+        tags,
     })
+}
+
+/// `[a, b, c]` of `a, b, c` naar losse tags. Leeg eruit.
+fn parse_tag_list(value: &str) -> Vec<String> {
+    value
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .split(',')
+        .map(|t| yaml_unquote(t))
+        .filter(|t| !t.is_empty())
+        .collect()
 }
 
 #[tauri::command]
@@ -1560,6 +1596,24 @@ pub fn run() {
             remove_account,
             set_account_key,
             set_active_account,
+            runs::load_runs,
+            runs::save_runs,
+            runs::load_flows,
+            runs::save_flows,
+            runs::save_run_text,
+            runs::load_run_text,
+            runs::delete_run_texts,
+            runs::clear_runs,
+            runs::run_check,
+            git::git_available,
+            git::git_repo_info,
+            git::git_checkpoint,
+            git::git_diff_files,
+            git::git_diff_stat,
+            git::git_diff_text,
+            git::git_restore_plan,
+            git::git_restore,
+            git::git_prune_checkpoints,
             mcp::mcp_status,
             mcp::mcp_register,
             mcp::mcp_unregister,

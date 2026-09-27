@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 
 import { useStore } from "../store";
 import { useConfirm } from "./ConfirmModal";
+import { WorkspaceSettings } from "./WorkspaceSettings";
 
 export function Sidebar() {
   const workspaces = useStore((s) => s.workspaces);
@@ -16,6 +17,9 @@ export function Sidebar() {
   const confirm = useConfirm();
 
   const [busy, setBusy] = useState(false);
+  // Briefing en controles horen bij één project, dus ze staan hier en niet in de
+  // globale instellingen.
+  const [settingFor, setSettingFor] = useState<string | null>(null);
 
   async function pickFolder() {
     if (busy) return;
@@ -96,6 +100,16 @@ export function Sidebar() {
               )}
               {count > 0 && <span className="ws-row__count">{count}</span>}
               <button
+                className="ws-row__link"
+                title="Project instellen — briefing en controles"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSettingFor(w.id);
+                }}
+              >
+                ⚙
+              </button>
+              <button
                 className="ws-row__close"
                 title="Remove workspace"
                 onClick={async (e) => {
@@ -115,6 +129,12 @@ export function Sidebar() {
           );
         })}
       </div>
+      {settingFor && (
+        <WorkspaceSettings
+          workspaceId={settingFor}
+          onClose={() => setSettingFor(null)}
+        />
+      )}
     </aside>
   );
 }

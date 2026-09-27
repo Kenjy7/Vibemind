@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import type { MosaicNode } from "react-mosaic-component";
 
 import type {
+  Flow,
   Member,
   Pane,
   PaneId,
@@ -12,14 +13,40 @@ import type {
   Task,
   TaskStatus,
   Workspace,
+  WorkspaceCheck,
 } from "../types";
 import { clearSkills, deleteSkill, saveSkill } from "../lib/skillsApi";
 import { listTasks, saveTasks } from "../lib/tasksApi";
 import { savePresets } from "../lib/presetsApi";
+import { saveFlows } from "../lib/runsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
 import { track } from "../lib/analytics";
 
 export const SKILLS_VERSION = 15;
+export const FLOWS_VERSION = 1;
+
+// Hoe een MCP-toegewezen taak in een pane belandt.
+//
+// Dit bestand importeert bewust niets uit lib/runner.ts: die module importeert
+// de store, en een cycle wil je hier niet. Zelfde truc als applyTerminalPrefs in
+// lib/terminals.ts. lib/runner.ts registreert bij init zijn eigen injector; zonder
+// die registratie valt dit terug op het oude gedrag (rauw injecteren), zodat de
+// store ook los blijft werken.
+export type TaskInjector = (args: {
+  paneId: PaneId;
+  body: string;
+  taskId: string;
+  title: string;
+  workspaceId: string;
+}) => void;
+
+let taskInjector: TaskInjector = ({ paneId, body }) => {
+  injectSkill(paneId, body);
+};
+
+export function setTaskInjector(fn: TaskInjector) {
+  taskInjector = fn;
+}
 
 const WORKSPACE_COLORS = [
   "#60a5fa",
@@ -38,6 +65,9 @@ interface StoreState {
   tasks: Task[];
   members: Member[];
   presets: PanePreset[];
+  // Flows zijn content zoals skills: weinig mutaties, dus ze horen hier en niet
+  // in de eigen runs-store (die bestaat juist omdat runs snel tikken).
+  flows: Flow[];
   activeWorkspaceId: string | null;
   focusedPaneId: PaneId | null;
   idlePaneIds: Set<PaneId>;
@@ -56,8 +86,17 @@ interface StoreActions {
     state: PersistedState | null,
     skills: Skill[],
     tasks: Task[],
-    presets: PanePreset[]
+    presets: PanePreset[],
+    flows: Flow[]
   ) => void;
+  addFlow: (flow: Omit<Flow, "id" | "builtin">) => Promise<Flow>;
+  updateFlow: (id: string, patch: Partial<Flow>) => Promise<void>;
+  removeFlow: (id: string) => Promise<void>;
+  setWorkspaceBriefing: (
+    id: string,
+    patch: { briefing?: string; briefingEnabled?: boolean }
+  ) => void;
+  setWorkspaceChecks: (id: string, checks: WorkspaceCheck[]) => void;
   addPreset: (preset: Omit<PanePreset, "id">) => Promise<PanePreset>;
   updatePreset: (id: string, patch: Partial<Omit<PanePreset, "id">>) => Promise<void>;
   removePreset: (id: string) => Promise<void>;
@@ -124,6 +163,7 @@ export const useStore = create<Store>((set, get) => ({
   tasks: [],
   members: [],
   presets: [],
+  flows: [],
   activeWorkspaceId: null,
   focusedPaneId: null,
   idlePaneIds: new Set(),
@@ -133,7 +173,7 @@ export const useStore = create<Store>((set, get) => ({
   hydrated: false,
   ownerUserId: null,
 
-  hydrate: (state, skills, tasks, presets) => {
+  hydrate: (state, skills, tasks, presets, flows) => {
     // Mark currently-doing assignments as "already injected" so we don't
     // re-inject them at boot when refreshes fire.
     const injected = new Map<string, PaneId>();
@@ -147,6 +187,7 @@ export const useStore = create<Store>((set, get) => ({
         skills,
         tasks,
         presets,
+        flows,
         injectedTaskAssignments: injected,
         hydrated: true,
       });
@@ -163,6 +204,7 @@ export const useStore = create<Store>((set, get) => ({
       skills,
       tasks,
       presets,
+      flows,
       members: state.members ?? [],
       injectedTaskAssignments: injected,
       activeWorkspaceId: state.activeWorkspaceId ?? null,
@@ -188,6 +230,8 @@ export const useStore = create<Store>((set, get) => ({
       taskDrawerOpen: false,
       injectedTaskAssignments: new Map<string, PaneId>(),
       searchActivePaneId: null,
+      // Eigen flows zijn werkdata van de vorige gebruiker; ingebouwde blijven.
+      flows: s.flows.filter((f) => f.builtin),
       ownerUserId: userId,
     })),
 
@@ -521,18 +565,30 @@ export const useStore = create<Store>((set, get) => ({
       const tasks = await listTasks();
       // Detect MCP-driven (taskId, paneId) assignments we haven't injected yet.
       const map = new Map(get().injectedTaskAssignments);
-      const toInject: { paneId: PaneId; body: string }[] = [];
+      const toInject: {
+        paneId: PaneId;
+        body: string;
+        taskId: string;
+        title: string;
+        workspaceId: string;
+      }[] = [];
       for (const t of tasks) {
         if (t.status === "doing" && t.assignedPaneId) {
           if (map.get(t.id) !== t.assignedPaneId) {
-            toInject.push({ paneId: t.assignedPaneId, body: t.body });
+            toInject.push({
+              paneId: t.assignedPaneId,
+              body: t.body,
+              taskId: t.id,
+              title: t.title,
+              workspaceId: t.workspaceId,
+            });
             map.set(t.id, t.assignedPaneId);
           }
         }
       }
       set({ tasks, injectedTaskAssignments: map });
-      for (const { paneId, body } of toInject) {
-        injectSkill(paneId, body);
+      for (const item of toInject) {
+        taskInjector(item);
       }
     } catch (err) {
       console.error("refreshTasksFromDisk failed", err);
@@ -548,6 +604,35 @@ export const useStore = create<Store>((set, get) => ({
 
   setSearchActivePane: (id) => set({ searchActivePaneId: id }),
 
+  addFlow: async (flow) => {
+    const created: Flow = { id: nanoid(10), builtin: false, ...flow };
+    set((s) => ({ flows: [...s.flows, created] }));
+    await saveFlows(get().flows);
+    return created;
+  },
+
+  updateFlow: async (id, patch) => {
+    set((s) => ({
+      flows: s.flows.map((f) => (f.id === id ? { ...f, ...patch, id: f.id } : f)),
+    }));
+    await saveFlows(get().flows);
+  },
+
+  removeFlow: async (id) => {
+    set((s) => ({ flows: s.flows.filter((f) => f.id !== id) }));
+    await saveFlows(get().flows);
+  },
+
+  setWorkspaceBriefing: (id, patch) =>
+    set((s) => ({
+      workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+    })),
+
+  setWorkspaceChecks: (id, checks) =>
+    set((s) => ({
+      workspaces: s.workspaces.map((w) => (w.id === id ? { ...w, checks } : w)),
+    })),
+
   snapshot: () => {
     const s = get();
     return {
@@ -556,8 +641,9 @@ export const useStore = create<Store>((set, get) => ({
       skills: [],
       members: s.members,
       activeWorkspaceId: s.activeWorkspaceId,
-      version: 1,
+      version: 2,
       skillsVersion: SKILLS_VERSION,
+      flowsVersion: FLOWS_VERSION,
       ownerUserId: s.ownerUserId,
     };
   },

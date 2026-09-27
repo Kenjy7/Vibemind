@@ -26,6 +26,8 @@ import { TrialBanner } from "./components/TrialBanner";
 import { Onboarding } from "./components/Onboarding";
 import { SettingsModal, type Section } from "./components/SettingsModal";
 import { LimitController } from "./components/LimitController";
+import { RunController } from "./components/RunController";
+import { FlowController } from "./components/FlowController";
 import { ClaudeSetupModal } from "./components/ClaudeSetupModal";
 import { identify } from "./lib/analytics";
 
@@ -38,6 +40,7 @@ import { useAuthStore, waitForAuthResolved } from "./store/auth";
 import { useAccountsStore } from "./store/accounts";
 import { startSync, stopSync } from "./store/sync";
 import {
+  bootstrapFlows,
   bootstrapPresets,
   bootstrapSkills,
   bootstrapTasks,
@@ -45,12 +48,16 @@ import {
   purgeLocalUserData,
   startAutosave,
 } from "./store/persist";
-import { destroyTerminal, injectSkill, subscribeIdle } from "./lib/terminals";
+import { destroyTerminal, subscribeIdle } from "./lib/terminals";
+import { registerMcpTaskInjector, startRun } from "./lib/runner";
+import { startRunWatcher } from "./lib/runWatcher";
+import { startFlowRunner, startFlow } from "./lib/flowRunner";
+import { useRunsStore } from "./store/runs";
 import { startFileDropListener } from "./lib/fileDrop";
 import { clearPaneBuffer } from "./lib/paneBuffer";
 import { notifyPaneReady } from "./lib/notify";
 import { registerFsRoots } from "./lib/fs";
-import type { Bundle, Skill, Task, TaskStatus } from "./types";
+import type { Bundle, Flow, Skill, Task, TaskStatus } from "./types";
 import { buildBundlePrompt } from "./lib/bundles";
 
 // Onboarding-status per gebruiker, zodat een nieuwe gebruiker op dezelfde
@@ -218,12 +225,14 @@ export default function App() {
         initial = null;
         await purgeLocalUserData();
       }
-      const [skills, tasks, presets] = await Promise.all([
+      const [skills, tasks, presets, flows] = await Promise.all([
         bootstrapSkills(initial),
         bootstrapTasks(),
         bootstrapPresets(),
+        bootstrapFlows(initial),
       ]);
-      useStore.getState().hydrate(initial, skills, tasks, presets);
+      useStore.getState().hydrate(initial, skills, tasks, presets, flows);
+      await useRunsStore.getState().bootstrap();
       if (uid) {
         useStore.getState().adoptOwner(uid);
         // Legacy globale onboarding-vlag hoort bij de gebruiker die deze
@@ -261,6 +270,12 @@ export default function App() {
       unlistenFileDrop = await startFileDropListener();
     })().catch((err) => console.error("startFileDropListener failed", err));
 
+    // Laat MCP-toegewezen taken ook door de runner lopen, zodat die injecties
+    // net zo goed een checkpoint en een journaalregel krijgen.
+    registerMcpTaskInjector();
+    const stopRuns = startRunWatcher();
+    const stopFlows = startFlowRunner();
+
     const unsubscribeIdle = subscribeIdle((ids) => {
       const state = useStore.getState();
       const prev = state.idlePaneIds;
@@ -289,6 +304,8 @@ export default function App() {
       unsubscribeIdle();
       if (unlistenTasks) unlistenTasks();
       if (unlistenFileDrop) unlistenFileDrop();
+      stopRuns();
+      stopFlows();
     };
   }, []);
 
@@ -388,35 +405,62 @@ export default function App() {
       | { kind?: "skill"; skill?: Skill }
       | { kind?: "task"; task?: Task }
       | { kind?: "bundle"; bundle?: Bundle }
+      | { kind?: "flow"; flow?: Flow }
       | undefined;
 
     if (overId.startsWith("pane:")) {
       const paneId = overId.slice("pane:".length);
+      // Alles gaat via startRun: dat maakt het checkpoint, voegt de briefing
+      // voor, injecteert, en legt de run vast. Slepen verstuurt bewust niet —
+      // jij beoordeelt de prompt en drukt zelf Enter, net als voorheen.
       if (data?.kind === "task" && "task" in data && data.task) {
-        injectSkill(paneId, data.task.body);
-        // Mark before the save+watcher round-trip so refreshTasksFromDisk
-        // doesn't treat our own drop as a new MCP assignment.
-        useStore.getState().markTaskInjected(data.task.id, paneId);
-        useStore.getState().assignTaskToPane(data.task.id, paneId);
+        const task = data.task;
+        // Markeer vóór de save+watcher-rondgang, zodat refreshTasksFromDisk onze
+        // eigen drop niet als een nieuwe MCP-toewijzing ziet.
+        useStore.getState().markTaskInjected(task.id, paneId);
+        useStore.getState().assignTaskToPane(task.id, paneId);
+        void startRun({
+          paneId,
+          source: "task",
+          sourceId: task.id,
+          label: task.title || "Taak",
+          body: task.body,
+        });
+        return;
+      }
+      if (data?.kind === "flow" && "flow" in data && data.flow) {
+        const flow = data.flow;
+        const wsId = useStore.getState().activeWorkspaceId;
+        if (wsId) void startFlow(flow, wsId, paneId);
         return;
       }
       if (data?.kind === "bundle" && "bundle" in data && data.bundle) {
         // Stel de conductor-prompt samen uit de LIVE skills (incl. edits) en
         // inject 'm in deze pane; Claude Code waaiert daarna parallel uit.
-        injectSkill(
+        const bundle = data.bundle;
+        void startRun({
           paneId,
-          buildBundlePrompt(data.bundle, useStore.getState().skills)
-        );
+          source: "bundle",
+          sourceId: bundle.id,
+          label: bundle.name,
+          body: buildBundlePrompt(bundle, useStore.getState().skills),
+        });
         return;
       }
-      if (data?.kind === "skill" && "skill" in data && data.skill) {
-        injectSkill(paneId, data.skill.body);
-        return;
+      // Backwards compat: een legacy skill-drag heeft geen kind-veld.
+      const skill =
+        data?.kind === "skill" && "skill" in data && data.skill
+          ? data.skill
+          : (active.data.current as { skill?: Skill } | undefined)?.skill;
+      if (skill) {
+        void startRun({
+          paneId,
+          source: "skill",
+          sourceId: skill.id,
+          label: skill.name,
+          body: skill.body,
+        });
       }
-      // Backwards compat: legacy skill drag without kind field.
-      const skill = (active.data.current as { skill?: Skill } | undefined)
-        ?.skill;
-      if (skill) injectSkill(paneId, skill.body);
       return;
     }
 
@@ -455,6 +499,8 @@ export default function App() {
               setSettingsOpen(true);
             }}
           />
+          <RunController />
+          <FlowController />
           <div className="app__body">
             <Sidebar />
             {filesOpen && (

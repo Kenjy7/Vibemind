@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { useDraggable } from "@dnd-kit/core";
 
 import { useStore } from "../store";
 import type { Bundle } from "../types";
 import { DEFAULT_BUNDLES, getBundleSkills } from "../lib/bundles";
+import { flowFromBundle } from "../lib/flows";
+import { startFlow } from "../lib/flowRunner";
+import { useConfirm } from "./ConfirmModal";
 
 interface BundleCardProps {
   bundle: Bundle;
@@ -19,6 +23,10 @@ function BundleCard({ bundle }: BundleCardProps) {
     1,
     Math.round(members.reduce((n, s) => n + s.body.length, 0) / 4 / 1000)
   );
+
+  const activeWorkspaceId = useStore((s) => s.activeWorkspaceId);
+  const confirm = useConfirm();
+  const [starting, setStarting] = useState(false);
 
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({
@@ -44,6 +52,39 @@ function BundleCard({ bundle }: BundleCardProps) {
       <p className="skill__desc">{bundle.description}</p>
       <div className="bundle__meta">
         {members.length} lenzen · ~{kTokens}k tokens
+      </div>
+      <div
+        className="skill__actions"
+        onPointerDown={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {/* Slepen = de conductor-prompt in één pane, zoals altijd. Deze knop
+            draait dezelfde bundel als stap-pipeline in een verse pane: één stap
+            per lens, met een poort ertussen. Dat was het open punt in
+            BUNDLES.md §8 — het wachtte op waitForPaneReady. */}
+        <button
+          type="button"
+          className="skill__action"
+          title="Draai de lenzen één voor één in een nieuwe pane, met poorten ertussen"
+          disabled={!activeWorkspaceId || starting}
+          onClick={async (e) => {
+            e.stopPropagation();
+            if (!activeWorkspaceId) return;
+            setStarting(true);
+            const flow = flowFromBundle(bundle, skills);
+            const { error } = await startFlow(flow, activeWorkspaceId);
+            setStarting(false);
+            if (error) {
+              await confirm({
+                title: "Als stappen draaien",
+                message: error,
+                confirmLabel: "Ok",
+              });
+            }
+          }}
+        >
+          {starting ? "…" : "als stappen"}
+        </button>
       </div>
     </div>
   );

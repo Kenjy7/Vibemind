@@ -14,6 +14,7 @@ import {
   onPtyExit,
 } from "./pty";
 import { clearLimitDetector, feedLimitDetector } from "./limitDetector";
+import { clearPaneState, feedPaneState } from "./paneStateDetector";
 
 const THEME = {
   background: "#0c0f14",
@@ -89,6 +90,10 @@ interface TerminalHandle {
   unlistens: UnlistenFn[];
   lastDataAt: number;
   everHadData: boolean;
+  // Loopt op bij elke chunk PTY-output. De runner legt de stand vast bij het
+  // versturen en wacht op groei, zodat een pane die toevallig al stil was
+  // niet als "klaar" gelezen wordt.
+  dataChunks: number;
 }
 
 const handles = new Map<string, TerminalHandle>();
@@ -140,6 +145,7 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
       unlistens: [],
       lastDataAt: Date.now(),
       everHadData: false,
+      dataChunks: 0,
     };
     handles.set(opts.paneId, handle);
 
@@ -155,8 +161,10 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
     const u1 = await onPtyData(ptyId, (chunk) => {
       handle.lastDataAt = Date.now();
       handle.everHadData = true;
+      handle.dataChunks += 1;
       term.write(chunk);
       feedLimitDetector(opts.paneId, chunk);
+      feedPaneState(opts.paneId, chunk);
     });
     const u2 = await onPtyExit(ptyId, () => {
       handle.exited = true;
@@ -242,6 +250,7 @@ export function destroyTerminal(paneId: string) {
   handles.delete(paneId);
   inflight.delete(paneId);
   clearLimitDetector(paneId);
+  clearPaneState(paneId);
   for (const u of handle.unlistens) {
     try {
       u();
@@ -412,4 +421,106 @@ export function subscribeIdle(fn: IdleListener): () => void {
       pollHandle = null;
     }
   };
+}
+// ---- Pane-gereedheid en versturen ----------------------------------------
+// Een pane bestaat in de store zodra addPane() klaar is, maar de PTY wordt pas
+// gespawnd wanneer TerminalPane mount en ensureTerminal aanroept. Wie meteen na
+// addPane injecteert, plakt dus in het niets. waitForPaneReady overbrugt dat —
+// het is de timing-blokkade die klik-om-te-spawnen tegenhield (BUNDLES.md §8).
+
+// "Klaar" = eerste output gezien én even stil: de shell of REPL heeft z'n prompt
+// getekend en wacht op ons.
+const READY_QUIET_MS = 800;
+// Ruimte voor React om TerminalPane te mounten en ensureTerminal te starten.
+const READY_APPEAR_MS = 8000;
+const READY_TIMEOUT_MS = 25000;
+const READY_POLL_MS = 150;
+
+export type PaneReady = "ready" | "no-pane" | "exited" | "timeout";
+
+export interface PaneActivity {
+  everHadData: boolean;
+  lastDataAt: number;
+  dataChunks: number;
+  exited: boolean;
+  opened: boolean;
+  hasPty: boolean;
+}
+
+/** Momentopname van de activiteit van een pane, of null als er geen terminal is. */
+export function getPaneActivity(paneId: string): PaneActivity | null {
+  const handle = handles.get(paneId);
+  if (!handle) return null;
+  return {
+    everHadData: handle.everHadData,
+    lastDataAt: handle.lastDataAt,
+    dataChunks: handle.dataChunks,
+    exited: handle.exited,
+    opened: handle.opened,
+    hasPty: handle.ptyId !== null,
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/**
+ * Wacht tot een pane een prompt heeft staan en klaar is voor injectie.
+ *
+ * Drie fasen met één gedeeld tijdsbudget: (1) wachten tot er überhaupt een
+ * terminal-handle bestaat, (2) de spawn-promise afwachten, (3) wachten tot er
+ * output was en de pane even stil is.
+ */
+export async function waitForPaneReady(
+  paneId: string,
+  timeoutMs = READY_TIMEOUT_MS
+): Promise<PaneReady> {
+  const deadline = Date.now() + timeoutMs;
+
+  // Fase 1 — de handle verschijnt pas als TerminalPane ensureTerminal aanroept.
+  const appearBy = Math.min(deadline, Date.now() + READY_APPEAR_MS);
+  while (!handles.has(paneId) && !inflight.has(paneId)) {
+    if (Date.now() >= appearBy) return "no-pane";
+    await sleep(READY_POLL_MS);
+  }
+
+  // Fase 2 — de PTY is gespawnd zodra ensureTerminal resolved.
+  const pending = inflight.get(paneId);
+  if (pending) {
+    try {
+      await pending;
+    } catch {
+      return "no-pane";
+    }
+  }
+
+  // Fase 3 — wachten op een getekende prompt.
+  for (;;) {
+    const handle = handles.get(paneId);
+    if (!handle) return "no-pane";
+    if (handle.exited) return "exited";
+    if (handle.everHadData && Date.now() - handle.lastDataAt >= READY_QUIET_MS) {
+      return "ready";
+    }
+    if (Date.now() >= deadline) return "timeout";
+    await sleep(READY_POLL_MS);
+  }
+}
+
+/**
+ * Stuur de Enter-toets naar een pane, als APARTE write ná de geplakte prompt.
+ *
+ * Bewust gescheiden van injectSkill: sanitizeInjectedBody blijft Enter uit de body
+ * strippen, zodat een prompt-inhoud (die van een MCP-taak kan komen, dus
+ * potentieel aanvaller-gestuurd) nooit zelf kan versturen. De enige Enter die de
+ * PTY ooit ziet, is er één die de app zélf besloot te sturen.
+ */
+export function submitPane(paneId: string): boolean {
+  const handle = handles.get(paneId);
+  if (!handle?.ptyId || handle.exited) return false;
+  writePty(handle.ptyId, "\r").catch((err) =>
+    console.error("submitPane failed", err)
+  );
+  return true;
 }
