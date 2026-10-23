@@ -34,8 +34,10 @@ jobs:
             args: --target x86_64-apple-darwin
           - platform: windows-latest
             rust-targets: x86_64-pc-windows-msvc
-            # Standaard target; Tauri bundelt .msi + NSIS .exe-installer.
-            args: ""
+            # Alleen de NSIS .exe-installer. De .msi (WiX light.exe) faalt op de
+            # nieuwere windows-latest-runner (zie run van v0.1.0-beta.4) en werd
+            # toch niet aangeboden in de release notes.
+            args: "--bundles nsis"
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
