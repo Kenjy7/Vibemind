@@ -5,6 +5,7 @@ import { useRunsStore } from "../store/runs";
 import { usePrefsStore } from "../store/prefs";
 import { enabledChecks } from "../lib/checks";
 import { subscribeRunFinished, verifyRun } from "../lib/runWatcher";
+import { sendFailureToAgent } from "../lib/runner";
 import type { Run } from "../types";
 
 // De poort na een run, in dezelfde vorm als de LimitController:
@@ -76,6 +77,10 @@ export function RunController() {
   if (banner.kind === "result") {
     const ok = banner.run.status === "passed";
     const bad = banner.run.verify.find((v) => !v.ok);
+    // Neemt automatisch herstellen dit over? Dan geen knop, wel de melding.
+    const autoFixing =
+      !ok &&
+      (banner.run.fixAttempt ?? 0) < usePrefsStore.getState().autoFixAttempts;
     return (
       <div
         className={`update-banner update-banner--${ok ? "verify-ok" : "verify-bad"}`}
@@ -103,10 +108,36 @@ export function RunController() {
                   — exit {bad.code}
                 </span>
               ) : null}
+              {autoFixing && (
+                <span className="update-banner__detail">
+                  {" "}
+                  · agent herstelt (poging {(banner.run.fixAttempt ?? 0) + 1}/
+                  {usePrefsStore.getState().autoFixAttempts})
+                </span>
+              )}
             </>
           )}
         </span>
-        <button type="button" className="btn btn--cta btn--small" onClick={openRun}>
+        {!ok && !autoFixing && (
+          <button
+            type="button"
+            className="btn btn--cta btn--small"
+            onClick={() => {
+              const run = banner.run;
+              setBanner(null);
+              void sendFailureToAgent(run.id).then(({ error }) => {
+                if (error) console.warn("fout terugsturen mislukt:", error);
+              });
+            }}
+          >
+            Laat agent fixen
+          </button>
+        )}
+        <button
+          type="button"
+          className={`btn ${ok || autoFixing ? "btn--cta" : "btn--ghost"} btn--small`}
+          onClick={openRun}
+        >
           {ok ? "Bekijk run" : "Bekijk de fout"}
         </button>
         <button

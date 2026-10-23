@@ -72,6 +72,27 @@ export function RunSettings() {
         <GateSelect value={prefs.verifyMode} onChange={prefs.setVerifyMode} />
       </div>
 
+      <div className="settings__kv">
+        <span className="settings__kv-key">
+          Automatisch herstellen
+          <span className="settings__key-hint">
+            Is een controle rood, dan stuurt de app de fout zelf terug naar de
+            agent en controleert opnieuw. Geldt ook voor controle-stappen in
+            flows. Elke poging kost tokens; daarna beslis jij.
+          </span>
+        </span>
+        <select
+          className="field__input field__input--tiny"
+          value={prefs.autoFixAttempts}
+          onChange={(e) => prefs.setAutoFixAttempts(Number(e.target.value))}
+        >
+          <option value={0}>Uit</option>
+          <option value={1}>1 poging</option>
+          <option value={2}>2 pogingen</option>
+          <option value={3}>3 pogingen</option>
+        </select>
+      </div>
+
       <h3 className="settings__section-title">Flows</h3>
 
       <div className="settings__kv">

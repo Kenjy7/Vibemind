@@ -1,5 +1,6 @@
-import { readTextFile } from "./fs";
+import { readTextFile, registerFsRoots } from "./fs";
 import { runCheck } from "./runsApi";
+import { useStore } from "../store";
 import type { RunVerify, Workspace, WorkspaceCheck } from "../types";
 
 // Verificatie: draait de build/test-commando's van een project ná een run, zodat
@@ -57,8 +58,10 @@ export async function detectChecks(cwd: string): Promise<WorkspaceCheck[]> {
     if (scripts.lint) {
       found.push(check("Lint", `${runner} run lint`, false));
     }
-    if (scripts.test) {
-      found.push(check("Tests", `${runner} run test`, false));
+    // Tests staan standaard AAN: build en types vangen geen gedragsregressies.
+    // Het placeholder-script van `npm init` faalt altijd en telt dus niet.
+    if (typeof scripts.test === "string" && !/no test specified/i.test(scripts.test)) {
+      found.push(check("Tests", `${runner} run test`));
     }
   }
 
@@ -68,6 +71,27 @@ export async function detectChecks(cwd: string): Promise<WorkspaceCheck[]> {
   }
 
   return found;
+}
+
+/**
+ * Stel de checks van een workspace automatisch in als dat nog nooit gebeurde.
+ *
+ * `checks === undefined` betekent "nooit ingesteld"; een lege lijst is een
+ * bewuste keuze van de gebruiker en blijft staan. Zo werkt verificatie bij een
+ * nieuw project meteen, zonder eerst de projectinstellingen in te moeten.
+ */
+export async function autoSetupChecks(workspaceId: string): Promise<number> {
+  const ws = useStore.getState().workspaces.find((w) => w.id === workspaceId);
+  if (!ws?.cwd || ws.checks !== undefined) return 0;
+  // De fs-commands weigeren paden buiten geregistreerde roots; bij een vers
+  // gekoppelde map kan de App-effect nog niet gedraaid hebben.
+  await registerFsRoots([ws.cwd]).catch(() => undefined);
+  const found = await detectChecks(ws.cwd);
+  // Opnieuw lezen: de gebruiker kan intussen zelf iets ingesteld hebben.
+  const fresh = useStore.getState().workspaces.find((w) => w.id === workspaceId);
+  if (!fresh || fresh.checks !== undefined) return 0;
+  useStore.getState().setWorkspaceChecks(workspaceId, found);
+  return found.length;
 }
 
 function check(label: string, command: string, enabled = true): WorkspaceCheck {

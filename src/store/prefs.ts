@@ -59,6 +59,10 @@ interface PrefsState {
   autoSubmit: AutoSubmit;
   briefingMode: BriefingMode;
   checkpointRetentionDays: number;
+  // Hoe vaak de app een rode controle zelf terugstuurt naar de agent ("fix
+  // dit") voor hij stopt en het aan jou laat. 0 = nooit; standaard uit, want
+  // elke poging kost tokens.
+  autoFixAttempts: number;
 }
 
 interface PrefsActions {
@@ -69,12 +73,20 @@ interface PrefsActions {
   setAutoSubmit: (mode: AutoSubmit) => void;
   setBriefingMode: (mode: BriefingMode) => void;
   setCheckpointRetentionDays: (days: number) => void;
+  setAutoFixAttempts: (n: number) => void;
   setTerminal: (patch: Partial<TerminalPrefs>) => void;
   setNotifications: (patch: Partial<NotificationPrefs>) => void;
 }
 
 function gate(value: unknown, fallback: GateMode): GateMode {
   return value === "off" || value === "ask" || value === "auto" ? value : fallback;
+}
+
+export const MAX_AUTO_FIX = 3;
+
+function clampFix(value: unknown): number {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(MAX_AUTO_FIX, Math.max(0, n)) : 0;
 }
 
 function loadPrefs(): PrefsState {
@@ -88,6 +100,7 @@ function loadPrefs(): PrefsState {
     autoSubmit: "flows",
     briefingMode: "first-per-pane",
     checkpointRetentionDays: 14,
+    autoFixAttempts: 0,
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -143,6 +156,7 @@ function loadPrefs(): PrefsState {
             defaults.checkpointRetentionDays
         )
       ),
+      autoFixAttempts: clampFix(parsed.autoFixAttempts),
       notifications: {
         master:
           typeof parsed.notifications?.master === "boolean"
@@ -177,6 +191,7 @@ function savePrefs(state: PrefsState) {
         autoSubmit: state.autoSubmit,
         briefingMode: state.briefingMode,
         checkpointRetentionDays: state.checkpointRetentionDays,
+        autoFixAttempts: state.autoFixAttempts,
       })
     );
   } catch {
@@ -199,6 +214,11 @@ export const usePrefsStore = create<PrefsState & PrefsActions>((set, get) => ({
 
   setVerifyMode: (mode) => {
     set({ verifyMode: mode });
+    savePrefs(get());
+  },
+
+  setAutoFixAttempts: (n) => {
+    set({ autoFixAttempts: clampFix(n) });
     savePrefs(get());
   },
 

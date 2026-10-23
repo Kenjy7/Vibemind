@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import { useStore } from "../store";
 import { useRunsStore } from "../store/runs";
-import { promoteRunToTask, rerunRun } from "../lib/runner";
+import { promoteRunToTask, rerunRun, sendFailureToAgent } from "../lib/runner";
 import { verifyRun } from "../lib/runWatcher";
 import { enabledChecks } from "../lib/checks";
 import type { Run, RunStatus } from "../types";
@@ -228,6 +228,29 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
 
           {failed.length > 0 && (
             <div className="run__fail">
+              <div className="run__failbar">
+                <span>
+                  {run.fixAttempt
+                    ? `Fix-poging ${run.fixAttempt} is nog rood.`
+                    : "De agent kan dit zelf oplossen."}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn--cta btn--small"
+                  disabled={busy !== null || !panes.some((p) => p.id === run.paneId)}
+                  title="Stuurt de foutmelding naar de pane van deze run, met de opdracht het op te lossen"
+                  onClick={async () => {
+                    setBusy("fix");
+                    const { error } = await sendFailureToAgent(run.id);
+                    setBusy(null);
+                    if (error) {
+                      await confirm({ title: "Fout terugsturen", message: error, confirmLabel: "Ok" });
+                    }
+                  }}
+                >
+                  Stuur fout naar agent
+                </button>
+              </div>
               {failed.map((v) => (
                 <div key={v.checkId}>
                   <strong>

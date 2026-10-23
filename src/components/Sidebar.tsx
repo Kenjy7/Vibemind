@@ -31,7 +31,8 @@ export function Sidebar() {
         title: "Pick a project folder",
       });
       if (typeof selected === "string" && selected) {
-        const name = selected.split("/").filter(Boolean).pop() ?? "Workspace";
+        // Windows-paden gebruiken backslashes; anders werd de naam het hele pad.
+        const name = selected.split(/[\\/]/).filter(Boolean).pop() ?? "Workspace";
         addWorkspace(name, selected);
       }
     } finally {

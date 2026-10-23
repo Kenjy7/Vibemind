@@ -2,7 +2,7 @@ import { useStore } from "../store";
 import { isOpen, useRunsStore } from "../store/runs";
 import { usePrefsStore } from "../store/prefs";
 import { enabledChecks, runVerify } from "./checks";
-import { diffStat } from "./git";
+import { checkpoint as gitCheckpoint, diffStat } from "./git";
 import { confirmFromScreen, subscribePaneState } from "./paneStateDetector";
 import {
   dumpPaneText,
@@ -290,8 +290,19 @@ async function captureDiff(run: Run) {
   const ws = useStore.getState().workspaces.find((w) => w.id === run.workspaceId);
   if (!ws?.cwd) return;
   try {
-    const stat = await diffStat(ws.cwd, run.checkpoint);
-    useRunsStore.getState().patch(run.id, { diff: stat });
+    // Leg de eindstand vast: de diff van deze run is start → eind, niet start →
+    // "wat er straks op schijf staat". Lukt het niet, dan valt de weergave terug
+    // op de live werkmap.
+    const end = await gitCheckpoint(ws.cwd, `${run.id}-end`, `einde: ${run.label}`).catch(
+      (err) => {
+        console.error("eind-checkpoint mislukt", err);
+        return null;
+      }
+    );
+    const stat = await diffStat(ws.cwd, run.checkpoint, end?.sha ?? null);
+    useRunsStore
+      .getState()
+      .patch(run.id, { diff: stat, endCheckpoint: end?.sha ?? null });
   } catch (err) {
     console.error("diff-stat mislukt", err);
   }

@@ -37,6 +37,11 @@ export function DiffTab({ runId }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // "run" = wat déze run deed (start → eind-snapshot). "now" = alles sinds de
+  // start, inclusief wat er daarna nog veranderde (andere runs, andere panes).
+  const [scope, setScope] = useState<"run" | "now">("run");
+  const endSha = run?.endCheckpoint ?? null;
+  const toSha = scope === "run" ? endSha : null;
 
   const load = useCallback(async () => {
     if (!run?.checkpoint || !ws?.cwd) {
@@ -46,13 +51,13 @@ export function DiffTab({ runId }: Props) {
     setLoading(true);
     setError(null);
     try {
-      setFiles(await diffFiles(ws.cwd, run.checkpoint));
+      setFiles(await diffFiles(ws.cwd, run.checkpoint, toSha));
     } catch (err) {
       setError(String(err));
     } finally {
       setLoading(false);
     }
-  }, [run?.checkpoint, ws?.cwd]);
+  }, [run?.checkpoint, ws?.cwd, toSha]);
 
   useEffect(() => {
     setSelected(null);
@@ -61,12 +66,14 @@ export function DiffTab({ runId }: Props) {
   }, [load]);
 
   useEffect(() => {
-    if (!selected || !run?.checkpoint || !ws?.cwd) {
+    if (!run?.checkpoint || !ws?.cwd || files.length === 0) {
       setPatch("");
       return;
     }
     let cancelled = false;
-    void diffText(ws.cwd, run.checkpoint, selected)
+    // Geen bestand gekozen: de volledige patch, zodat je de run in één keer
+    // kan doorlezen.
+    void diffText(ws.cwd, run.checkpoint, toSha, selected ?? undefined)
       .then((text) => {
         if (!cancelled) setPatch(text);
       })
@@ -76,7 +83,7 @@ export function DiffTab({ runId }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [selected, run?.checkpoint, ws?.cwd]);
+  }, [selected, run?.checkpoint, ws?.cwd, toSha, files]);
 
   if (!run) {
     return (
@@ -191,6 +198,26 @@ export function DiffTab({ runId }: Props) {
         <span className="runs__count">
           {files.length} gewijzigd · checkpoint {run.checkpoint.slice(0, 7)}
         </span>
+        {endSha && (
+          <div className="diff__scope" role="group" aria-label="Vergelijken">
+            <button
+              type="button"
+              className={`diff__scopebtn ${scope === "run" ? "diff__scopebtn--on" : ""}`}
+              title="Alleen wat deze run veranderde (start → einde van de run)"
+              onClick={() => setScope("run")}
+            >
+              Deze run
+            </button>
+            <button
+              type="button"
+              className={`diff__scopebtn ${scope === "now" ? "diff__scopebtn--on" : ""}`}
+              title="Alles sinds de start van deze run, tot de werkmap van nu"
+              onClick={() => setScope("now")}
+            >
+              Tot nu
+            </button>
+          </div>
+        )}
         <div className="task-drawer__spacer" />
         <button
           type="button"
@@ -258,7 +285,7 @@ export function DiffTab({ runId }: Props) {
         </div>
 
         <div className="diff__patch">
-          {selected ? (
+          {patch ? (
             <pre className="diff__pre">
               {patch.split("\n").map((line, i) => (
                 <span key={i} className={`diff__line ${lineClass(line)}`}>
@@ -268,7 +295,9 @@ export function DiffTab({ runId }: Props) {
               ))}
             </pre>
           ) : (
-            <p className="run__note">Klik een bestand om de diff te zien.</p>
+            <p className="run__note">
+              {files.length === 0 ? "" : "Verschillen ophalen…"}
+            </p>
           )}
         </div>
       </div>

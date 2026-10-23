@@ -3305,6 +3305,34 @@ button {
   text-align: left;
   cursor: pointer;
 }
+.run__failbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.diff__scope {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.diff__scopebtn {
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.diff__scopebtn--on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .diff__badge {
   width: 15px;
   height: 15px;

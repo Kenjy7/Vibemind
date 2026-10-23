@@ -49,7 +49,7 @@ import {
   startAutosave,
 } from "./store/persist";
 import { destroyTerminal, subscribeIdle } from "./lib/terminals";
-import { registerMcpTaskInjector, startRun } from "./lib/runner";
+import { registerMcpTaskInjector, startAutoFix, startRun } from "./lib/runner";
 import { paneWaitsForApproval, startRunWatcher } from "./lib/runWatcher";
 import { subscribePaneState } from "./lib/paneStateDetector";
 import { startFlowRunner, startFlow } from "./lib/flowRunner";
@@ -58,6 +58,7 @@ import { startFileDropListener } from "./lib/fileDrop";
 import { clearPaneBuffer } from "./lib/paneBuffer";
 import { notifyPaneApproval, notifyPaneReady } from "./lib/notify";
 import { registerFsRoots } from "./lib/fs";
+import { autoSetupChecks } from "./lib/checks";
 import type { Bundle, Flow, Skill, Task, TaskStatus } from "./types";
 import { buildBundlePrompt } from "./lib/bundles";
 
@@ -105,6 +106,15 @@ export default function App() {
     registerFsRoots(roots).catch((err) =>
       console.error("registerFsRoots failed", err)
     );
+    // Nieuw gekoppelde projectmap: stel build/types/tests meteen voor, zodat
+    // verificatie werkt zonder eerst de projectinstellingen in te duiken.
+    for (const ws of useStore.getState().workspaces) {
+      if (ws.cwd && ws.checks === undefined) {
+        autoSetupChecks(ws.id).catch((err) =>
+          console.error("autoSetupChecks failed", err)
+        );
+      }
+    }
   }, [workspaceRoots]);
 
   // Provider-accounts zijn per gebruiker gescoped (set_credential_scope in de
@@ -276,6 +286,7 @@ export default function App() {
     registerMcpTaskInjector();
     const stopRuns = startRunWatcher();
     const stopFlows = startFlowRunner();
+    const stopAutoFix = startAutoFix();
 
     const unsubscribeIdle = subscribeIdle((ids) => {
       const state = useStore.getState();
@@ -323,6 +334,7 @@ export default function App() {
       if (unlistenFileDrop) unlistenFileDrop();
       stopRuns();
       stopFlows();
+      stopAutoFix();
     };
   }, []);
 

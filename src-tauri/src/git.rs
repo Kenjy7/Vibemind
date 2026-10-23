@@ -59,6 +59,9 @@ fn base_command(dir: &Path) -> Command {
     cmd.arg("-c").arg("core.hooksPath=/vibemind/no/hooks");
     // Submodules bewust niet meenemen (zie de module-comment).
     cmd.arg("-c").arg("submodule.recurse=false");
+    // Paden letterlijk teruggeven, ook met accenten of spaties ("café.ts" i.p.v.
+    // "\"caf\303\251.ts\""), anders vinden restore en diff het bestand niet.
+    cmd.arg("-c").arg("core.quotePath=false");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -178,6 +181,10 @@ pub struct Checkpoint {
 /// git-commando dat de gebruiker zelf draait. Git heeft hier alleen een
 /// schrijfbaar pad nodig.
 fn temp_index(root: &Path, tag: &str) -> PathBuf {
+    // De commando's draaien async (parallel): twee snapshots met dezelfde tag,
+    // bv. twee keer "now", mogen niet hetzelfde indexbestand delen.
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     // Neem de repo-root mee in de naam zodat twee workspaces elkaars index niet
     // overschrijven.
     let key: String = root
@@ -187,7 +194,10 @@ fn temp_index(root: &Path, tag: &str) -> PathBuf {
         .rev()
         .take(24)
         .collect();
-    std::env::temp_dir().join(format!("vibemind-index-{key}-{tag}"))
+    std::env::temp_dir().join(format!(
+        "vibemind-index-{key}-{tag}-{}-{seq}",
+        std::process::id()
+    ))
 }
 
 fn snapshot_tree(root: &Path, tag: &str) -> Result<(String, Option<String>), String> {
@@ -294,72 +304,84 @@ pub struct DiffFile {
     pub untracked: bool,
 }
 
-/// Bestanden die t.o.v. `from_sha` veranderd zijn, inclusief nog-niet-getrackte
-/// nieuwe bestanden (die zitten niet in `git diff`, dus die halen we apart op).
+/// Waartegen vergelijken we? Een opgegeven eind-checkpoint, of — voor een run
+/// die nog loopt — een verse snapshot van de werkmap.
+///
+/// Altijd tree-tegen-tree, net als plan_between. `git diff <sha>` tegen de
+/// werkmap zag untracked bestanden niet, en `ls-files --others` gaf dan ELK
+/// untracked bestand als "nieuw", ook als het er vóór de run al stond.
+fn resolve_to(root: &Path, to_sha: Option<&str>) -> Result<String, String> {
+    match to_sha.filter(|s| !s.is_empty()) {
+        Some(sha) => Ok(sha.to_string()),
+        None => Ok(snapshot_tree(root, "now")?.0),
+    }
+}
+
+fn tree_diff_files(root: &Path, from: &str, to: &str) -> Result<Vec<DiffFile>, String> {
+    // diff-tree (plumbing) doet geen rename-detectie: een rename is hier een D
+    // plus een A, precies wat restore ook zo behandelt.
+    let status = git_ok(root, &["diff-tree", "-r", "--name-status", from, to], None)?;
+    let numstat = git_ok(root, &["diff-tree", "-r", "--numstat", from, to], None)?;
+
+    let mut counts: std::collections::HashMap<String, (u32, u32)> =
+        std::collections::HashMap::new();
+    for line in numstat.lines() {
+        let mut parts = line.splitn(3, '\t');
+        let ins = parts.next().unwrap_or("0");
+        let del = parts.next().unwrap_or("0");
+        let Some(path) = parts.next() else { continue };
+        // "-" betekent binair.
+        counts.insert(
+            path.to_string(),
+            (ins.parse().unwrap_or(0), del.parse().unwrap_or(0)),
+        );
+    }
+
+    let mut files = Vec::new();
+    for line in status.lines() {
+        let mut parts = line.splitn(2, '\t');
+        let Some(code) = parts.next() else { continue };
+        let Some(path) = parts.next() else { continue };
+        let status = match code.chars().next() {
+            Some('A') => "A",
+            Some('D') => "D",
+            _ => "M",
+        };
+        let (insertions, deletions) = counts.get(path).copied().unwrap_or((0, 0));
+        files.push(DiffFile {
+            path: path.to_string(),
+            status: status.into(),
+            insertions,
+            deletions,
+            untracked: false,
+        });
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
+}
+
+/// Bestanden die tussen `from_sha` en `to_sha` (of de huidige werkmap)
+/// veranderd zijn, inclusief nieuwe bestanden die nog niet getrackt zijn.
 #[tauri::command(async)]
 pub fn git_diff_files(
     cwd: String,
     from_sha: String,
+    to_sha: Option<String>,
     state: State<FsRoots>,
 ) -> Result<Vec<DiffFile>, String> {
     let root = repo_root(&cwd, &state)?;
-    let mut files: Vec<DiffFile> = Vec::new();
-
-    let numstat = run_git(&root, &["diff", "--numstat", &from_sha, "--"], None)?;
-    if numstat.ok {
-        for line in numstat.stdout.lines() {
-            let mut parts = line.split('\t');
-            let ins = parts.next().unwrap_or("0");
-            let del = parts.next().unwrap_or("0");
-            let Some(path) = parts.next() else { continue };
-            files.push(DiffFile {
-                path: path.to_string(),
-                // Een bestand dat in from_sha zat en nu weg is, meldt git als
-                // een diff met alleen deleties.
-                status: if ins == "0" && del != "0" && !root.join(path).exists() {
-                    "D".into()
-                } else {
-                    "M".into()
-                },
-                // "-" betekent binair.
-                insertions: ins.parse().unwrap_or(0),
-                deletions: del.parse().unwrap_or(0),
-                untracked: false,
-            });
-        }
-    }
-
-    let untracked = run_git(
-        &root,
-        &["ls-files", "--others", "--exclude-standard"],
-        None,
-    )?;
-    if untracked.ok {
-        for path in untracked.stdout.lines().filter(|l| !l.is_empty()) {
-            let lines = std::fs::read_to_string(root.join(path))
-                .map(|c| c.lines().count() as u32)
-                .unwrap_or(0);
-            files.push(DiffFile {
-                path: path.to_string(),
-                status: "A".into(),
-                insertions: lines,
-                deletions: 0,
-                untracked: true,
-            });
-        }
-    }
-
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(files)
+    let to = resolve_to(&root, to_sha.as_deref())?;
+    tree_diff_files(&root, &from_sha, &to)
 }
 
 #[tauri::command(async)]
 pub fn git_diff_stat(
     cwd: String,
     from_sha: String,
+    to_sha: Option<String>,
     state: State<FsRoots>,
 ) -> Result<DiffStat, String> {
-    let files = git_diff_files(cwd, from_sha, state)?;
+    let files = git_diff_files(cwd, from_sha, to_sha, state)?;
     Ok(DiffStat {
         files: files.len() as u32,
         insertions: files.iter().map(|f| f.insertions).sum(),
@@ -367,34 +389,22 @@ pub fn git_diff_stat(
     })
 }
 
-/// Unified diff van één bestand (of de hele werkmap als `path` leeg is).
+/// Unified diff van één bestand (of alles als `path` leeg is).
 #[tauri::command(async)]
 pub fn git_diff_text(
     cwd: String,
     from_sha: String,
+    to_sha: Option<String>,
     path: Option<String>,
     state: State<FsRoots>,
 ) -> Result<String, String> {
     let root = repo_root(&cwd, &state)?;
-
+    let to = resolve_to(&root, to_sha.as_deref())?;
+    let mut args: Vec<&str> = vec!["diff", "--no-color", "--no-renames", &from_sha, &to, "--"];
     if let Some(p) = path.as_deref().filter(|p| !p.is_empty()) {
-        // Untracked bestanden hebben geen diff tegen from_sha; toon de inhoud
-        // als louter toevoegingen, zodat de UI één weergave heeft.
-        let tracked = run_git(&root, &["ls-files", "--error-unmatch", "--", p], None)?;
-        if !tracked.ok {
-            let content = std::fs::read_to_string(root.join(p))
-                .map_err(|e| format!("kan {p} niet lezen: {e}"))?;
-            let body: String = content
-                .lines()
-                .map(|l| format!("+{l}\n"))
-                .collect::<String>();
-            return Ok(cap(format!("+++ {p} (nieuw bestand)\n{body}")));
-        }
-        let out = git_ok(&root, &["diff", &from_sha, "--", p], None)?;
-        return Ok(cap(out));
+        args.push(p);
     }
-
-    let out = git_ok(&root, &["diff", &from_sha, "--"], None)?;
+    let out = git_ok(&root, &args, None)?;
     Ok(cap(out))
 }
 

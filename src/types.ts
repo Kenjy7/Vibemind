@@ -203,6 +203,15 @@ export interface Run {
   // Sha op refs/vibemind/checkpoints/<runId>, of null (geen git / uitgezet /
   // buiten het tijdsbudget).
   checkpoint: string | null;
+  // Snapshot van de werkmap op het moment dat de run stil viel
+  // (refs/vibemind/checkpoints/<runId>-end). De diff van een run is
+  // checkpoint → endCheckpoint, zodat werk van later of van een andere pane er
+  // niet in sijpelt. Ontbreekt bij runs van vóór beta.5 of zonder git.
+  endCheckpoint?: string | null;
+  // Is deze run een "fix de rode controle"-poging? Dan wijst fixOf naar de run
+  // die faalde en telt fixAttempt hoeveelste poging in de keten dit is.
+  fixOf?: string | null;
+  fixAttempt?: number;
   // HEAD bij de start — het anker voor de diff-weergave.
   headAtStart: string | null;
   verify: RunVerify[];

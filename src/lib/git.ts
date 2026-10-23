@@ -75,20 +75,36 @@ export function checkpoint(
   return invoke<CheckpointRef>("git_checkpoint", { cwd, runId, label });
 }
 
-export function diffFiles(cwd: string, fromSha: string): Promise<DiffFile[]> {
-  return invoke<DiffFile[]>("git_diff_files", { cwd, fromSha });
+// `toSha` leeg = vergelijk met de werkmap zoals die NU is.
+
+export function diffFiles(
+  cwd: string,
+  fromSha: string,
+  toSha?: string | null
+): Promise<DiffFile[]> {
+  return invoke<DiffFile[]>("git_diff_files", { cwd, fromSha, toSha: toSha ?? null });
 }
 
-export function diffStat(cwd: string, fromSha: string): Promise<DiffStat> {
-  return invoke<DiffStat>("git_diff_stat", { cwd, fromSha });
+export function diffStat(
+  cwd: string,
+  fromSha: string,
+  toSha?: string | null
+): Promise<DiffStat> {
+  return invoke<DiffStat>("git_diff_stat", { cwd, fromSha, toSha: toSha ?? null });
 }
 
 export function diffText(
   cwd: string,
   fromSha: string,
+  toSha?: string | null,
   path?: string
 ): Promise<string> {
-  return invoke<string>("git_diff_text", { cwd, fromSha, path: path ?? null });
+  return invoke<string>("git_diff_text", {
+    cwd,
+    fromSha,
+    toSha: toSha ?? null,
+    path: path ?? null,
+  });
 }
 
 /**

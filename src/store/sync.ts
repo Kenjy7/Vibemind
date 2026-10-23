@@ -330,7 +330,9 @@ function serverToLocalWorkspace(
     // commando's die hier uitgevoerd worden), dus die houden we uit `existing`.
     briefing: s.briefing ?? undefined,
     briefingEnabled: s.briefing_enabled ?? false,
-    checks: existing?.checks ?? [],
+    // undefined laten als het nooit ingesteld is: dan stelt autoSetupChecks
+    // ze op deze machine zelf in.
+    checks: existing?.checks,
   };
 }
 

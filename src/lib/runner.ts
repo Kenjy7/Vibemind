@@ -4,7 +4,12 @@ import { setTaskInjector, useStore } from "../store";
 import { useRunsStore } from "../store/runs";
 import { usePrefsStore } from "../store/prefs";
 import { checkpoint as gitCheckpoint, gitAvailable, repoInfo } from "./git";
-import { beginTracking, rememberPreText, supersedeRun } from "./runWatcher";
+import {
+  beginTracking,
+  rememberPreText,
+  subscribeRunFinished,
+  supersedeRun,
+} from "./runWatcher";
 import {
   dumpPaneText,
   getPaneActivity,
@@ -58,6 +63,9 @@ export interface StartRunOptions {
    * aanvaller-gestuurd en wordt daarom NOOIT automatisch verstuurd.
    */
   fromMcp?: boolean;
+  /** Fix-poging voor een rode run: zie sendFailureToAgent. */
+  fixOf?: string | null;
+  fixAttempt?: number;
 }
 
 export interface StartRunResult {
@@ -151,6 +159,8 @@ export async function startRun(o: StartRunOptions): Promise<StartRunResult> {
     stepIndex: o.stepIndex ?? null,
     rating: null,
     note: checkpointNote,
+    fixOf: o.fixOf ?? null,
+    fixAttempt: o.fixAttempt,
   };
 
   const runs = useRunsStore.getState();
@@ -329,6 +339,89 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 function short(err: unknown): string {
   return String(err).slice(0, 120);
 }
+// ---- Fout terug naar de agent ---------------------------------------------
+
+/**
+ * Stuur de rode controles van een run terug naar de pane waar hij liep, als
+ * nieuwe run: "dit faalt, los het op". Zo eindigt een rode build niet bij jou
+ * die de fout kopieert, maar bij de agent die hem veroorzaakte.
+ *
+ * Verstuurt zelf (Enter): het is een expliciete keuze, via de knop of via de
+ * autoFixAttempts-pref. De uitvoer komt van je eigen build, niet van buiten.
+ */
+export async function sendFailureToAgent(
+  runId: string,
+  flow?: { flowRunId: string; stepIndex: number }
+): Promise<StartRunResult> {
+  const run = useRunsStore.getState().runs.find((r) => r.id === runId);
+  if (!run) return { run: null, error: "Deze run bestaat niet meer." };
+  const failed = run.verify.filter((v) => !v.ok);
+  if (failed.length === 0) {
+    return { run: null, error: "Deze run heeft geen rode controles." };
+  }
+  const attempt = (run.fixAttempt ?? 0) + 1;
+  // Altijd naar de oorspronkelijke run verwijzen, zodat de keten één label houdt.
+  const original = run.fixOf
+    ? useRunsStore.getState().runs.find((r) => r.id === run.fixOf) ?? run
+    : run;
+  return startRun({
+    paneId: run.paneId,
+    source: "manual",
+    sourceId: null,
+    label: `Fix ${attempt}: ${failed[0].label} — ${original.label}`,
+    body: buildFixPrompt(original.label, failed),
+    submit: true,
+    flowRunId: flow?.flowRunId ?? null,
+    stepIndex: flow?.stepIndex ?? null,
+    fixOf: original.id,
+    fixAttempt: attempt,
+  });
+}
+
+/** De fix-prompt. In het Engels, zoals de skill-bodies: de agent leest dit. */
+export function buildFixPrompt(label: string, failed: Run["verify"]): string {
+  const sections = failed.map((v) => {
+    const why = v.timedOut ? "timed out" : `exit code ${v.code ?? "?"}`;
+    return [
+      `## ${v.label} — \`${v.command}\` (${why})`,
+      "```",
+      v.tail.trim() || "(no output)",
+      "```",
+    ].join("\n");
+  });
+  return [
+    `The verification checks failed after your last change ("${label}").`,
+    "",
+    ...sections,
+    "",
+    "Fix the root cause so these commands pass. Do not disable, skip or weaken",
+    "checks, tests or type rules to make them pass. Run the failing command",
+    "yourself to confirm, then reply with one line summarising the fix.",
+  ].join("\n");
+}
+
+// Runs waarvoor we al een automatische fix stuurden. Een run kan twee keer als
+// "failed" gemeld worden (verifyRun én finishRun); één poging per run.
+const autoFixed = new Set<string>();
+
+/**
+ * Automatisch herstellen: een rode controle op een gewone run gaat terug naar
+ * de agent, tot autoFixAttempts pogingen. Flows regelen dit zelf in hun
+ * controle-stap. Eén keer bij boot aanroepen (App.tsx).
+ */
+export function startAutoFix(): () => void {
+  return subscribeRunFinished((run) => {
+    if (run.status !== "failed" || run.flowRunId) return;
+    const max = usePrefsStore.getState().autoFixAttempts;
+    if ((run.fixAttempt ?? 0) >= max) return;
+    if (autoFixed.has(run.id)) return;
+    autoFixed.add(run.id);
+    void sendFailureToAgent(run.id).then(({ error }) => {
+      if (error) console.warn("automatisch herstellen mislukt:", error);
+    });
+  });
+}
+
 // ---- MCP-lus -------------------------------------------------------------
 
 /**

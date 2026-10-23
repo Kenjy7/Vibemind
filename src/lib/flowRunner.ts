@@ -6,7 +6,7 @@ import { usePrefsStore } from "../store/prefs";
 import { buildBundlePrompt, DEFAULT_BUNDLES } from "./bundles";
 import { buildStepPrompt } from "./flows";
 import { enabledChecks } from "./checks";
-import { startRun } from "./runner";
+import { sendFailureToAgent, startRun } from "./runner";
 import { subscribeRunFinished, verifyRun } from "./runWatcher";
 import { waitForPaneReady } from "./terminals";
 import type { Flow, FlowRun, FlowStep, PaneId, Run } from "../types";
@@ -249,6 +249,25 @@ async function runCheckStep(flowRunId: string, step: FlowStep, flow: Flow) {
     return;
   }
 
+  // Rood: eerst de agent zelf laten herstellen, als dat mag. De fix-run hoort
+  // bij deze flow en deze stap; als hij klaar is, draait onStepFinished deze
+  // controle opnieuw.
+  const maxFix = usePrefsStore.getState().autoFixAttempts;
+  if ((lastRun.fixAttempt ?? 0) < maxFix && stillRunning(flowRunId)) {
+    const fix = await sendFailureToAgent(lastRun.id, {
+      flowRunId,
+      stepIndex: flowRun.stepIndex,
+    });
+    if (fix.run) {
+      const fresh = useRunsStore.getState().flowRuns.find((f) => f.id === flowRunId);
+      runsStore.patchFlowRun(flowRunId, {
+        runIds: [...(fresh?.runIds ?? flowRun.runIds), fix.run.id],
+      });
+      return;
+    }
+    console.warn("automatisch herstellen mislukt:", fix.error);
+  }
+
   // Rood en de stap eist groen: stop en laat de gebruiker kiezen.
   runsStore.patchFlowRun(flowRunId, { status: "waiting-gate" });
   const failed = results.find((r) => !r.ok);
@@ -278,6 +297,16 @@ async function onStepFinished(run: Run) {
   // verdwijnen.
   if (run.status === "cancelled") {
     fail(flowRunId, `Stap ${flowRun.stepIndex + 1}: ${run.note ?? "afgebroken"}`);
+    return;
+  }
+
+  // Een fix-poging binnen een controle-stap is klaar: controleer opnieuw in
+  // plaats van door te gaan. Was hij al groen geverifieerd (verifyMode auto),
+  // dan hoeft dat niet nog eens.
+  const current = flow.steps[flowRun.stepIndex];
+  if (run.fixOf && current?.kind === "check") {
+    if (run.status === "passed") await advance(flowRunId);
+    else await runCheckStep(flowRunId, current, flow);
     return;
   }
 
