@@ -186,6 +186,9 @@ async function runPromptStep(flowRunId: string, step: FlowStep, flow: Flow) {
     runsStore.patchFlowRun(flowRunId, { paneId });
   }
 
+  // Tijdens het wachten op een verse pane kan de flow geannuleerd zijn.
+  if (!stillRunning(flowRunId)) return;
+
   const { run, error } = await startRun({
     paneId,
     source: "flow",
@@ -201,10 +204,19 @@ async function runPromptStep(flowRunId: string, step: FlowStep, flow: Flow) {
   });
 
   if (error || !run) {
-    fail(flowRunId, error ?? "Kon de stap niet starten.");
+    if (stillRunning(flowRunId)) fail(flowRunId, error ?? "Kon de stap niet starten.");
     return;
   }
-  runsStore.patchFlowRun(flowRunId, { runIds: [...flowRun.runIds, run.id] });
+  // Verse stand lezen: flowRun hierboven is van vóór de awaits.
+  const fresh = useRunsStore.getState().flowRuns.find((f) => f.id === flowRunId);
+  runsStore.patchFlowRun(flowRunId, {
+    runIds: [...(fresh?.runIds ?? flowRun.runIds), run.id],
+  });
+}
+
+function stillRunning(flowRunId: string): boolean {
+  const f = useRunsStore.getState().flowRuns.find((x) => x.id === flowRunId);
+  return f?.status === "running" && activeFlows.has(flowRunId);
 }
 
 async function runCheckStep(flowRunId: string, step: FlowStep, flow: Flow) {
@@ -262,8 +274,29 @@ async function onStepFinished(run: Run) {
   // Een run die nog aan het verifiëren is, is nog niet klaar.
   if (run.status === "verifying") return;
 
+  // De sessie is gestopt of de pane is weg: een volgende stap zou in het niets
+  // verdwijnen.
+  if (run.status === "cancelled") {
+    fail(flowRunId, `Stap ${flowRun.stepIndex + 1}: ${run.note ?? "afgebroken"}`);
+    return;
+  }
+
   const mode = usePrefsStore.getState().flowAdvanceMode;
   const next = flow.steps[flowRun.stepIndex + 1];
+
+  // Iemand heeft zelf een prompt in deze pane gezet terwijl de stap liep. Niet
+  // automatisch doorgaan bovenop dat werk: wachten tot de gebruiker kiest.
+  const intruder = runsStore.activeRunForPane(run.paneId);
+  if (intruder && intruder.flowRunId !== flowRunId) {
+    runsStore.patchFlowRun(flowRunId, { status: "waiting-gate" });
+    addWaiting({
+      flowRunId,
+      reason: "advance",
+      label: `Stap ${flowRun.stepIndex + 1} onderbroken door een eigen prompt`,
+      nextLabel: next?.label ?? null,
+    });
+    return;
+  }
 
   if (mode === "off") {
     runsStore.patchFlowRun(flowRunId, { status: "waiting-gate" });

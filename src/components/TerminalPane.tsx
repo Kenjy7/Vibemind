@@ -13,6 +13,8 @@ import {
   searchPane,
 } from "../lib/terminals";
 import { savePaneBuffer } from "../lib/paneBuffer";
+import { isAwaitingApproval, subscribePaneState } from "../lib/paneStateDetector";
+import { forgetBriefing } from "../lib/runner";
 
 type Status = "starting" | "live" | "exited" | "error";
 
@@ -45,6 +47,19 @@ export function TerminalPane({ paneId }: Props) {
   const searchOpen = useStore((s) => s.searchActivePaneId === paneId);
   const setSearchActivePane = useStore((s) => s.setSearchActivePane);
   const [searchQuery, setSearchQuery] = useState("");
+  // Wacht de agent op een ja/nee van jou? Dat is iets anders dan "ready": er
+  // gebeurt niets tot je antwoordt.
+  const [approval, setApproval] = useState<string | null>(() =>
+    isAwaitingApproval(paneId) ? "" : null
+  );
+  useEffect(
+    () =>
+      subscribePaneState((event) => {
+        if (event.paneId !== paneId) return;
+        setApproval(event.state === "awaiting-approval" ? event.matchedLine : null);
+      }),
+    [paneId]
+  );
 
   const slotRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<Status>("starting");
@@ -91,6 +106,9 @@ export function TerminalPane({ paneId }: Props) {
             setStatus("live");
           },
           onExit: () => {
+            // Een nieuwe sessie in deze pane kent de briefing niet meer.
+            forgetBriefing(paneId);
+            setApproval(null);
             setPaneExited(paneId, true);
             setStatus("exited");
           },
@@ -161,7 +179,20 @@ export function TerminalPane({ paneId }: Props) {
             {runChipText(lastRun)}
           </button>
         )}
-        {idle && status === "live" && (
+        {approval !== null && status === "live" ? (
+          <button
+            type="button"
+            className="pane__status pane__status--approval"
+            title={approval || "Wacht op je goedkeuring"}
+            onClick={(e) => {
+              e.stopPropagation();
+              setFocusedPane(paneId);
+              focusTerminal(paneId);
+            }}
+          >
+            wacht op jou
+          </button>
+        ) : idle && status === "live" && (
           <span className="pane__status pane__status--ready" title="Awaiting input">
             ready
           </span>

@@ -87,6 +87,12 @@ const recentPushes = new Map<string, number>();
 let channel: RealtimeChannel | null = null;
 let storeUnsubs: (() => void)[] = [];
 let running = false;
+// Elke stopSync verhoogt de generatie. Een startSync die nog aan het pullen was
+// toen hij gestopt werd (snelle teamwissel, effect-cleanup), ziet dat na z'n
+// awaits en haakt af — anders eindig je met twee kanalen en dubbele pushes, of
+// met de data van het vorige team.
+let syncGeneration = 0;
+let startingGen: number | null = null;
 
 function markSelfPush(key: string) {
   recentPushes.set(key, Date.now());
@@ -728,6 +734,18 @@ function pushWorkspaceDiffs(
 
 export async function startSync(): Promise<void> {
   if (running) return;
+  if (startingGen === syncGeneration) return;
+  const gen = syncGeneration;
+  startingGen = gen;
+  try {
+    await startSyncInner(gen);
+  } finally {
+    if (startingGen === gen) startingGen = null;
+  }
+}
+
+async function startSyncInner(gen: number): Promise<void> {
+  const stale = () => gen !== syncGeneration;
   if (!supabase) return;
   const auth = useAuthStore.getState();
   if (!auth.currentTeamId || !auth.session) return;
@@ -742,6 +760,7 @@ export async function startSync(): Promise<void> {
     console.error("[sync] initial workspaces pull failed", wsErr);
     return;
   }
+  if (stale()) return;
   const serverWs = (wsData ?? []) as ServerWorkspace[];
 
   const localState = useStore.getState();
@@ -781,6 +800,7 @@ export async function startSync(): Promise<void> {
       serverTasks = (tData ?? []) as ServerTask[];
       serverMembers = await pullMembers(ids);
     }
+    if (stale()) return;
     // Keep desktop members that predate member-sync: upload, then preserve.
     const uploaded = await uploadLocalOnlyMembers(
       serverMembers,
@@ -791,6 +811,7 @@ export async function startSync(): Promise<void> {
 
   // Custom skills sync per account (defaults stay bundled).
   await reconcileSkills(teamId);
+  if (stale()) return;
 
   // 2. Realtime subscription
   channel = supabase
@@ -865,4 +886,5 @@ export function stopSync(): void {
   storeUnsubs = [];
   recentPushes.clear();
   running = false;
+  syncGeneration += 1;
 }

@@ -58,6 +58,35 @@ export async function notifyPaneReady(
   }
 }
 
+// Een agent die op goedkeuring wacht, staat stil tot jij iets doet — dat is
+// dringender dan "klaar". Eigen throttle-sleutel, zodat een ready-melding van
+// net ervoor deze niet onderdrukt. Valt onder dezelfde paneReady-schakelaar.
+export async function notifyPaneApproval(
+  workspaceName: string,
+  paneTitle: string,
+  paneId: string,
+  question: string
+): Promise<void> {
+  const prefs = usePrefsStore.getState().notifications;
+  if (!prefs.master || !prefs.paneReady) return;
+  const key = `approval:${paneId}`;
+  const now = Date.now();
+  if (now - (lastNotifyAt.get(key) ?? 0) < THROTTLE_MS) return;
+  const ok = await ensurePermission();
+  if (!ok) return;
+  lastNotifyAt.set(key, now);
+  try {
+    sendNotification({
+      title: `Vibemind — ${workspaceName}`,
+      body: question
+        ? `${paneTitle} wacht op je goedkeuring: ${question}`
+        : `${paneTitle} wacht op je goedkeuring`,
+    });
+  } catch (err) {
+    console.error("sendNotification failed", err);
+  }
+}
+
 // Limiet-meldingen worden alleen door de LimitController aangeroepen wanneer
 // de app geen focus heeft; de 60s-providercooldown in limitDetector.ts
 // dedupliceert al, dus hier geen extra throttle.

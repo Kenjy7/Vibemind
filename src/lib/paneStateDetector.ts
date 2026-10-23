@@ -97,6 +97,31 @@ export function feedPaneState(paneId: string, chunk: string) {
   emit({ paneId, state: "awaiting-approval", matchedLine: matched ?? "" });
 }
 
+/**
+ * Tweede mening op basis van het gerenderde scherm, voor als een pane stil valt.
+ *
+ * feedPaneState ziet alleen losse PTY-chunks; een grote edit-preview kan over
+ * twee chunks verdeeld binnenkomen, waarna de tweede (zonder match) de pane weer
+ * op "working" zet. Het scherm zelf heeft dat probleem niet. Geeft true als de
+ * pane op goedkeuring wacht (en meldt dat dan, net als feedPaneState).
+ */
+export function confirmFromScreen(paneId: string, screen: string): boolean {
+  if (states.get(paneId) === "awaiting-approval") return true;
+  let matched: string | null = null;
+  for (const line of screen.split("\n")) {
+    if (!line.trim()) continue;
+    if (APPROVAL_PATTERNS.some((re) => re.test(line))) {
+      matched = line.trim().slice(0, 200);
+      break;
+    }
+  }
+  if (!matched) return false;
+  states.set(paneId, "awaiting-approval");
+  lastEmitAt.set(paneId, Date.now());
+  emit({ paneId, state: "awaiting-approval", matchedLine: matched });
+  return true;
+}
+
 function emit(event: PaneStateEvent) {
   for (const fn of listeners) fn(event);
 }

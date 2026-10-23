@@ -50,12 +50,13 @@ import {
 } from "./store/persist";
 import { destroyTerminal, subscribeIdle } from "./lib/terminals";
 import { registerMcpTaskInjector, startRun } from "./lib/runner";
-import { startRunWatcher } from "./lib/runWatcher";
+import { paneWaitsForApproval, startRunWatcher } from "./lib/runWatcher";
+import { subscribePaneState } from "./lib/paneStateDetector";
 import { startFlowRunner, startFlow } from "./lib/flowRunner";
 import { useRunsStore } from "./store/runs";
 import { startFileDropListener } from "./lib/fileDrop";
 import { clearPaneBuffer } from "./lib/paneBuffer";
-import { notifyPaneReady } from "./lib/notify";
+import { notifyPaneApproval, notifyPaneReady } from "./lib/notify";
 import { registerFsRoots } from "./lib/fs";
 import type { Bundle, Flow, Skill, Task, TaskStatus } from "./types";
 import { buildBundlePrompt } from "./lib/bundles";
@@ -284,10 +285,14 @@ export default function App() {
         if (!prev.has(id)) newlyIdle.push(id);
       }
       state.setIdlePaneIds(ids);
+      // Kijkt ook naar het scherm; een gevonden dialoog meldt zichzelf via de
+      // approval-subscriber hieronder, dus geen "klaar"-melding erbovenop.
+      const waiting = new Set(newlyIdle.filter((id) => paneWaitsForApproval(id)));
       // Only notify when the user is in another app — they can already see
       // the ready badge when Vibemind has focus.
       if (newlyIdle.length === 0 || document.hasFocus()) return;
       for (const paneId of newlyIdle) {
+        if (waiting.has(paneId)) continue;
         const pane = state.panes.find((p) => p.id === paneId);
         if (!pane) continue;
         const ws = state.workspaces.find((w) => w.id === pane.workspaceId);
@@ -298,10 +303,22 @@ export default function App() {
       }
     });
 
+    const unsubscribeApproval = subscribePaneState((event) => {
+      if (event.state !== "awaiting-approval" || document.hasFocus()) return;
+      const state = useStore.getState();
+      const pane = state.panes.find((p) => p.id === event.paneId);
+      const ws = pane && state.workspaces.find((w) => w.id === pane.workspaceId);
+      if (!pane || !ws) return;
+      notifyPaneApproval(ws.name, pane.title, pane.id, event.matchedLine).catch(
+        (err) => console.error("notifyPaneApproval failed", err)
+      );
+    });
+
     return () => {
       if (unsubscribeAutosave) unsubscribeAutosave();
       unsubscribeTerminals();
       unsubscribeIdle();
+      unsubscribeApproval();
       if (unlistenTasks) unlistenTasks();
       if (unlistenFileDrop) unlistenFileDrop();
       stopRuns();

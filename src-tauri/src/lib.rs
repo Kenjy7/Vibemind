@@ -82,6 +82,10 @@ fn build_shell_command(trimmed: &str) -> CommandBuilder {
         let mut cmd = CommandBuilder::new(&shell);
         if is_powershell {
             cmd.arg("-NoLogo");
+            // npm-shims als claude.ps1 worden op Windows Home standaard geblokkeerd
+            // ("running scripts is disabled"). Bypass geldt alleen voor dit proces.
+            cmd.arg("-ExecutionPolicy");
+            cmd.arg("Bypass");
             if !trimmed.is_empty() {
                 // -NoExit: voer het commando uit en blijf daarna interactief.
                 cmd.arg("-NoExit");

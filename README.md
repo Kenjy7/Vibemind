@@ -60,11 +60,14 @@ Mutaties via MCP zijn file-locked (`tasks.json.lock`) en de GUI ziet ze live via
 - "Welke andere panes werken er aan dit project?"
 - "Geef me de taken in workspace `syndicus`."
 
-De server leest direct uit `~/Library/Application Support/be.jukecoding.vibemind/{tasks.json,vibemind.json}`, dus elke call is altijd verse data.
+De server leest direct uit de config-map van de app (`tasks.json`, `vibemind.json`), dus elke call is altijd verse data:
+
+- macOS: `~/Library/Application Support/be.jukecoding.vibemind/`
+- Windows: `%APPDATA%\be.jukecoding.vibemind\`
 
 ## Keyboard shortcuts
 
-| Shortcut | Actie |
+| Shortcut (Ctrl op Windows) | Actie |
 |---|---|
 | `Cmd+T` | Nieuwe Claude pane |
 | `Cmd+Shift+T` | Nieuwe shell pane |
@@ -73,5 +76,4 @@ De server leest direct uit `~/Library/Application Support/be.jukecoding.vibemind
 | `Cmd+J` | Lade openen (Taken · Runs · Wijzigingen) |
 | `Cmd+[` / `Cmd+]` | Focus vorige/volgende pane |
 | `Cmd+P` | Skill picker |
-| `Cmd+J` | Toggle task drawer |
 | `Cmd+M` | Voice input |

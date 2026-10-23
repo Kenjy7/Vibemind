@@ -1355,6 +1355,14 @@ button {
   background: var(--warn-soft);
   animation: pane-ready-pulse 1.6s ease-in-out infinite;
 }
+.pane__status--approval {
+  color: var(--danger-text);
+  background: var(--danger-soft);
+  border: none;
+  font: inherit;
+  cursor: pointer;
+  animation: pane-ready-pulse 1s ease-in-out infinite;
+}
 @keyframes pane-ready-pulse {
   0%, 100% { opacity: 0.85; }
   50% { opacity: 1; }

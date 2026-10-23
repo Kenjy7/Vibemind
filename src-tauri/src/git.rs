@@ -112,7 +112,7 @@ pub struct RepoInfo {
     pub dirty: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_available() -> bool {
     let mut cmd = Command::new("git");
     cmd.arg("--version");
@@ -126,7 +126,7 @@ pub fn git_available() -> bool {
     cmd.output().map(|o| o.status.success()).unwrap_or(false)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_repo_info(cwd: String, state: State<FsRoots>) -> Result<RepoInfo, String> {
     let dir = resolve_within_roots(&cwd, &state)?;
     let toplevel = run_git(&dir, &["rev-parse", "--show-toplevel"], None)?;
@@ -212,7 +212,7 @@ fn snapshot_tree(root: &Path, tag: &str) -> Result<(String, Option<String>), Str
 }
 
 /// Leg de huidige werkmap vast en hang hem aan refs/vibemind/checkpoints/<id>.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_checkpoint(
     cwd: String,
     run_id: String,
@@ -296,7 +296,7 @@ pub struct DiffFile {
 
 /// Bestanden die t.o.v. `from_sha` veranderd zijn, inclusief nog-niet-getrackte
 /// nieuwe bestanden (die zitten niet in `git diff`, dus die halen we apart op).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_diff_files(
     cwd: String,
     from_sha: String,
@@ -353,7 +353,7 @@ pub fn git_diff_files(
     Ok(files)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_diff_stat(
     cwd: String,
     from_sha: String,
@@ -368,7 +368,7 @@ pub fn git_diff_stat(
 }
 
 /// Unified diff van één bestand (of de hele werkmap als `path` leeg is).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_diff_text(
     cwd: String,
     from_sha: String,
@@ -422,7 +422,7 @@ pub struct RestorePlan {
 
 /// Wat zou een restore doen? Puur lezend, zodat de UI de gebruiker de exacte
 /// lijst kan tonen vóór er iets gebeurt — met name welke bestanden verdwijnen.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_restore_plan(
     cwd: String,
     sha: String,
@@ -485,7 +485,7 @@ pub struct RestoreResult {
 /// Maakt ALTIJD eerst een eigen checkpoint, zodat terugdraaien zelf ook
 /// omkeerbaar is. De aanroeper hoort de gebruiker eerst git_restore_plan te
 /// tonen: deze functie verwijdert bestanden.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_restore(
     cwd: String,
     sha: String,
@@ -564,7 +564,7 @@ fn now_secs() -> u64 {
 
 /// Verwijder checkpoint-refs ouder dan `keep_days`. De objecten zelf ruimt
 /// gewone `git gc` daarna op, want ze zijn dan onbereikbaar.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn git_prune_checkpoints(
     cwd: String,
     keep_days: u32,

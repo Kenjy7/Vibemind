@@ -94,6 +94,11 @@ interface TerminalHandle {
   // versturen en wacht op groei, zodat een pane die toevallig al stil was
   // niet als "klaar" gelezen wordt.
   dataChunks: number;
+  // Hoe vaak er Enter ging (door de gebruiker of via submitPane), en de stand
+  // van dataChunks op dat moment. Een gesleepte prompt die nog niet verstuurd
+  // is, is nog geen werk: alleen output NA een submit telt.
+  submits: number;
+  chunksAtSubmit: number;
 }
 
 const handles = new Map<string, TerminalHandle>();
@@ -146,6 +151,8 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
       lastDataAt: Date.now(),
       everHadData: false,
       dataChunks: 0,
+      submits: 0,
+      chunksAtSubmit: 0,
     };
     handles.set(opts.paneId, handle);
 
@@ -173,6 +180,11 @@ export function ensureTerminal(opts: EnsureOptions): Promise<TerminalHandle> {
     handle.unlistens.push(u1, u2);
 
     term.onData((data) => {
+      // Enter van de gebruiker. Een (bracketed) paste telt niet: xterm zet de
+      // newlines daarin ook om naar \r.
+      if (data.includes("\r") && !data.startsWith("\x1b[200~")) {
+        markSubmitted(handle);
+      }
       writePty(ptyId, data).catch(() => undefined);
     });
     term.onResize(({ cols, rows }) => {
@@ -297,7 +309,7 @@ function sanitizeInjectedBody(body: string): string {
 // do NOT append \r — the user reviews and submits.
 export function injectSkill(paneId: string, body: string): boolean {
   const handle = handles.get(paneId);
-  if (!handle?.ptyId) return false;
+  if (!handle?.ptyId || handle.exited) return false;
   const PASTE_START = "\x1b[200~";
   const PASTE_END = "\x1b[201~";
   const normalized = sanitizeInjectedBody(body);
@@ -347,6 +359,24 @@ export function searchPane(
 export function clearSearch(paneId: string) {
   const handle = handles.get(paneId);
   handle?.search.clearDecorations();
+}
+
+/**
+ * De onderste `rows` regels van wat de pane nu toont (het zichtbare scherm, niet
+ * de scrollback). Een TUI-dialoog als "Do you want to proceed?" staat daar in
+ * z'n geheel, ook als de PTY hem in twee chunks stuurde.
+ */
+export function screenTail(paneId: string, rows = 12): string | null {
+  const handle = handles.get(paneId);
+  if (!handle) return null;
+  const buf = handle.term.buffer.active;
+  const end = buf.baseY + handle.term.rows;
+  const lines: string[] = [];
+  for (let i = Math.max(0, end - rows); i < end; i++) {
+    const line = buf.getLine(i);
+    if (line) lines.push(line.translateToString(true));
+  }
+  return lines.join("\n");
 }
 
 // Snapshot the rendered text from the xterm buffer (no ANSI escapes), suitable
@@ -442,6 +472,8 @@ export interface PaneActivity {
   everHadData: boolean;
   lastDataAt: number;
   dataChunks: number;
+  submits: number;
+  chunksAtSubmit: number;
   exited: boolean;
   opened: boolean;
   hasPty: boolean;
@@ -455,6 +487,8 @@ export function getPaneActivity(paneId: string): PaneActivity | null {
     everHadData: handle.everHadData,
     lastDataAt: handle.lastDataAt,
     dataChunks: handle.dataChunks,
+    submits: handle.submits,
+    chunksAtSubmit: handle.chunksAtSubmit,
     exited: handle.exited,
     opened: handle.opened,
     hasPty: handle.ptyId !== null,
@@ -519,8 +553,14 @@ export async function waitForPaneReady(
 export function submitPane(paneId: string): boolean {
   const handle = handles.get(paneId);
   if (!handle?.ptyId || handle.exited) return false;
+  markSubmitted(handle);
   writePty(handle.ptyId, "\r").catch((err) =>
     console.error("submitPane failed", err)
   );
   return true;
+}
+
+function markSubmitted(handle: TerminalHandle) {
+  handle.submits += 1;
+  handle.chunksAtSubmit = handle.dataChunks;
 }

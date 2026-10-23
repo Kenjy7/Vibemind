@@ -225,7 +225,7 @@ fn tail(s: &str, max: usize) -> String {
 /// kan alleen binnen een gekoppelde workspace-map draaien. Het commando zelf is
 /// bewust vrij: de gebruiker configureert het in projectinstellingen en kan in
 /// een pane toch al alles typen.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn run_check(
     cwd: String,
     command: String,
@@ -262,7 +262,9 @@ pub fn run_check(
             Some(status) => break Some(status),
             None => {
                 if started.elapsed() >= deadline {
-                    let _ = child.kill();
+                    // Hele procesboom: anders houden pnpm/node (kinderen van de
+                    // shell) de stdout-pipe open en blijft de join hieronder hangen.
+                    kill_tree(&mut child);
                     let _ = child.wait();
                     timed_out = true;
                     break None;
@@ -293,6 +295,28 @@ fn read_stream<R: Read>(pipe: &mut Option<R>) -> String {
     String::from_utf8_lossy(&buf).into_owned()
 }
 
+/// Stop het kind én alles wat het startte. `Child::kill` raakt alleen de shell.
+fn kill_tree(child: &mut std::process::Child) {
+    let pid = child.id();
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &pid.to_string()])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
+    #[cfg(not(windows))]
+    {
+        // Negatieve pid = de procesgroep die shell_command aanmaakte.
+        let _ = std::process::Command::new("kill")
+            .args(["-KILL", "--", &format!("-{pid}")])
+            .status();
+    }
+    let _ = child.kill();
+}
+
 /// Wrap een commandostring in de shell van de gebruiker. Anders dan
 /// `build_shell_command` (die een pane interactief openhoudt) willen we hier een
 /// proces dat uitvoert en dan afsluit, zodat er een exit code komt.
@@ -303,6 +327,9 @@ fn shell_command(trimmed: &str) -> std::process::Command {
         // -l zodat PATH van de gebruiker (nvm, pnpm, homebrew) geladen is; een
         // GUI-app erft die anders niet. Geen -i: niet-interactief.
         cmd.arg("-l").arg("-c").arg(trimmed);
+        // Eigen procesgroep, zodat kill_tree bij een timeout de hele boom raakt.
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
         cmd
     }
     #[cfg(windows)]
@@ -314,6 +341,8 @@ fn shell_command(trimmed: &str) -> std::process::Command {
         if is_powershell {
             cmd.arg("-NoLogo")
                 .arg("-NonInteractive")
+                .arg("-ExecutionPolicy")
+                .arg("Bypass")
                 .arg("-Command")
                 .arg(trimmed);
         } else {

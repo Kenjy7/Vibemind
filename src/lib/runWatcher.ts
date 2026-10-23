@@ -3,8 +3,13 @@ import { isOpen, useRunsStore } from "../store/runs";
 import { usePrefsStore } from "../store/prefs";
 import { enabledChecks, runVerify } from "./checks";
 import { diffStat } from "./git";
-import { subscribePaneState } from "./paneStateDetector";
-import { dumpPaneText, getPaneActivity, subscribeIdle } from "./terminals";
+import { confirmFromScreen, subscribePaneState } from "./paneStateDetector";
+import {
+  dumpPaneText,
+  getPaneActivity,
+  screenTail,
+  subscribeIdle,
+} from "./terminals";
 import type { Run, RunVerify } from "../types";
 
 // De levensloop van een run, gedreven door het idle-signaal dat de app al had.
@@ -34,8 +39,10 @@ const MIN_RUN_MS = 4000;
 // Zelfde stilte-drempel als subscribeIdle gebruikt. De sweep leest de activiteit
 // rechtstreeks uit, zodat hij niet van een event afhankelijk is.
 const QUIET_MS = 3000;
-// Een run die een half uur "loopt" is vastgelopen of vergeten; leg vast wat er
-// staat in plaats van eeuwig een bezig-rij te houden.
+// Een run zonder énige output in een half uur is vastgelopen of vergeten; leg
+// vast wat er staat in plaats van eeuwig een bezig-rij te houden. Gemeten vanaf
+// de laatste output, niet vanaf de start: een agent die 40 minuten doorwerkt aan
+// een refactor is niet vastgelopen.
 const RUN_TIMEOUT_MS = 30 * 60 * 1000;
 const SWEEP_MS = 5000;
 const MAX_OUTPUT_CHARS = 32_000;
@@ -61,6 +68,10 @@ const sawWorking = new Set<string>();
 // agent écht iets gedaan — nodig omdat een pane die al stil was anders meteen als
 // "klaar" gelezen zou worden.
 const chunksAtStart = new Map<string, number>();
+// Stand van de submit-teller bij het starten. Een gesleepte prompt staat er
+// alleen geplakt; pas na Enter (van de gebruiker of de app) begint het werk, en
+// de echo van de paste zelf telt dus niet als "bezig".
+const submitsAtStart = new Map<string, number>();
 const awaitingApproval = new Set<string>();
 
 export function rememberPreText(runId: string, text: string) {
@@ -74,7 +85,19 @@ export function rememberPreText(runId: string, text: string) {
  */
 export function beginTracking(runId: string, paneId: string) {
   sawWorking.delete(paneId);
-  chunksAtStart.set(runId, getPaneActivity(paneId)?.dataChunks ?? 0);
+  const activity = getPaneActivity(paneId);
+  chunksAtStart.set(runId, activity?.dataChunks ?? 0);
+  submitsAtStart.set(runId, activity?.submits ?? 0);
+}
+
+/** Is de prompt van deze run verstuurd, en kwam er daarna output? */
+function workedSinceSubmit(run: Run): boolean {
+  const activity = getPaneActivity(run.paneId);
+  if (!activity) return false;
+  const submitted = activity.submits > (submitsAtStart.get(run.id) ?? 0);
+  if (!submitted) return false;
+  const since = Math.max(activity.chunksAtSubmit, chunksAtStart.get(run.id) ?? 0);
+  return activity.dataChunks > since;
 }
 
 let unsubs: (() => void)[] = [];
@@ -93,7 +116,10 @@ export function startRunWatcher(): () => void {
         const idle = idleIds.has(run.paneId);
 
         if (!idle) {
-          // De pane produceert output: de agent is bezig.
+          // De pane produceert output — maar alleen output ná het versturen
+          // betekent dat de agent bezig is. De echo van een geplakte, nog niet
+          // verstuurde prompt telt niet.
+          if (!workedSinceSubmit(run)) continue;
           sawWorking.add(run.paneId);
           if (run.status === "injected") {
             runsStore.patch(run.id, { status: "working" });
@@ -103,7 +129,7 @@ export function startRunWatcher(): () => void {
 
         // Vanaf hier: de pane is stil.
         if (run.status === "verifying") continue;
-        if (awaitingApproval.has(run.paneId)) continue;
+        if (paneWaitsForApproval(run.paneId)) continue;
         if (Date.now() - run.startedAt < MIN_RUN_MS) continue;
         if (!sawWorking.has(run.paneId)) continue;
 
@@ -140,6 +166,7 @@ export function stopRunWatcher() {
   awaitingApproval.clear();
   preTextByRun.clear();
   chunksAtStart.clear();
+  submitsAtStart.clear();
 }
 
 function sweep() {
@@ -151,29 +178,68 @@ function sweep() {
     if (!isOpen(run.status)) continue;
     // De pane is weg: de run kan nooit meer afgerond worden.
     if (!panes.has(run.paneId)) {
-      runsStore.setStatus(run.id, "cancelled");
-      cleanupRun(run);
-      continue;
-    }
-    if (now - run.startedAt > RUN_TIMEOUT_MS) {
-      runsStore.patch(run.id, { note: "afgekapt na 30 minuten" });
-      void finishRun(run);
+      void abortRun(run, "pane gesloten");
       continue;
     }
     if (run.status === "verifying") continue;
+
+    const activity = getPaneActivity(run.paneId);
+    // Het proces is gestopt (crash, /exit, Ctrl+C): er komt niets meer. Leg
+    // vast wat er staat en laat een flow niet in een dode sessie verder gaan.
+    if (activity?.exited) {
+      void abortRun(run, "sessie gestopt");
+      continue;
+    }
     if (awaitingApproval.has(run.paneId)) continue;
     if (now - run.startedAt < MIN_RUN_MS) continue;
+    // Geen terminal: de workspace staat niet open. Niets te meten.
+    if (!activity) continue;
+
+    const lastSign = Math.max(run.startedAt, activity.lastDataAt);
+    if (now - lastSign > RUN_TIMEOUT_MS) {
+      if (activity.submits > (submitsAtStart.get(run.id) ?? 0)) {
+        runsStore.patch(run.id, { note: "30 minuten geen output — afgerond" });
+        void finishRun(run);
+      } else {
+        // Geplakt en nooit verstuurd: dat is geen run die iets deed.
+        void abortRun(run, "nooit verstuurd");
+      }
+      continue;
+    }
 
     // Onafhankelijke check, want subscribeIdle vuurt alleen bij een WIJZIGING van
     // de idle-set. Een run die begint en eindigt binnen één poll-tick zou anders
     // nooit een overgang zien en eeuwig "bezig" blijven.
-    const activity = getPaneActivity(run.paneId);
-    if (!activity || activity.exited) continue;
-    const didWork = activity.dataChunks > (chunksAtStart.get(run.id) ?? 0);
-    if (didWork && now - activity.lastDataAt >= QUIET_MS) {
+    if (workedSinceSubmit(run) && now - activity.lastDataAt >= QUIET_MS) {
+      if (paneWaitsForApproval(run.paneId)) continue;
       void finishRun(run);
     }
   }
+}
+
+/**
+ * Een run die niet normaal kon aflopen. Bewaar wat er op het scherm staat, zet
+ * hem op cancelled en meld het — een flow moet hiervan weten, anders blijft hij
+ * eeuwig op deze stap staan.
+ */
+async function abortRun(run: Run, note: string) {
+  const runsStore = useRunsStore.getState();
+  runsStore.patch(run.id, { status: "cancelled", endedAt: Date.now(), note });
+  await captureOutput(run);
+  await captureDiff(run);
+  cleanupRun(run);
+  notifyFinished(latest(run.id) ?? run);
+}
+
+/**
+ * Een nieuwe injectie in dezelfde pane heeft deze run afgesloten (runs.add doet
+ * dat). Ruim de tracking op en meld het, zodat een flow die op deze run wachtte
+ * niet blijft hangen.
+ */
+export function supersedeRun(run: Run) {
+  useRunsStore.getState().patch(run.id, { note: "afgesloten door een nieuwe prompt" });
+  cleanupRun(run);
+  notifyFinished(latest(run.id) ?? run);
 }
 
 /** Snapshot nemen, diff bepalen, en de verify-poort openen. */
@@ -259,6 +325,7 @@ export async function verifyRun(run: Run): Promise<RunVerify[]> {
 function cleanupRun(run: Run) {
   preTextByRun.delete(run.id);
   chunksAtStart.delete(run.id);
+  submitsAtStart.delete(run.id);
   sawWorking.delete(run.paneId);
 }
 
@@ -273,4 +340,16 @@ function notifyFinished(run: Run) {
 /** Wacht deze pane op een goedkeuring van de gebruiker? */
 export function isPaneAwaitingApproval(paneId: string): boolean {
   return awaitingApproval.has(paneId);
+}
+
+/**
+ * Zelfde vraag, maar kijk bij twijfel ook naar het scherm. Alleen aanroepen op
+ * het moment dat een run zou afronden: dan is een gemiste dialoog het duurst.
+ */
+export function paneWaitsForApproval(paneId: string): boolean {
+  if (awaitingApproval.has(paneId)) return true;
+  const screen = screenTail(paneId);
+  // confirmFromScreen meldt een vondst via subscribePaneState, en die zet
+  // awaitingApproval hierboven.
+  return screen !== null && confirmFromScreen(paneId, screen);
 }

@@ -4,7 +4,7 @@ import { setTaskInjector, useStore } from "../store";
 import { useRunsStore } from "../store/runs";
 import { usePrefsStore } from "../store/prefs";
 import { checkpoint as gitCheckpoint, gitAvailable, repoInfo } from "./git";
-import { beginTracking, rememberPreText } from "./runWatcher";
+import { beginTracking, rememberPreText, supersedeRun } from "./runWatcher";
 import {
   dumpPaneText,
   getPaneActivity,
@@ -154,7 +154,11 @@ export async function startRun(o: StartRunOptions): Promise<StartRunResult> {
   };
 
   const runs = useRunsStore.getState();
+  // Eén open run per pane: add() sluit de vorige af. Meld dat aan de watcher,
+  // anders blijft een flow die op die run wachtte eeuwig "running".
+  const previous = runs.activeRunForPane(o.paneId);
   runs.add(run);
+  if (previous) supersedeRun(previous);
   void runs.setPrompt(runId, prompt);
 
   // Versturen is een expliciete, app-gestuurde toetsaanslag — nooit iets dat uit
