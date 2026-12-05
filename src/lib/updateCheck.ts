@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 
-// Checks a public version.json (hosted on the site) for a newer desktop
-// release. Works with a private repo (no GitHub API). The released version is
-// baked in as __APP_VERSION__ (the git tag, via CI); you bump the version +
-// notes in web/public/version.json when you ship a new build.
+// Checks the latest GitHub release of the open-source repo for a newer desktop
+// build. The released version is baked in as __APP_VERSION__ (the git tag, via
+// CI); publishing a new GitHub release is all it takes to announce an update.
 
-const VERSION_URL = "https://vibemind.jukecoding.be/version.json";
+const RELEASES_API =
+  "https://api.github.com/repos/Kenjy7/Vibemind/releases/latest";
 const POLL_MS = 15 * 60 * 1000;
 const MIN_GAP_MS = 5 * 60 * 1000;
 
@@ -16,21 +16,32 @@ export interface UpdateInfo {
   url: string;
 }
 
-const DEFAULT_URL = "https://vibemind.jukecoding.be";
+const DEFAULT_URL = "https://github.com/Kenjy7/Vibemind/releases";
 
 async function fetchUpdate(current: string): Promise<UpdateInfo | null> {
-  const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, {
+  const res = await fetch(RELEASES_API, {
     cache: "no-store",
+    headers: { Accept: "application/vnd.github+json" },
   });
-  if (!res.ok) throw new Error(`version.json ${res.status}`);
-  const data = await res.json();
-  const d = data?.desktop;
-  if (!d?.version) return null;
+  // 404 = nog geen release gepubliceerd: niets te melden.
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`releases ${res.status}`);
+  const data = (await res.json()) as {
+    tag_name?: string;
+    body?: string | null;
+    html_url?: string;
+  };
+  if (!data.tag_name) return null;
+  const notes = (data.body ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^[-*]\s*/, "").trim())
+    .filter(Boolean)
+    .slice(0, 6);
   return {
-    available: !!current && d.version !== current,
-    version: d.version,
-    notes: Array.isArray(d.notes) ? d.notes : [],
-    url: d.url ?? DEFAULT_URL,
+    available: !!current && data.tag_name !== current,
+    version: data.tag_name,
+    notes,
+    url: data.html_url ?? DEFAULT_URL,
   };
 }
 

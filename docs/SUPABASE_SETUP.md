@@ -89,7 +89,7 @@ Voor dev-test maak je via SQL editor een team:
 -- Vervang door je eigen auth user id (te vinden via Authentication → Users
 -- nadat je éénmaal hebt ingelogd via GitHub).
 insert into public.teams (name, created_by)
-values ('Jukecoding', '<jouw-auth-user-id>');
+values ('Mijn team', '<jouw-auth-user-id>');
 ```
 
 De `teams_creator_owner` trigger zet jou automatisch als `owner`-member.

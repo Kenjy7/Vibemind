@@ -7,12 +7,14 @@ import type { Session, User } from "@supabase/supabase-js";
 import { appendApiKey, supabase } from "../lib/supabase";
 import { setCredentialScope } from "../lib/accounts";
 
+// "local" = geen account: alles draait lokaal op deze computer (de standaard).
+// Inloggen is optioneel en alleen nodig om taken met een team te delen via je
+// eigen Supabase-project.
 export type AuthStatus =
   | "loading"
-  | "signed-out"
+  | "local"
   | "signed-in"
-  | "signing-in"
-  | "error";
+  | "signing-in";
 
 export interface TeamMembership {
   id: string;
@@ -27,16 +29,6 @@ interface AuthState {
   teams: TeamMembership[];
   currentTeamId: string | null;
   errorMessage: string | null;
-  // Heeft deze gebruiker GELDIGE toegang (code ingewisseld én niet verlopen)?
-  hasAccess: boolean;
-  // Einddatum van de proefperiode (ISO-string), of null bij permanente toegang
-  // of geen toegang. Voor de "nog X dagen"-melding en het verlopen-scherm.
-  accessExpiresAt: string | null;
-  // Soort toegang uit app_access ('beta' | 'license'), of null zonder rij.
-  // De abonnement-sectie toont hiermee het juiste plan.
-  accessType: string | null;
-  // Wanneer de toegang werd geactiveerd (ISO-string), of null zonder rij.
-  accessGrantedAt: string | null;
 }
 
 interface AuthActions {
@@ -44,10 +36,6 @@ interface AuthActions {
   signInWithGitHub: () => Promise<void>;
   signOut: () => Promise<void>;
   setCurrentTeam: (teamId: string) => void;
-  redeemCode: (code: string) => Promise<void>;
-  // Hercontroleer de toegang (bv. bij vensterfocus) zodat een trial die
-  // tijdens een lange sessie verloopt de AccessGate doet verschijnen.
-  refreshAccess: () => Promise<void>;
   // Sla in Supabase (user-metadata) op dat deze gebruiker zijn Claude-account
   // heeft gekoppeld, zodat de eenmalige setup-status de gebruiker volgt.
   markClaudeLinked: (kind: "login" | "api-key") => Promise<void>;
@@ -60,27 +48,16 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   teams: [],
   currentTeamId: null,
   errorMessage: null,
-  hasAccess: false,
-  accessExpiresAt: null,
-  accessType: null,
-  accessGrantedAt: null,
 
   bootstrap: async () => {
+    // Zonder Supabase-configuratie of zonder sessie: lokale modus.
     if (!supabase) {
-      set({
-        status: "error",
-        errorMessage:
-          "Supabase niet geconfigureerd — vul .env in en herstart de app",
-      });
+      set({ status: "local" });
       return;
     }
     const { data, error } = await supabase.auth.getSession();
-    if (error) {
-      set({ status: "error", errorMessage: error.message });
-      return;
-    }
-    if (!data.session) {
-      set({ status: "signed-out" });
+    if (error || !data.session) {
+      set({ status: "local", errorMessage: error?.message ?? null });
       return;
     }
     set({ session: data.session, user: data.session.user });
@@ -94,7 +71,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       if (event === "SIGNED_OUT" || !session) {
         void setCredentialScope(null);
         set({
-          status: "signed-out",
+          status: "local",
           user: null,
           session: null,
           teams: [],
@@ -163,7 +140,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("signInWithGitHub failed", err);
-      set({ status: "error", errorMessage: msg });
+      await fallBackToLocal(set, msg);
     } finally {
       cleanup();
     }
@@ -174,48 +151,16 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
     await supabase.auth.signOut();
     await setCredentialScope(null);
     set({
-      status: "signed-out",
+      status: "local",
       user: null,
       session: null,
       teams: [],
       currentTeamId: null,
       errorMessage: null,
-      hasAccess: false,
-      accessExpiresAt: null,
-      accessType: null,
-      accessGrantedAt: null,
     });
   },
 
   setCurrentTeam: (teamId) => set({ currentTeamId: teamId }),
-
-  redeemCode: async (code) => {
-    if (!supabase) throw new Error("Supabase niet geconfigureerd");
-    const { data, error } = await supabase.rpc("redeem_access_code", {
-      p_code: code.trim(),
-    });
-    if (error) throw new Error(error.message);
-    // RPC returns the access type on success.
-    if (!data) throw new Error("Ongeldige code");
-    // Haal de (mogelijk trial-)einddatum op zodat de UI direct klopt.
-    const access = await checkAccess(get().user?.id);
-    set({
-      hasAccess: access.hasAccess,
-      accessExpiresAt: access.expiresAt,
-      accessType: access.type,
-      accessGrantedAt: access.grantedAt,
-    });
-  },
-
-  refreshAccess: async () => {
-    const access = await checkAccess(get().user?.id);
-    set({
-      hasAccess: access.hasAccess,
-      accessExpiresAt: access.expiresAt,
-      accessType: access.type,
-      accessGrantedAt: access.grantedAt,
-    });
-  },
 
   markClaudeLinked: async (kind) => {
     if (!supabase) return;
@@ -228,7 +173,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   },
 }));
 
-// Wacht tot de auth-status bekend is (signed-in / signed-out / error), zodat
+// Wacht tot de auth-status bekend is (signed-in of local), zodat
 // de lokale cache pas geladen wordt als we weten wié er is ingelogd — nodig
 // voor de eigenaar-check op vibemind.json.
 export function waitForAuthResolved(): Promise<void> {
@@ -246,43 +191,21 @@ export function waitForAuthResolved(): Promise<void> {
   });
 }
 
-interface AccessInfo {
-  hasAccess: boolean;
-  expiresAt: string | null;
-  type: string | null;
-  grantedAt: string | null;
-}
-
-const NO_ACCESS: AccessInfo = {
-  hasAccess: false,
-  expiresAt: null,
-  type: null,
-  grantedAt: null,
-};
-
-async function checkAccess(userId: string | undefined): Promise<AccessInfo> {
-  if (!supabase || !userId) return NO_ACCESS;
-  const { data } = await supabase
-    .from("app_access")
-    .select("type, granted_at, expires_at")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!data) return NO_ACCESS;
-  const row = data as {
-    type: string | null;
-    granted_at: string | null;
-    expires_at: string | null;
-  };
-  const expiresAt = row.expires_at;
-  // Permanent (null) telt altijd; een trial telt zolang de einddatum in de
-  // toekomst ligt.
-  const valid = expiresAt === null || new Date(expiresAt).getTime() > Date.now();
-  return {
-    hasAccess: valid,
-    expiresAt,
-    type: row.type,
-    grantedAt: row.granted_at,
-  };
+// Team-sync lukte niet: terug naar de lokale modus, zonder half-ingelogde staat
+// en met de credential-opslag terug op de lokale (niet-gebruikers) map.
+async function fallBackToLocal(
+  set: (partial: Partial<AuthState>) => void,
+  message: string
+) {
+  await setCredentialScope(null);
+  set({
+    status: "local",
+    user: null,
+    session: null,
+    teams: [],
+    currentTeamId: null,
+    errorMessage: message,
+  });
 }
 
 async function loadTeams(
@@ -291,10 +214,6 @@ async function loadTeams(
 ) {
   if (!supabase) return;
 
-  // Closed-beta gate: does this user have access? Resolved before "signed-in"
-  // so the app doesn't flash before the access screen.
-  const access = await checkAccess(get().user?.id);
-
   // Two simple queries instead of an embedded join — avoids PostgREST
   // schema-cache issues with relationship hints.
   const { data: memberships, error: mErr } = await supabase
@@ -302,7 +221,7 @@ async function loadTeams(
     .select("team_id, role")
     .order("joined_at", { ascending: true });
   if (mErr) {
-    set({ status: "error", errorMessage: mErr.message });
+    await fallBackToLocal(set, mErr.message);
     return;
   }
   type Member = { team_id: string; role: string };
@@ -317,10 +236,6 @@ async function loadTeams(
         status: "signed-in",
         teams: [],
         currentTeamId: null,
-        hasAccess: access.hasAccess,
-        accessExpiresAt: access.expiresAt,
-        accessType: access.type,
-        accessGrantedAt: access.grantedAt,
       });
       return;
     }
@@ -334,20 +249,13 @@ async function loadTeams(
       .select("id, name")
       .single();
     if (cErr || !team) {
-      set({
-        status: "error",
-        errorMessage: cErr?.message ?? "Kon geen team aanmaken",
-      });
+      await fallBackToLocal(set, cErr?.message ?? "Kon geen team aanmaken");
       return;
     }
     set({
       status: "signed-in",
       teams: [{ id: team.id, name: team.name, role: "owner" }],
       currentTeamId: team.id,
-      hasAccess: access.hasAccess,
-      accessExpiresAt: access.expiresAt,
-      accessType: access.type,
-      accessGrantedAt: access.grantedAt,
     });
     return;
   }
@@ -358,7 +266,7 @@ async function loadTeams(
     .select("id, name")
     .in("id", teamIds);
   if (tErr) {
-    set({ status: "error", errorMessage: tErr.message });
+    await fallBackToLocal(set, tErr.message);
     return;
   }
   type Team = { id: string; name: string };
@@ -378,9 +286,5 @@ async function loadTeams(
     status: "signed-in",
     teams,
     currentTeamId: current,
-    hasAccess: access.hasAccess,
-    accessExpiresAt: access.expiresAt,
-    accessType: access.type,
-    accessGrantedAt: access.grantedAt,
   });
 }

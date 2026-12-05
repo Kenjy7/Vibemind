@@ -1,5 +1,5 @@
 // Safe wrappers around the Tauri runtime so the app degrades gracefully in a
-// plain browser (vibemind.jukecoding.be) where the desktop runtime is absent.
+// plain browser (the web version or a dev server) where the desktop runtime is absent.
 //
 // The raw `invoke` from @tauri-apps/api reads window.__TAURI_INTERNALS__, which
 // is undefined on the web → "Cannot read properties of undefined (reading

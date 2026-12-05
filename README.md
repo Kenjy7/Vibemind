@@ -1,6 +1,6 @@
 # Vibemind
 
-Desktop-app om meerdere Claude Code-sessies naast elkaar te laten werken en ze in één oogopslag op te volgen.
+Open-source desktop-app om meerdere Claude Code-sessies naast elkaar te laten werken en ze in één oogopslag op te volgen. Gratis, zonder account.
 
 Wie met AI-agents bouwt, heeft al snel drie of vier terminals open en verliest het overzicht: welke sessie wacht op input, wat heeft ze veranderd, en hoe draai je het terug als het misloopt? Vibemind zet al die sessies in één venster en houdt bij wat elke sessie gedaan heeft.
 
@@ -16,7 +16,9 @@ Wie met AI-agents bouwt, heeft al snel drie of vier terminals open en verliest h
 - **Automatische controles:** na een run kan Vibemind je build of tests draaien. Faalt dat, dan stuurt het de fout terug naar de agent om te herstellen.
 - **Flows:** skills achter elkaar als pipeline, met goedkeuringsmomenten ertussen.
 - **Eigen MCP-server:** Claude Code kan zelf lezen welke taken, panes en runs er open staan, en taken aanmaken of toewijzen.
-- **Extra's:** spraakinvoer, bestandsverkenner met editor, meerdere accounts, en een web-versie van het kanbanbord die realtime synchroniseert.
+- **Eigen skills:** 67 ingebouwde skills, en je voegt er zelf toe, past ze aan of verwijdert ze. Alles staat lokaal op je computer.
+- **Extra's:** spraakinvoer, bestandsverkenner met editor, meerdere Claude- en OpenAI-accounts.
+- **Team-sync (optioneel):** koppel je eigen Supabase-project om taken en workspaces met een team te delen, ook via een web-versie van het kanbanbord.
 
 ![Vibemind met twee afgewerkte sessies en de skillbibliotheek](docs/screenshot.png)
 
@@ -28,7 +30,7 @@ Wie met AI-agents bouwt, heeft al snel drie of vier terminals open en verliest h
 | Interface | React, TypeScript, Vite, Zustand |
 | Terminals | xterm.js met een PTY in Rust |
 | Editor | CodeMirror |
-| Sync en login | Supabase (Postgres, Auth, Realtime, RLS) |
+| Team-sync (optioneel) | Supabase (Postgres, Auth, Realtime, RLS) |
 | MCP-server | Rust, meegebundeld als sidecar |
 | Releases | GitHub Actions voor macOS (Intel en Apple Silicon) en Windows |
 
@@ -38,9 +40,20 @@ Vereisten: Node 20+, pnpm, de Rust-toolchain en de [Claude Code CLI](https://doc
 
 ```bash
 pnpm install
-cp .env.example .env   # optioneel: vul je Supabase-gegevens in voor sync
 pnpm tauri dev
 ```
+
+De app start meteen, zonder account of login. Workspaces, taken, skills en panes worden lokaal bewaard.
+
+### Team-sync (optioneel)
+
+Wil je taken en workspaces met een team delen? Maak een gratis Supabase-project aan, voer de migraties in `supabase/migrations/` uit en vul je gegevens in:
+
+```bash
+cp .env.example .env   # VITE_SUPABASE_URL en VITE_SUPABASE_ANON_KEY
+```
+
+Daarna verschijnt in **Instellingen → Account** de knop "Inloggen met GitHub". Elke gebruiker krijgt een eigen team; Row Level Security zorgt dat niemand andermans data ziet. Zie [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md).
 
 ## Projectstructuur
 
@@ -108,6 +121,10 @@ Wijzigingen via MCP gebruiken een file-lock (`tasks.json.lock`), en de app ziet 
 | `Cmd+[` / `Cmd+]` | Vorige of volgende pane |
 | `Cmd+P` | Skill kiezen |
 | `Cmd+M` | Spraakinvoer |
+
+## Feedback en bijdragen
+
+Vibemind is open source en groeit met feedback. Bug gevonden of een idee? [Open een issue](https://github.com/Kenjy7/Vibemind/issues/new), of stuur een pull request. In de app kan het ook, via **Instellingen → Feedback**.
 
 ## Status
 

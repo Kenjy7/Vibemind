@@ -11,7 +11,6 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 
 import { Sidebar } from "./components/Sidebar";
 import { ConfirmProvider } from "./components/ConfirmModal";
-import { LoginScreen } from "./components/LoginScreen";
 import { PaneGrid } from "./components/PaneGrid";
 import { SkillsPanel } from "./components/SkillsPanel";
 import { SkillPicker } from "./components/SkillPicker";
@@ -21,8 +20,6 @@ import { TopBar } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { VoiceOverlay } from "./components/VoiceOverlay";
 import { FileExplorer } from "./components/FileExplorer";
-import { AccessGate } from "./components/AccessGate";
-import { TrialBanner } from "./components/TrialBanner";
 import { Onboarding } from "./components/Onboarding";
 import { SettingsModal, type Section } from "./components/SettingsModal";
 import { LimitController } from "./components/LimitController";
@@ -63,17 +60,18 @@ import type { Bundle, Flow, Skill, Task, TaskStatus } from "./types";
 import { buildBundlePrompt } from "./lib/bundles";
 
 // Onboarding-status per gebruiker, zodat een nieuwe gebruiker op dezelfde
-// machine zijn eigen eerste-keer-flow krijgt.
-const onboardKey = (uid: string) => `vibemind-onboarded:${uid}`;
+// machine zijn eigen eerste-keer-flow krijgt. Zonder account: "local".
+const onboardKey = (uid: string | null) => `vibemind-onboarded:${uid ?? "local"}`;
 
 export default function App() {
   const hydrated = useStore((s) => s.hydrated);
   const workspaceCount = useStore((s) => s.workspaces.length);
   const authStatus = useAuthStore((s) => s.status);
   const authUserId = useAuthStore((s) => s.user?.id ?? null);
-  const hasAccess = useAuthStore((s) => s.hasAccess);
   const bootstrapAuth = useAuthStore((s) => s.bootstrap);
-  const refreshAccess = useAuthStore((s) => s.refreshAccess);
+  // De app is bruikbaar zonder account (lokale modus) en met een account
+  // (team-sync). Alleen tijdens het opstarten wachten we nog.
+  const ready = authStatus !== "loading";
   const [pickerOpen, setPickerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [presetEditorOpen, setPresetEditorOpen] = useState(false);
@@ -118,12 +116,13 @@ export default function App() {
   }, [workspaceRoots]);
 
   // Provider-accounts zijn per gebruiker gescoped (set_credential_scope in de
-  // auth-flow) — herlaad de metadata zodra duidelijk is wié er is ingelogd.
+  // auth-flow) — herlaad de metadata zodra duidelijk is wié er werkt (een
+  // ingelogde gebruiker, of niemand in de lokale modus).
   useEffect(() => {
-    if (authStatus === "signed-in" && hasAccess) {
+    if (authStatus === "signed-in" || authStatus === "local") {
       void useAccountsStore.getState().refresh();
     }
-  }, [authStatus, hasAccess, authUserId]);
+  }, [authStatus, authUserId]);
 
   // Sla in Supabase op dat deze gebruiker zijn Claude-account gekoppeld heeft
   // (login of key), zodat die status de gebruiker volgt.
@@ -146,8 +145,7 @@ export default function App() {
   );
   const showClaudeSetup =
     hydrated &&
-    authStatus === "signed-in" &&
-    hasAccess &&
+    ready &&
     workspaceCount > 0 &&
     accountsLoaded &&
     !hasAnthropicAccount &&
@@ -159,15 +157,13 @@ export default function App() {
   useEffect(() => {
     if (
       hydrated &&
-      authStatus === "signed-in" &&
-      hasAccess &&
+      ready &&
       workspaceCount === 0 &&
-      authUserId &&
       !localStorage.getItem(onboardKey(authUserId))
     ) {
       setOnboardingOpen(true);
     }
-  }, [hydrated, authStatus, hasAccess, workspaceCount, authUserId]);
+  }, [hydrated, ready, workspaceCount, authUserId]);
 
   useEffect(() => {
     bootstrapAuth().catch((err) =>
@@ -194,28 +190,15 @@ export default function App() {
     void purgeLocalUserData();
   }, [hydrated, authStatus, authUserId]);
 
-  // Start cloud sync alleen met geldige toegang én een gehydrateerde (en qua
-  // eigenaar gecontroleerde) store; stop op sign-out of zodra de proefperiode
-  // verloopt. Team-wissel herstart de sync zodat realtime op het juiste team
-  // geabonneerd is.
+  // Team-sync draait alleen met een account én een gehydrateerde (en qua
+  // eigenaar gecontroleerde) store; stop bij uitloggen. Team-wissel herstart
+  // de sync zodat realtime op het juiste team geabonneerd is.
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   useEffect(() => {
-    if (authStatus !== "signed-in" || !hasAccess || !hydrated) return;
+    if (authStatus !== "signed-in" || !hydrated) return;
     startSync().catch((err) => console.error("startSync failed", err));
     return () => stopSync();
-  }, [authStatus, hasAccess, hydrated, currentTeamId]);
-
-  // Hercontroleer de toegang wanneer het venster opnieuw focus krijgt, zodat een
-  // proefperiode die tijdens een lange sessie verloopt de AccessGate doet
-  // verschijnen zonder dat de gebruiker moet herstarten.
-  useEffect(() => {
-    if (authStatus !== "signed-in") return;
-    function onFocus() {
-      refreshAccess().catch(() => undefined);
-    }
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [authStatus, refreshAccess]);
+  }, [authStatus, hydrated, currentTeamId]);
 
   useEffect(() => {
     let unsubscribeAutosave: (() => void) | null = null;
@@ -502,12 +485,8 @@ export default function App() {
   }
 
   let inner: ReactNode;
-  if (authStatus === "loading") {
+  if (!ready) {
     inner = <div className="app app--loading" />;
-  } else if (authStatus !== "signed-in") {
-    inner = <LoginScreen />;
-  } else if (!hasAccess) {
-    inner = <AccessGate />;
   } else {
     inner = (
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
@@ -567,9 +546,7 @@ export default function App() {
           {onboardingOpen && (
             <Onboarding
               onClose={() => {
-                if (authUserId) {
-                  localStorage.setItem(onboardKey(authUserId), "1");
-                }
+                localStorage.setItem(onboardKey(authUserId), "1");
                 setOnboardingOpen(false);
               }}
             />
@@ -591,7 +568,6 @@ export default function App() {
   return (
     <ConfirmProvider>
       <UpdateBanner />
-      <TrialBanner />
       {inner}
     </ConfirmProvider>
   );

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { useAuthStore } from "./store/auth";
 import { useTasksStore } from "./store/tasks";
-import { AccessGate } from "./components/AccessGate";
 import { identify } from "./lib/analytics";
 import { AuthCallback } from "./components/AuthCallback";
 import { InviteModal } from "./components/InviteModal";
@@ -31,11 +30,8 @@ export function App() {
 
 function AppShell() {
   const status = useAuthStore((s) => s.status);
-  const hasAccess = useAuthStore((s) => s.hasAccess);
-  const accessExpiresAt = useAuthStore((s) => s.accessExpiresAt);
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const bootstrap = useAuthStore((s) => s.bootstrap);
-  const refreshAccess = useAuthStore((s) => s.refreshAccess);
   const currentTeamId = useAuthStore((s) => s.currentTeamId);
   const workspaces = useTasksStore((s) => s.workspaces);
   const loading = useTasksStore((s) => s.loading);
@@ -55,25 +51,13 @@ function AppShell() {
     if (status === "signed-in" && userId) identify(userId);
   }, [status, userId]);
 
-  // Hercontroleer toegang bij vensterfocus zodat een verlopen proefperiode de
-  // AccessGate doet verschijnen zonder herladen.
   useEffect(() => {
-    if (status !== "signed-in") return;
-    function onFocus() {
-      refreshAccess().catch(() => undefined);
-    }
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [status, refreshAccess]);
-
-  useEffect(() => {
-    // Alleen data laden met geldige toegang — anders blokkeert de RLS toch.
-    if (status !== "signed-in" || !hasAccess || !currentTeamId) return;
+    if (status !== "signed-in" || !currentTeamId) return;
     loadFor(currentTeamId).catch((err) =>
       console.error("loadFor failed", err)
     );
     return () => stop();
-  }, [status, hasAccess, currentTeamId, loadFor, stop]);
+  }, [status, currentTeamId, loadFor, stop]);
 
   useEffect(() => {
     if (!workspaceId && workspaces.length > 0) {
@@ -96,15 +80,6 @@ function AppShell() {
   if (status !== "signed-in") {
     return <LoginScreen />;
   }
-  if (!hasAccess) {
-    return <AccessGate />;
-  }
-
-  const trialMsLeft = accessExpiresAt
-    ? new Date(accessExpiresAt).getTime() - Date.now()
-    : 0;
-  const trialDaysLeft =
-    trialMsLeft > 0 ? Math.ceil(trialMsLeft / (1000 * 60 * 60 * 24)) : 0;
 
   return (
     <div className="flex h-full flex-col">
@@ -114,11 +89,6 @@ function AppShell() {
         onNewWorkspace={() => setNewWsOpen(true)}
         onInvite={() => setInviteOpen(true)}
       />
-      {trialDaysLeft > 0 && (
-        <div className="border-b border-[var(--color-line)] bg-[var(--color-accent)]/10 px-4 py-1.5 text-center text-xs text-[var(--color-text-muted)]">
-          Proefperiode: {trialDaysLeft === 1 ? "nog 1 dag" : `nog ${trialDaysLeft} dagen`}
-        </div>
-      )}
       <main className="flex-1 overflow-hidden">
         {error && (
           <div className="border-b border-[var(--color-danger)] bg-[var(--color-danger)]/10 px-4 py-2 text-xs text-[#fca5a5]">

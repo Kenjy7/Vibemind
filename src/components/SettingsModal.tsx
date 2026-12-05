@@ -8,11 +8,11 @@ import {
   getTheme,
   type ThemeDef,
 } from "../lib/theme";
-import { submitFeedback } from "../lib/feedback";
-import { track } from "../lib/analytics";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { isSupabaseConfigured } from "../lib/supabase";
+import { ISSUES_URL } from "../lib/community";
 import { useAuthStore } from "../store/auth";
 import { AccountsSection } from "./AccountsSettings";
-import { BillingSection } from "./BillingSettings";
 import { TerminalSection } from "./TerminalSettings";
 import { NotificationsSection } from "./NotificationSettings";
 import { McpSection } from "./McpSettings";
@@ -21,7 +21,6 @@ import { RunSettings } from "./RunSettings";
 export type Section =
   | "appearance"
   | "account"
-  | "billing"
   | "terminal"
   | "runs"
   | "notifications"
@@ -40,7 +39,6 @@ interface Props {
 
 const NAV: { id: Section; icon: string; label: string }[] = [
   { id: "account", icon: "👤", label: "Account" },
-  { id: "billing", icon: "💳", label: "Abonnement" },
   { id: "appearance", icon: "🎨", label: "Weergave" },
   { id: "terminal", icon: "🖥️", label: "Terminal" },
   { id: "runs", icon: "🧪", label: "Runs & veiligheidsnet" },
@@ -92,7 +90,6 @@ export function SettingsModal({ onClose, onOpenGuide, initialSection }: Props) {
           <div className="settings__content">
             {section === "appearance" && <AppearanceSection />}
             {section === "account" && <AccountSection />}
-            {section === "billing" && <BillingSection />}
             {section === "terminal" && <TerminalSection />}
             {section === "runs" && <RunSettings />}
             {section === "notifications" && <NotificationsSection />}
@@ -241,11 +238,51 @@ function AppearanceSection() {
 /* ---- Account ---- */
 
 function AccountSection() {
+  const status = useAuthStore((s) => s.status);
   const user = useAuthStore((s) => s.user);
   const teams = useAuthStore((s) => s.teams);
-  const accessExpiresAt = useAuthStore((s) => s.accessExpiresAt);
-  const hasAccess = useAuthStore((s) => s.hasAccess);
+  const errorMessage = useAuthStore((s) => s.errorMessage);
+  const signIn = useAuthStore((s) => s.signInWithGitHub);
   const signOut = useAuthStore((s) => s.signOut);
+
+  if (status !== "signed-in") {
+    const busy = status === "signing-in";
+    return (
+      <>
+        <h3 className="settings__section-title">Account</h3>
+        <p className="settings__section-sub">
+          Je werkt lokaal: workspaces, taken, skills en panes staan op deze
+          computer. Een account is niet nodig.
+        </p>
+        {isSupabaseConfigured() ? (
+          <>
+            <p className="settings__section-sub">
+              Optioneel: log in om taken en workspaces met je team te delen via
+              je eigen Supabase-project.
+            </p>
+            <button
+              type="button"
+              className="btn btn--small"
+              disabled={busy}
+              onClick={() => void signIn()}
+            >
+              {busy ? "Wachten op browser…" : "Inloggen met GitHub"}
+            </button>
+            {errorMessage && (
+              <p className="settings__section-sub">
+                Inloggen mislukt: {errorMessage}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="settings__section-sub">
+            Team-sync is niet ingesteld. Wil je taken delen met een team, koppel
+            dan je eigen Supabase-project (zie docs/SUPABASE_SETUP.md).
+          </p>
+        )}
+      </>
+    );
+  }
 
   const name =
     (user?.user_metadata?.user_name as string | undefined) ??
@@ -254,20 +291,11 @@ function AccountSection() {
     "Onbekend";
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
 
-  const accessLabel = !hasAccess
-    ? "Geen toegang"
-    : accessExpiresAt === null
-      ? "Permanent"
-      : `Proefperiode tot ${new Date(accessExpiresAt).toLocaleDateString(
-          "nl-BE",
-          { day: "numeric", month: "long", year: "numeric" }
-        )}`;
-
   return (
     <>
       <h3 className="settings__section-title">Account</h3>
       <p className="settings__section-sub">
-        Je bent ingelogd via GitHub. Workspaces, taken en skills worden
+        Je bent ingelogd via GitHub. Workspaces, taken en eigen skills worden
         gesynchroniseerd met je team.
       </p>
 
@@ -292,12 +320,6 @@ function AccountSection() {
         </button>
       </div>
 
-      <div className="settings__kv">
-        <span className="settings__kv-key">Toegang</span>
-        <span className="settings__kv-value">
-          <span className="settings__badge">{accessLabel}</span>
-        </span>
-      </div>
       {teams.map((t) => (
         <div className="settings__kv" key={t.id}>
           <span className="settings__kv-key">Team</span>
@@ -356,81 +378,20 @@ function ShortcutsSection() {
 /* ---- Feedback ---- */
 
 function FeedbackSection() {
-  const [message, setMessage] = useState("");
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function send() {
-    const m = message.trim();
-    if (!m || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await submitFeedback(m, email);
-      track("feedback_sent");
-      setDone(true);
-      setMessage("");
-      setEmail("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <>
       <h3 className="settings__section-title">Feedback</h3>
       <p className="settings__section-sub">
-        Bug gevonden of een idee? Laat het weten — alles wordt gelezen.
+        Bug gevonden of een idee? Vibemind is open source en groeit met jouw
+        feedback. Open een issue op GitHub, of stuur meteen een pull request.
       </p>
-      {done ? (
-        <p>
-          Bedankt! Je feedback is verstuurd. 🙏{" "}
-          <button
-            type="button"
-            className="btn btn--ghost btn--small"
-            onClick={() => setDone(false)}
-          >
-            Nog iets versturen
-          </button>
-        </p>
-      ) : (
-        <>
-          <label className="field" style={{ marginBottom: 12 }}>
-            <span className="field__label">Wat wil je kwijt?</span>
-            <textarea
-              className="field__input field__input--mono"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Bug, idee, wat je mist…"
-              rows={6}
-            />
-          </label>
-          <label className="field" style={{ marginBottom: 12 }}>
-            <span className="field__label">
-              E-mail (optioneel, voor terugkoppeling)
-            </span>
-            <input
-              className="field__input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="jij@example.com"
-            />
-          </label>
-          {error && <div className="modal__error">{error}</div>}
-          <button
-            type="button"
-            className="btn btn--cta"
-            onClick={() => void send()}
-            disabled={!message.trim() || busy}
-          >
-            {busy ? "Versturen…" : "Versturen"}
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        className="btn btn--small"
+        onClick={() => void openUrl(ISSUES_URL).catch(() => undefined)}
+      >
+        Feedback geven op GitHub
+      </button>
     </>
   );
 }

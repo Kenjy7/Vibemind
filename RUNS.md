@@ -212,7 +212,7 @@ staan.
 
 Migratie `0014_briefing_and_skill_tags.sql`. Geen nieuwe RLS-policies nodig: het
 zijn kolommen op tabellen waarvan de policies al op
-`is_team_member(...) and has_app_access()` staan (0012/0013).
+`is_team_member(...) and has_app_access()` staan (0012/0013; sinds 0015 volstaat ingelogd zijn).
 
 In `sync.ts` zijn er vier plekken, waarvan er één makkelijk te missen is:
 `ServerWorkspace`, `serverToLocalWorkspace`, `localToServerWorkspace` én

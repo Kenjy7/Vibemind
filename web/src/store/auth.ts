@@ -19,11 +19,6 @@ interface AuthState {
   teams: TeamMembership[];
   currentTeamId: string | null;
   errorMessage: string | null;
-  // Heeft deze gebruiker GELDIGE toegang (code ingewisseld én niet verlopen)?
-  hasAccess: boolean;
-  // Einddatum van de proefperiode (ISO-string), of null bij permanente toegang
-  // of geen toegang.
-  accessExpiresAt: string | null;
 }
 
 interface AuthActions {
@@ -31,8 +26,6 @@ interface AuthActions {
   signInWithGitHub: () => Promise<void>;
   signOut: () => Promise<void>;
   setCurrentTeam: (teamId: string) => void;
-  redeemCode: (code: string) => Promise<void>;
-  refreshAccess: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
@@ -42,8 +35,6 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   teams: [],
   currentTeamId: null,
   errorMessage: null,
-  hasAccess: false,
-  accessExpiresAt: null,
 
   bootstrap: async () => {
     if (!supabase) {
@@ -121,54 +112,18 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       session: null,
       teams: [],
       currentTeamId: null,
-      hasAccess: false,
-      accessExpiresAt: null,
     });
   },
 
   setCurrentTeam: (teamId) => set({ currentTeamId: teamId }),
 
-  redeemCode: async (code) => {
-    if (!supabase) throw new Error("Supabase niet geconfigureerd");
-    const { data, error } = await supabase.rpc("redeem_access_code", {
-      p_code: code.trim(),
-    });
-    if (error) throw new Error(error.message);
-    if (!data) throw new Error("Ongeldige code");
-    const access = await checkAccess(get().user?.id);
-    set({ hasAccess: access.hasAccess, accessExpiresAt: access.expiresAt });
-  },
-
-  refreshAccess: async () => {
-    const access = await checkAccess(get().user?.id);
-    set({ hasAccess: access.hasAccess, accessExpiresAt: access.expiresAt });
-  },
 }));
-
-interface AccessInfo {
-  hasAccess: boolean;
-  expiresAt: string | null;
-}
-
-async function checkAccess(userId: string | undefined): Promise<AccessInfo> {
-  if (!supabase || !userId) return { hasAccess: false, expiresAt: null };
-  const { data } = await supabase
-    .from("app_access")
-    .select("expires_at")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!data) return { hasAccess: false, expiresAt: null };
-  const expiresAt = (data as { expires_at: string | null }).expires_at;
-  const valid = expiresAt === null || new Date(expiresAt).getTime() > Date.now();
-  return { hasAccess: valid, expiresAt };
-}
 
 async function loadTeams(
   set: (partial: Partial<AuthState>) => void,
   get: () => AuthState & AuthActions
 ) {
   if (!supabase) return;
-  const access = await checkAccess(get().user?.id);
   const { data: memberships, error: mErr } = await supabase
     .from("team_members")
     .select("team_id, role")
@@ -189,8 +144,6 @@ async function loadTeams(
         status: "signed-in",
         teams: [],
         currentTeamId: null,
-        hasAccess: access.hasAccess,
-        accessExpiresAt: access.expiresAt,
       });
       return;
     }
@@ -214,8 +167,6 @@ async function loadTeams(
       status: "signed-in",
       teams: [{ id: team.id, name: team.name, role: "owner" }],
       currentTeamId: team.id,
-      hasAccess: access.hasAccess,
-      accessExpiresAt: access.expiresAt,
     });
     return;
   }
@@ -245,7 +196,5 @@ async function loadTeams(
     status: "signed-in",
     teams,
     currentTeamId: current,
-    hasAccess: access.hasAccess,
-    accessExpiresAt: access.expiresAt,
   });
 }
