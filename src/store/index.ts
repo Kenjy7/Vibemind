@@ -22,8 +22,8 @@ import { saveFlows } from "../lib/runsApi";
 import { destroyTerminal, injectSkill } from "../lib/terminals";
 import { track } from "../lib/analytics";
 
-export const SKILLS_VERSION = 15;
-export const FLOWS_VERSION = 1;
+export const SKILLS_VERSION = 16;
+export const FLOWS_VERSION = 2;
 
 // Hoe een MCP-toegewezen taak in een pane belandt.
 //

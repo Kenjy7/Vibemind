@@ -112,18 +112,18 @@ Definitie (`src/lib/bundles.ts`):
 | Bundel | Conductor | Members | ~tokens | Wanneer |
 |---|---|---|---|---|
 | **Pre-launch** `LAUNCH` | VibeGoLive | 10 | ~18k | vlak vóór een launch of eerste betalende klant |
-| **Beveiliging** `SECURITY` | VibeBeveiliging | 7 | ~13k | security-pas, "is dit veilig genoeg" |
+| **Beveiliging** `SECURITY` | VibeSecurity | 7 | ~13k | security-pas, "is dit veilig genoeg" |
 | **Code-review (diep)** `REVIEW` | VibeUltraguard | 6 | ~13k | vóór een belangrijke merge |
 | **Webdesign & UX** `FRONTEND` | VibeUI | 6 | ~11k | vóór design-handoff of oplevering |
 | **Database** `DATA` | VibeSchema | 4 | ~6k | vóór een migratie op productie |
-| **Testen & QA** `TESTING` | VibeTesten | 4 | ~7k | vóór je shipt of na een hardnekkige bug |
+| **Testen & QA** `TESTING` | VibeTesting | 4 | ~7k | vóór je shipt of na een hardnekkige bug |
 | **Groei & vindbaarheid** `GROWTH` | VibeSEO | 5 | ~15k | vóór/vlak na launch, om gevonden te worden |
-| **Klantsite opleveren** `WEBSITE` | VibeOplevering | 8 | ~20k | klantwebsite live zetten + factureren (Juke) |
+| **Klantsite opleveren** `WEBSITE` | VibeHandover | 8 | ~20k | klantwebsite live zetten + factureren (Juke) |
 | **Website-relaunch** `RELAUNCH` | VibeRelaunch | 5 | ~12k | bestaande site vervangen zonder verkeersverlies |
 | **Feature end-to-end** `FEATURE` | VibeArchitect | 7 | ~12k | begin van een niet-triviale feature (pipeline) |
 | **Betalen & factureren** `BILLING` | VibeSaaS | 5 | ~9k | vóór de eerste euro, of bij foute facturen |
-| **AI-features** `AI` | VibeLLMVeiligheid | 6 | ~9k | elke AI-feature die klantdata of geld raakt |
-| **Snelheid & kosten** `SPEED` | VibePrestatie | 6 | ~10k | trage app of hard groeiende factuur |
+| **AI-features** `AI` | VibeLLMSafety | 6 | ~9k | elke AI-feature die klantdata of geld raakt |
+| **Snelheid & kosten** `SPEED` | VibePerformance | 6 | ~10k | trage app of hard groeiende factuur |
 | **Incident & nazorg** `INCIDENT` | VibeIncident | 4 | ~6k | tijdens/vlak na een storing (pipeline) |
 
 Domein-bundels zijn in essentie "draai alles met tag X", maar **gecureerd** (bv. de

@@ -32,18 +32,18 @@ const TAGS = [
 ];
 
 const TAG_DOC = {
-  app: "Productbreed: architectuur, SaaS-fundament, PRD, business.",
+  app: "Product-wide: architecture, SaaS foundations, PRD, business.",
   frontend: "UI, UX, design, styling, responsive, motion, a11y, forms.",
-  backend: "Server, API, integraties, queues, webhooks, e-mail.",
-  database: "Schema, queries, migraties, Supabase/Postgres, RLS, cache.",
-  security: "Beveiliging, auth, tenant-isolatie, GDPR/privacy, LLM-safety.",
-  testing: "Tests, QA, evals, debug-verificatie.",
-  devops: "Deploy, observability, incident, cost, feature-flags.",
+  backend: "Server, API, integrations, queues, webhooks, email.",
+  database: "Schema, queries, migrations, Supabase/Postgres, RLS, cache.",
+  security: "Security, auth, tenant isolation, GDPR/privacy, LLM safety.",
+  testing: "Tests, QA, evals, debug verification.",
+  devops: "Deploy, observability, incidents, cost, feature flags.",
   ai: "LLM, agents, RAG, MCP, prompt-engineering.",
-  growth: "Onboarding/activatie, analytics, conversie, SEO-zichtbaarheid.",
+  growth: "Onboarding/activation, analytics, conversion, search visibility.",
   content: "Copy, SEO/AEO, docs, i18n.",
   quality: "Review, audit, refactor, performance, craft.",
-  workflow: "Proces: plannen, prompten, shippen, debuggen, opleveren.",
+  workflow: "Process: planning, prompting, shipping, debugging, handover.",
 };
 
 // Snij het array-literal uit een TS-bestand en evalueer het als data. De
@@ -180,19 +180,19 @@ const kTokens = (ids) =>
   );
 
 const out = [];
-out.push("# Vibemind — Skill-catalogus", "");
+out.push("# Vibemind — Skill catalogue", "");
 out.push(
-  `> Gegenereerd uit \`src/lib/skills.ts\` en \`src/lib/bundles.ts\` — ${skills.length} skills en ${bundles.length} bundels.`,
-  "> Regenereer met `node scripts/gen-skills-doc.mjs` na elke wijziging, en bump `SKILLS_VERSION` in `src/store/index.ts`.",
+  `> Generated from \`src/lib/skills.ts\` and \`src/lib/bundles.ts\` — ${skills.length} skills and ${bundles.length} bundles.`,
+  "> Regenerate with `node scripts/gen-skills-doc.mjs` after every change, and bump `SKILLS_VERSION` in `src/store/index.ts`.",
   ""
 );
 
-out.push("## Bundels", "");
+out.push("## Bundles", "");
 out.push(
-  "Een bundel is één sleepbare actie die meerdere skills in één run combineert (zie `BUNDLES.md`).",
+  "A bundle is one draggable action that combines several skills in a single run (see `BUNDLES.md`).",
   ""
 );
-out.push("| Bundel | Badge | Dirigent | Lenzen | ~tokens | Wanneer |");
+out.push("| Bundle | Badge | Conductor | Lenses | ~tokens | When |");
 out.push("|---|---|---|---|---|---|");
 for (const b of bundles) {
   const conductor = seenIds.get(b.conductorSkillId ?? "")?.name ?? "—";
@@ -202,12 +202,12 @@ for (const b of bundles) {
 }
 out.push("");
 
-out.push("## Tag-vocabulaire", "");
-out.push("| Tag | Waarvoor |", "|---|---|");
+out.push("## Tag vocabulary", "");
+out.push("| Tag | Used for |", "|---|---|");
 for (const t of TAGS) out.push(`| \`${t}\` | ${TAG_DOC[t]} |`);
 out.push("");
 
-out.push("## Bladeren per tag", "");
+out.push("## Browse by tag", "");
 for (const t of TAGS) {
   const list = skills.filter((s) => (s.tags ?? []).includes(t));
   out.push(`### \`${t}\` (${list.length})`, "");
@@ -216,13 +216,13 @@ for (const t of TAGS) {
   out.push("");
 }
 
-out.push("## Alle skills (alfabetisch)", "");
-out.push("| Skill | Badge | Categorie | Tags |", "|---|---|---|---|");
+out.push("## All skills (alphabetical)", "");
+out.push("| Skill | Badge | Category | Tags |", "|---|---|---|---|");
 for (const s of [...skills].sort((a, b) => a.name.localeCompare(b.name)))
   out.push(
     `| ${s.name} | ${s.badge ?? ""} | ${s.category} | ${(s.tags ?? []).map((t) => `\`${t}\``).join(" ")} |`
   );
-out.push("", "---", `_Gegenereerd uit \`src/lib/skills.ts\` (SKILLS_VERSION ${version})._`, "");
+out.push("", "---", `_Generated from \`src/lib/skills.ts\` (SKILLS_VERSION ${version})._`, "");
 
 writeFileSync(join(root, "SKILLS.md"), out.join("\n"), "utf8");
 console.log("SKILLS.md geschreven.");

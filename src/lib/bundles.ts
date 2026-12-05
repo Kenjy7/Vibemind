@@ -12,7 +12,7 @@ import type { Bundle, Skill } from "../types";
 // statische defaults zonder eigen persist-laag.
 // ─────────────────────────────────────────────────────────────────────────
 
-export const BUNDLES_VERSION = 2;
+export const BUNDLES_VERSION = 3;
 
 export const DEFAULT_BUNDLES: Bundle[] = [
   // ─── MISSIE-BUNDEL: het vlaggenschip ───────────────────────────────────
@@ -20,7 +20,7 @@ export const DEFAULT_BUNDLES: Bundle[] = [
     id: "bundle-prelaunch",
     name: "Pre-launch",
     description:
-      "De go/no-go-poort vóór je live gaat: laat al je launch-experts tegelijk de app nalopen — security dichttimmeren, tenant-isolatie bewijzen, RLS + auth + GDPR + Supabase-defaults checken, deploy-gereedheid — en zoekt actief naar fouten en bugs. Eindigt met één GO/NO-GO + de blokkers op volgorde. Zet aan vlak vóór een launch of eerste betalende klant.",
+      "The go/no-go gate before you go live: all your launch experts check the app at once — security hardening, proving tenant isolation, RLS + auth + GDPR + Supabase defaults, deploy readiness — while actively hunting for bugs. Ends with one GO/NO-GO and the blockers in order. Run it right before a launch or the first paying customer.",
     badge: "LAUNCH",
     tags: ["app", "security", "devops"],
     mode: "conductor",
@@ -42,9 +42,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   // ─── DOMEIN-BUNDELS: "draai alles van X" ───────────────────────────────
   {
     id: "bundle-security",
-    name: "Beveiliging",
+    name: "Security",
     description:
-      "Laat al je beveiligings-skills tegelijk werken: exploit-jacht, security-hardening, auth, tenant-isolatie + RLS, Supabase-defaults en GDPR. Eén consolidatie-rapport met P0/P1/P2. Zet aan bij een security-pas of als 'is dit veilig genoeg' op tafel ligt.",
+      "All your security skills at once: exploit hunting, hardening, auth, tenant isolation + RLS, Supabase defaults and GDPR. One consolidated report with P0/P1/P2. Run it for a security pass or when 'is this safe enough' comes up.",
     badge: "SECURITY",
     tags: ["security"],
     mode: "conductor",
@@ -61,9 +61,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-quality",
-    name: "Code-review (diep)",
+    name: "Code review (deep)",
     description:
-      "De volledige pre-merge review: bugs, security, code-craft, performance en tests in één sweep, met confidence-scoring en false-positive-filter. VibeUltraguard als dirigent. Zet aan vóór een belangrijke merge of bij 'review alles'.",
+      "The full pre-merge review: bugs, security, code craft, performance and tests in one sweep, with confidence scoring and a false-positive filter, conducted by VibeUltraguard. Run it before an important merge or for 'review everything'.",
     badge: "REVIEW",
     tags: ["quality", "testing", "security"],
     mode: "conductor",
@@ -79,9 +79,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-frontend",
-    name: "Webdesign & UX",
+    name: "Web design & UX",
     description:
-      "Laat al je frontend-experts een scherm of flow nalopen: UI-integratie, visuele polish, toegankelijkheid (WCAG 2.2), UX-heuristiek, responsive layout en microcopy. Zet aan vóór een design-handoff of oplevering.",
+      "All your frontend experts check a screen or flow: UI integration, visual polish, accessibility (WCAG 2.2), UX heuristics, responsive layout and microcopy. Run it before a design handoff or delivery.",
     badge: "FRONTEND",
     tags: ["frontend"],
     mode: "conductor",
@@ -99,7 +99,7 @@ export const DEFAULT_BUNDLES: Bundle[] = [
     id: "bundle-database",
     name: "Database",
     description:
-      "Database-pas: migratie-veiligheid (expand/contract, CONCURRENTLY), Supabase-platform-valkuilen, tenant-isolatie/RLS en caching. Zet aan vóór een schema-wijziging of ALTER TABLE op productie.",
+      "Database pass: migration safety (expand/contract, CONCURRENTLY), Supabase platform pitfalls, tenant isolation/RLS and caching. Run it before a schema change or an ALTER TABLE in production.",
     badge: "DATA",
     tags: ["database"],
     mode: "conductor",
@@ -108,9 +108,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-testing",
-    name: "Testen & QA",
+    name: "Testing & QA",
     description:
-      "Test-pas: tests schrijven/fixen, tenant-isolatie bewijzen via tests, gericht debuggen en (bij AI-features) evals. Zet aan vóór je shipt of na een hardnekkige bug.",
+      "Test pass: write or fix tests, prove tenant isolation with tests, targeted debugging and (for AI features) evals. Run it before you ship or after a stubborn bug.",
     badge: "TESTING",
     tags: ["testing"],
     mode: "conductor",
@@ -119,9 +119,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-growth",
-    name: "Groei & vindbaarheid",
+    name: "Growth & findability",
     description:
-      "Groei-pas: klassieke SEO, AI-zoekzichtbaarheid (AEO), analytics-betrouwbaarheid, onboarding/activatie en lokale vindbaarheid (BE). Zet aan vóór of vlak na launch om gevonden te worden.",
+      "Growth pass: classic SEO, AI search visibility (AEO), trustworthy analytics, onboarding/activation and local findability. Run it before or right after launch to get found.",
     badge: "GROWTH",
     tags: ["growth", "content"],
     mode: "conductor",
@@ -138,9 +138,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   // ─── KLANTWERK: bureau-bundels (nieuwe site, relaunch, overdracht) ──────
   {
     id: "bundle-klantsite",
-    name: "Klantsite opleveren",
+    name: "Client site handover",
     description:
-      "De volledige opleverpas voor een klantwebsite: snelheid en Core Web Vitals, vindbaarheid (SEO + lokaal/Google Business), toegankelijkheid, layout van 320px tot ultrawide, het contactformulier als geldpad, meetbaarheid met consent, en het overdrachtsdossier (toegangen, env, runbook, onderhoud). Zet aan vlak vóór je een klantsite live zet of factureert.",
+      "The full delivery pass for a client website: speed and Core Web Vitals, findability (SEO + local/Google Business Profile), accessibility, layout from 320px to ultrawide, the contact form as the money path, consented measurement, and the handover file (access, env, runbook, maintenance). Run it right before a client site goes live or gets invoiced.",
     badge: "WEBSITE",
     tags: ["frontend", "growth", "workflow"],
     mode: "conductor",
@@ -158,9 +158,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-relaunch",
-    name: "Website-relaunch",
+    name: "Website relaunch",
     description:
-      "Een bestaande site vervangen zonder verkeer te verliezen: URL-inventaris en 1-op-1 redirect-map, content- en metadata-pariteit, geen staging-noindex in productie, DNS/SSL-cutover met rollback, en analytics + Search Console die niet breken. Zet aan zodra een live site herbouwd, geherstructureerd of verhuisd wordt.",
+      "Replace an existing site without losing traffic: URL inventory and a 1-to-1 redirect map, content and metadata parity, no staging noindex in production, DNS/SSL cutover with rollback, and analytics + Search Console that keep working. Run it as soon as a live site is rebuilt, restructured or moved.",
     badge: "RELAUNCH",
     tags: ["growth", "content", "devops"],
     mode: "conductor",
@@ -179,13 +179,13 @@ export const DEFAULT_BUNDLES: Bundle[] = [
     id: "bundle-feature",
     name: "Feature end-to-end",
     description:
-      "Een niet-triviale feature van plan tot merge: eerst een implementatieplan waar je op kan reageren, dan bouwen, dan pas de review-lenzen (schema-veiligheid, API-contract, Next.js-grenzen, tests, code-craft, docs). Volgorde, geen waaier. Zet aan bij het begin van een feature — niet achteraf.",
+      "A non-trivial feature from plan to merge: first an implementation plan you can react to, then the build, and only then the review lenses (schema safety, API contract, Next.js boundaries, tests, code craft, docs). A sequence, not a fan-out. Run it at the start of a feature — not afterwards.",
     badge: "FEATURE",
     tags: ["app", "workflow", "quality"],
     mode: "conductor",
     conductorSkillId: "vibe-architect",
     runNote:
-      "Dit is een VOLGORDE, geen parallelle waaier. Fase A: draai alleen de dirigent (VibeArchitect) en STOP bij zijn open vraag — wacht op mijn 'go'. Fase B: bouw het plan uit, commit per stap. Fase C: draai daarna pas de lenzen hieronder als review op wat je zelf bouwde, mag parallel. Sla lenzen over die niet van toepassing zijn (geen migratie = geen VibeSchema).",
+      "This is a SEQUENCE, not a parallel fan-out. Phase A: run only the conductor (VibeArchitect) and STOP at its open question — wait for my 'go'. Phase B: build out the plan, one commit per step. Phase C: only then run the lenses below as a review of what you built; they may run in parallel. Skip lenses that don't apply (no migration = no VibeSchema).",
     skillIds: [
       "vibe-architect", // dirigent: plan eerst
       "vibe-schema", // migraties veilig
@@ -198,9 +198,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-billing",
-    name: "Betalen & factureren",
+    name: "Payments & invoicing",
     description:
-      "Alles wat met geld te maken heeft in één pas: plan/entitlement-architectuur, Stripe-integratie, webhooks die idempotent en geverifieerd zijn, Belgische facturatieregels (nummering, btw, afronding, Peppol, bewaartermijn) en de mails eromheen. Zet aan vóór je de eerste euro int of als facturen fout blijken.",
+      "Everything that touches money in one pass: plan/entitlement architecture, the Stripe integration, verified idempotent webhooks, invoicing rules (numbering, VAT, rounding, e-invoicing, retention) and the emails around it. Run it before you collect the first payment or when invoices turn out wrong.",
     badge: "BILLING",
     tags: ["backend", "app", "growth"],
     mode: "conductor",
@@ -215,9 +215,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-ai",
-    name: "AI-features",
+    name: "AI features",
     description:
-      "Review van alles wat een model raakt: prompt-injection en output-validatie vóór een tool of write vuurt, prompt-kwaliteit, retrieval, evals die regressie vangen, agent-loops met grenzen, en een harde kostenplafond per tenant. Zet aan bij elke AI-feature die klantdata of geld raakt.",
+      "Review of everything a model touches: prompt injection and output validation before any tool call or write fires, prompt quality, retrieval, evals that catch regressions, agent loops with limits, and a hard cost ceiling per tenant. Run it for every AI feature that touches customer data or money.",
     badge: "AI",
     tags: ["ai", "security", "quality"],
     mode: "conductor",
@@ -235,9 +235,9 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   // ─── OPERATIE: sneller draaien en branden blussen ───────────────────────
   {
     id: "bundle-speed",
-    name: "Snelheid & kosten",
+    name: "Speed & cost",
     description:
-      "Waar gaat tijd en geld naartoe: trage queries en N+1, caching op de juiste laag, server-state en over-fetching, Next.js-waterfalls en render-modus, LLM- en cloudkosten per gebruiker, en of je het überhaupt kan zien in je telemetrie. Zet aan als de app traag aanvoelt of de factuur hard groeit.",
+      "Where do time and money go: slow queries and N+1, caching at the right layer, server state and over-fetching, Next.js waterfalls and render mode, LLM and cloud costs per user, and whether you can see any of it in your telemetry. Run it when the app feels slow or the bill keeps growing.",
     badge: "SPEED",
     tags: ["quality", "devops", "database"],
     mode: "conductor",
@@ -253,15 +253,15 @@ export const DEFAULT_BUNDLES: Bundle[] = [
   },
   {
     id: "bundle-incident",
-    name: "Incident & nazorg",
+    name: "Incident & follow-up",
     description:
-      "Er is iets stuk in productie: eerst stabiliseren volgens playbook, dan de oorzaak echt vinden (reproduceren, hypotheses, bisect), dan de blinde vlek in je monitoring dichten en afsluiten met een blameless postmortem met acties. Zet aan tijdens of vlak na een storing.",
+      "Something is broken in production: stabilise by the playbook first, then really find the cause (reproduce, hypotheses, bisect), close the blind spot in your monitoring, and finish with a blameless postmortem with actions. Run it during or right after an outage.",
     badge: "INCIDENT",
     tags: ["devops", "workflow", "testing"],
     mode: "conductor",
     conductorSkillId: "vibe-incident",
     runNote:
-      "Dit is een VOLGORDE onder tijdsdruk. Stap 1: stabiliseren (dirigent) — mitigatie vóór diagnose. Stap 2: pas als het bloeden gestopt is, de oorzaak zoeken. Stap 3: monitoring-gat dichten. Stap 4: postmortem. Doe geen stap 4 terwijl stap 1 nog loopt.",
+      "This is a SEQUENCE under time pressure. Step 1: stabilise (conductor) — mitigation before diagnosis. Step 2: only once the bleeding has stopped, find the cause. Step 3: close the monitoring gap. Step 4: postmortem. Never start step 4 while step 1 is still running.",
     skillIds: [
       "vibe-incident", // dirigent: stabiliseren, communiceren
       "vibe-debug", // oorzaak vinden met bewijs
@@ -307,24 +307,24 @@ export function buildBundlePrompt(bundle: Bundle, skills: Skill[]): string {
   // stabiliseren → diagnose → postmortem) overschrijft dat met runNote.
   const runInstruction = bundle.runNote
     ? bundle.runNote
-    : `Werk waar mogelijk PARALLEL — spawn per lens een subagent met die lens als opdracht — en verzamel daarna alles in ÉÉN rapport. ` +
-      `Meer lenzen is niet meer waarde: dedupliceer overlappende bevindingen, scoor elke bevinding op confidence en laat lage-zekerheid-ruis vallen.`;
+    : `Work in PARALLEL where possible — spawn one subagent per lens with that lens as its task — then collect everything into ONE report. ` +
+      `More lenses is not more value: deduplicate overlapping findings, score every finding for confidence and drop low-confidence noise.`;
 
   const header = [
-    `# Bundel: ${bundle.name}`,
+    `# Bundle: ${bundle.name}`,
     "",
     bundle.description,
     "",
-    `Je draait nu de "${bundle.name}"-bundel: ${members.length} expert-lenzen in één run. ` +
+    `You are now running the "${bundle.name}" bundle: ${members.length} expert lenses in one run. ` +
       runInstruction,
     "",
   ].join("\n");
 
   const kader = conductor
     ? [
-        `## Kader / dirigent — ${conductor.name}`,
+        `## Frame / conductor — ${conductor.name}`,
         "",
-        `Gebruik onderstaande skill als leidraad voor de hele run; de overige lenzen voeden hierin.`,
+        `Use the skill below as the backbone of the whole run; the other lenses feed into it.`,
         "",
         conductor.body,
         "",
@@ -337,7 +337,7 @@ export function buildBundlePrompt(bundle: Bundle, skills: Skill[]): string {
       return [
         `## Lens ${i + 1} — ${label}`,
         "",
-        `_Wanneer relevant: ${s.description}_`,
+        `_When relevant: ${s.description}_`,
         "",
         s.body,
         "",
@@ -346,15 +346,15 @@ export function buildBundlePrompt(bundle: Bundle, skills: Skill[]): string {
     .join("\n");
 
   const footer = [
-    "## Synthese (verplicht, als afsluiter)",
+    "## Synthesis (required, at the end)",
     "",
-    "Nadat alle lenzen gedraaid hebben:",
-    "1. Voeg overlappende bevindingen samen (dezelfde file:line of dezelfde oorzaak = één bevinding).",
-    "2. Scoor elke bevinding op confidence (0/25/50/75/90/100) en gooi alles onder 50 weg, tenzij het een veiligheids- of datalek-risico is.",
-    "3. Prioriteer: P0 (blokkeert launch / actief lek) · P1 · P2, elk met file-of-config-locatie + de kortste fix.",
-    "4. Negeer lenzen die niet van toepassing zijn op deze app (bv. een AI/eval-lens als er geen AI-feature is) — zeg expliciet dat je ze oversloeg en waarom.",
+    "After all lenses have run:",
+    "1. Merge overlapping findings (same file:line or same root cause = one finding).",
+    "2. Score every finding for confidence (0/25/50/75/90/100) and drop everything below 50, unless it is a security or data-leak risk.",
+    "3. Prioritise: P0 (blocks launch / active leak) · P1 · P2, each with its file or config location and the shortest fix.",
+    "4. Skip lenses that do not apply to this app (e.g. an AI/eval lens when there is no AI feature) — say explicitly which you skipped and why.",
     "",
-    `Sluit af met één verdict-regel voor de bundel "${bundle.name}".`,
+    `End with one verdict line for the "${bundle.name}" bundle.`,
   ].join("\n");
 
   return [header, kader, lensSections, footer].filter(Boolean).join("\n");

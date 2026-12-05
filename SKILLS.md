@@ -1,340 +1,340 @@
-# Vibemind — Skill-catalogus
+# Vibemind — Skill catalogue
 
-> Gegenereerd uit `src/lib/skills.ts` en `src/lib/bundles.ts` — 67 skills en 14 bundels.
-> Regenereer met `node scripts/gen-skills-doc.mjs` na elke wijziging, en bump `SKILLS_VERSION` in `src/store/index.ts`.
+> Generated from `src/lib/skills.ts` and `src/lib/bundles.ts` — 67 skills and 14 bundles.
+> Regenerate with `node scripts/gen-skills-doc.mjs` after every change, and bump `SKILLS_VERSION` in `src/store/index.ts`.
 
-## Bundels
+## Bundles
 
-Een bundel is één sleepbare actie die meerdere skills in één run combineert (zie `BUNDLES.md`).
+A bundle is one draggable action that combines several skills in a single run (see `BUNDLES.md`).
 
-| Bundel | Badge | Dirigent | Lenzen | ~tokens | Wanneer |
+| Bundle | Badge | Conductor | Lenses | ~tokens | When |
 |---|---|---|---|---|---|
-| **Pre-launch** | `LAUNCH` | VibeGoLive | 10 | ~18k | De go/no-go-poort vóór je live gaat: laat al je launch-experts tegelijk de app nalopen — security dichttimmeren, tenant-isolatie bewijzen, RLS + auth ... |
-| **Beveiliging** | `SECURITY` | VibeBeveiliging | 7 | ~13k | Laat al je beveiligings-skills tegelijk werken: exploit-jacht, security-hardening, auth, tenant-isolatie + RLS, Supabase-defaults en GDPR |
-| **Code-review (diep)** | `REVIEW` | VibeUltraguard | 6 | ~13k | De volledige pre-merge review: bugs, security, code-craft, performance en tests in één sweep, met confidence-scoring en false-positive-filter |
-| **Webdesign & UX** | `FRONTEND` | VibeUI | 6 | ~11k | Laat al je frontend-experts een scherm of flow nalopen: UI-integratie, visuele polish, toegankelijkheid (WCAG 2.2), UX-heuristiek, responsive layout e... |
-| **Database** | `DATA` | VibeSchema | 4 | ~6k | Database-pas: migratie-veiligheid (expand/contract, CONCURRENTLY), Supabase-platform-valkuilen, tenant-isolatie/RLS en caching |
-| **Testen & QA** | `TESTING` | VibeTesten | 4 | ~7k | Test-pas: tests schrijven/fixen, tenant-isolatie bewijzen via tests, gericht debuggen en (bij AI-features) evals |
-| **Groei & vindbaarheid** | `GROWTH` | VibeSEO | 5 | ~15k | Groei-pas: klassieke SEO, AI-zoekzichtbaarheid (AEO), analytics-betrouwbaarheid, onboarding/activatie en lokale vindbaarheid (BE) |
-| **Klantsite opleveren** | `WEBSITE` | VibeOplevering | 8 | ~20k | De volledige opleverpas voor een klantwebsite: snelheid en Core Web Vitals, vindbaarheid (SEO + lokaal/Google Business), toegankelijkheid, layout van ... |
-| **Website-relaunch** | `RELAUNCH` | VibeRelaunch | 5 | ~12k | Een bestaande site vervangen zonder verkeer te verliezen: URL-inventaris en 1-op-1 redirect-map, content- en metadata-pariteit, geen staging-noindex i... |
-| **Feature end-to-end** | `FEATURE` | VibeArchitect | 7 | ~12k | Een niet-triviale feature van plan tot merge: eerst een implementatieplan waar je op kan reageren, dan bouwen, dan pas de review-lenzen (schema-veilig... |
-| **Betalen & factureren** | `BILLING` | VibeSaaS | 5 | ~9k | Alles wat met geld te maken heeft in één pas: plan/entitlement-architectuur, Stripe-integratie, webhooks die idempotent en geverifieerd zijn, Belgisch... |
-| **AI-features** | `AI` | VibeLLMVeiligheid | 6 | ~9k | Review van alles wat een model raakt: prompt-injection en output-validatie vóór een tool of write vuurt, prompt-kwaliteit, retrieval, evals die regres... |
-| **Snelheid & kosten** | `SPEED` | VibePrestatie | 6 | ~10k | Waar gaat tijd en geld naartoe: trage queries en N+1, caching op de juiste laag, server-state en over-fetching, Next.js-waterfalls en render-modus, LL... |
-| **Incident & nazorg** | `INCIDENT` | VibeIncident | 4 | ~6k | Er is iets stuk in productie: eerst stabiliseren volgens playbook, dan de oorzaak echt vinden (reproduceren, hypotheses, bisect), dan de blinde vlek i... |
+| **Pre-launch** | `LAUNCH` | VibeGoLive | 10 | ~18k | The go/no-go gate before you go live: all your launch experts check the app at once — security hardening, proving tenant isolation, RLS + auth + GDPR ... |
+| **Security** | `SECURITY` | VibeSecurity | 7 | ~13k | All your security skills at once: exploit hunting, hardening, auth, tenant isolation + RLS, Supabase defaults and GDPR |
+| **Code review (deep)** | `REVIEW` | VibeUltraguard | 6 | ~13k | The full pre-merge review: bugs, security, code craft, performance and tests in one sweep, with confidence scoring and a false-positive filter, conduc... |
+| **Web design & UX** | `FRONTEND` | VibeUI | 6 | ~11k | All your frontend experts check a screen or flow: UI integration, visual polish, accessibility (WCAG 2.2), UX heuristics, responsive layout and microc... |
+| **Database** | `DATA` | VibeSchema | 4 | ~6k | Database pass: migration safety (expand/contract, CONCURRENTLY), Supabase platform pitfalls, tenant isolation/RLS and caching |
+| **Testing & QA** | `TESTING` | VibeTesting | 4 | ~7k | Test pass: write or fix tests, prove tenant isolation with tests, targeted debugging and (for AI features) evals |
+| **Growth & findability** | `GROWTH` | VibeSEO | 5 | ~15k | Growth pass: classic SEO, AI search visibility (AEO), trustworthy analytics, onboarding/activation and local findability |
+| **Client site handover** | `WEBSITE` | VibeHandover | 8 | ~20k | The full delivery pass for a client website: speed and Core Web Vitals, findability (SEO + local/Google Business Profile), accessibility, layout from ... |
+| **Website relaunch** | `RELAUNCH` | VibeRelaunch | 5 | ~12k | Replace an existing site without losing traffic: URL inventory and a 1-to-1 redirect map, content and metadata parity, no staging noindex in productio... |
+| **Feature end-to-end** | `FEATURE` | VibeArchitect | 7 | ~12k | A non-trivial feature from plan to merge: first an implementation plan you can react to, then the build, and only then the review lenses (schema safet... |
+| **Payments & invoicing** | `BILLING` | VibeSaaS | 5 | ~9k | Everything that touches money in one pass: plan/entitlement architecture, the Stripe integration, verified idempotent webhooks, invoicing rules (numbe... |
+| **AI features** | `AI` | VibeLLMSafety | 6 | ~9k | Review of everything a model touches: prompt injection and output validation before any tool call or write fires, prompt quality, retrieval, evals tha... |
+| **Speed & cost** | `SPEED` | VibePerformance | 6 | ~10k | Where do time and money go: slow queries and N+1, caching at the right layer, server state and over-fetching, Next.js waterfalls and render mode, LLM ... |
+| **Incident & follow-up** | `INCIDENT` | VibeIncident | 4 | ~6k | Something is broken in production: stabilise by the playbook first, then really find the cause (reproduce, hypotheses, bisect), close the blind spot i... |
 
-## Tag-vocabulaire
+## Tag vocabulary
 
-| Tag | Waarvoor |
+| Tag | Used for |
 |---|---|
-| `app` | Productbreed: architectuur, SaaS-fundament, PRD, business. |
+| `app` | Product-wide: architecture, SaaS foundations, PRD, business. |
 | `frontend` | UI, UX, design, styling, responsive, motion, a11y, forms. |
-| `backend` | Server, API, integraties, queues, webhooks, e-mail. |
-| `database` | Schema, queries, migraties, Supabase/Postgres, RLS, cache. |
-| `security` | Beveiliging, auth, tenant-isolatie, GDPR/privacy, LLM-safety. |
-| `testing` | Tests, QA, evals, debug-verificatie. |
-| `devops` | Deploy, observability, incident, cost, feature-flags. |
+| `backend` | Server, API, integrations, queues, webhooks, email. |
+| `database` | Schema, queries, migrations, Supabase/Postgres, RLS, cache. |
+| `security` | Security, auth, tenant isolation, GDPR/privacy, LLM safety. |
+| `testing` | Tests, QA, evals, debug verification. |
+| `devops` | Deploy, observability, incidents, cost, feature flags. |
 | `ai` | LLM, agents, RAG, MCP, prompt-engineering. |
-| `growth` | Onboarding/activatie, analytics, conversie, SEO-zichtbaarheid. |
+| `growth` | Onboarding/activation, analytics, conversion, search visibility. |
 | `content` | Copy, SEO/AEO, docs, i18n. |
 | `quality` | Review, audit, refactor, performance, craft. |
-| `workflow` | Proces: plannen, prompten, shippen, debuggen, opleveren. |
+| `workflow` | Process: planning, prompting, shipping, debugging, handover. |
 
-## Bladeren per tag
+## Browse by tag
 
 ### `app` (8)
 
-- **VibeArchitect** `PLAN` — Plant de implementatie voordat er code wordt geschreven
-- **VibePRD** `PRODUCT` — Schrijft een gefocuste product spec / PRD
-- **VibeMultiTenant** `TENANT` — Multi-tenant isolatie + Supabase RLS-audit
-- **VibeGDPR** `GDPR` — GDPR / Belgische AVG privacy-by-design review
-- **VibeOnboarding** `ONBOARD` — Onboarding / activatie-flow review met benchmarks
-- **VibeSaaS** `SAAS` — SaaS-businessmodel-mechanica in code: plan/entitlement-architectuur (één entitlements-module, plan als data — nooit verspreide if-plan-checks), trials...
-- **VibeGoLive** `GOLIVE` — Go-live readiness-checklist: de finale go/no-go-poort vóór een launch die elk deeldomein afvinkt en doorverwijst naar de juiste diepe skill
-- **VibeFacturatie** `INVOICE` — Facturatie-logica in code getoetst aan Belgische/EU-regels: onderbroken-vrije nummering, onwijzigbaarheid na verzending (creditnota i.p.v
+- **VibeArchitect** `PLAN` — Plans the implementation before any code is written: files to touch, order of changes, riskiest assumption, rollback path
+- **VibePRD** `PRODUCT` — Writes a focused product spec / PRD: problem, goal, non-goals, success metric, scope, risks, phasing — short and decisive
+- **VibeMultiTenant** `TENANT` — Multi-tenant isolation and Supabase RLS audit against cross-tenant data leaks (the #1 SaaS risk): RLS on every tenant-scoped table, USING/WITH CHECK p...
+- **VibeGDPR** `GDPR` — GDPR privacy-by-design review: a records-of-processing register (which personal data, lawful basis, retention, processors), data-subject rights that a...
+- **VibeOnboarding** `ONBOARD` — Onboarding and activation review with benchmarks
+- **VibeSaaS** `SAAS` — SaaS business-model mechanics in code: plan/entitlement architecture (one entitlements module, plans as data — never scattered if-plan checks), trials...
+- **VibeGoLive** `GOLIVE` — Go-live readiness checklist: the final go/no-go gate before a launch, ticking off every domain and pointing to the right deep skill
+- **VibeInvoicing** `INVOICE` — Invoicing logic in code, checked against the rules that hold everywhere and the ones that differ per country: gap-free numbering, immutability after s...
 
 ### `frontend` (22)
 
-- **VibeCraft** `CRAFT` — Code-craft review van de diff: gedrags-behoudende kwaliteit in één pass — naming, vereenvoudiging (YAGNI, Rule of Three) en TypeScript-veiligheid (any...
-- **VibePrestatie** `PERF` — Performance review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking, missende paginatie
-- **VibeTesten** `TESTING` — Schrijft of fixt tests met golden path + boundary + error + onverwachte input
-- **VibeUI** `FRONTEND` — Senior product-engineer review van UI-wijzigingen
-- **VibeOntwerp** `DESIGN` — Pure visuele polish-pass — esthetiek, niet functie of toegankelijkheid
-- **VibeA11y** `A11Y` — Toegankelijkheidsaudit volgens WCAG 2.2 AA
-- **VibeUX** `UX` — UX heuristische review (Nielsen + Laws of UX + cognitieve belasting)
-- **VibeTekst** `COPY` — UI microcopy-review: buttons, foutmeldingen, lege staten, CTA's, bevestigingen — plain language, actie-gericht, consistente stem, lokalisatie-klaar
-- **VibeFormulieren** `FORMS` — Formulieren-ontwerp review
-- **VibeAnimatie** `MOTION` — Animatie-review
-- **VibeMobiel** `MOBILE` — Mobile / touch-specifieke review
-- **VibeStijl** `STYLE` — Design-direction generator: jij beschrijft je website-type en brand-vibe (modern, luxueus, speels, brutalist, corporate, artisan, dark-tech, wellness,...
-- **VibeModern** `MODERN` — Pre-committed design system voor modern-minimalist
-- **VibeCorporate** `CORP` — Pre-committed design system voor corporate-trusted (B2B fintech, insurance, enterprise)
-- **VibeDarkTech** `DARK` — Pre-committed design system voor dark-tech (devtools, AI products, terminal-style apps)
-- **VibeTokens** `TOKENS` — Design-token architectuur-audit: primitive → semantic → component tiers, W3C DTCG-format, Tailwind v4 @theme vs v3 config, dark mode via token-remap (...
-- **VibeData** `DATA` — Data-fetching en server-state review voor React apps: TanStack Query/SWR vs client state, optimistic mutations met rollback, staleTime/gcTime, races, ...
-- **VibeRealtime** `REALTIME` — Realtime / websocket review
-- **VibeI18n** `I18N` — Internationalisatie review: locale-strategie, vertaalsleutels, ICU plurals via CLDR, de volledige Intl API-surface, getal/datum/valuta-formatting, NL/...
-- **VibeOnboarding** `ONBOARD` — Onboarding / activatie-flow review met benchmarks
-- **VibeResponsive** `RESPONSIVE` — Responsive/adaptieve layout-audit van 320px tot ultrawide
-- **VibeNext** `NEXT` — Next.js App Router-review: elke server action als publiek endpoint (eigen auth + ownership + schema-validatie), client/server-grens en secret-lekken, ...
+- **VibeCraft** `CRAFT` — Code-craft review of the diff: behaviour-preserving quality in one pass — naming, simplification (YAGNI, Rule of Three) and TypeScript safety (any/as ...
+- **VibePerformance** `PERF` — Performance review focused on real costs — N+1 queries, allocations in hot paths, bundle weight, main-thread blocking, missing pagination
+- **VibeTesting** `TESTING` — Writes or fixes tests covering the golden path, boundaries, errors and unexpected input
+- **VibeUI** `FRONTEND` — Senior product-engineer review of UI changes: keyboard, focus, contrast, states, real affordances — function over restyling; layout across widths goes...
+- **VibeDesign** `DESIGN` — Pure visual polish pass — aesthetics, not function or accessibility
+- **VibeA11y** `A11Y` — Accessibility audit against WCAG 2.2 AA: semantic HTML, ARIA only where needed, focus order, label coverage, SPA route changes
+- **VibeUX** `UX` — Heuristic UX review (Nielsen + Laws of UX + cognitive load)
+- **VibeCopy** `COPY` — UI microcopy review: buttons, error messages, empty states, CTAs, confirmations — plain language, action-oriented, consistent voice, ready for localis...
+- **VibeForms** `FORMS` — Form design review: validation timing, error placement, autocomplete/inputmode/enterkeyhint, client + server schema validation, conditional fields, dr...
+- **VibeMotion** `MOTION` — Animation review: purposeful motion, duration, easing curves, prefers-reduced-motion, GPU-friendly properties
+- **VibeMobile** `MOBILE` — Mobile/touch review: tap targets, the virtual keyboard (visualViewport), safe areas, gesture conflicts, dvh/svh, performance on slow networks, service...
+- **VibeStyle** `STYLE` — Design-direction generator: describe the website type and brand vibe (modern, luxurious, playful, brutalist, corporate, artisan, dark-tech, wellness, ...
+- **VibeModern** `MODERN` — Pre-committed design system for modern minimalism
+- **VibeCorporate** `CORP` — Pre-committed design system for corporate trust (B2B fintech, insurance, enterprise)
+- **VibeDarkTech** `DARK` — Pre-committed design system for dark tech (dev tools, AI products, terminal-style apps)
+- **VibeTokens** `TOKENS` — Design-token architecture audit: primitive → semantic → component tiers, W3C DTCG format, Tailwind v4 @theme vs v3 config, dark mode via token remappi...
+- **VibeData** `DATA` — Data-fetching and server-state review for React apps: TanStack Query/SWR vs client state, optimistic mutations with rollback, staleTime/gcTime, races,...
+- **VibeRealtime** `REALTIME` — Realtime/WebSocket review: authentication and authorisation on every event, reconnect strategy, backpressure, optimistic UI
+- **VibeI18n** `I18N` — Internationalisation review: locale strategy, translation keys, ICU plurals via CLDR, the full Intl API surface, number/date/currency formatting, regi...
+- **VibeOnboarding** `ONBOARD` — Onboarding and activation review with benchmarks
+- **VibeResponsive** `RESPONSIVE` — Responsive layout audit from 320px to ultrawide: a systematic overflow hunt (the 100vw bug, min-content traps, fixed widths), content-driven breakpoin...
+- **VibeNext** `NEXT` — Next.js App Router review: every server action treated as a public endpoint (its own auth, ownership check and schema validation), the client/server b...
 
 ### `backend` (22)
 
-- **VibeBeveiliging** `SECURITY` — Senior security-engineer review op OWASP Top 10 + CWE Top 25
-- **VibeReview** `REVIEW` — Onafhankelijke second-opinion reviewer met verse ogen op de diff
-- **VibeAPI** `API` — API-contract review in fasen: inventariseer gewijzigde endpoints via git diff, check tegen OpenAPI, detecteer breaking changes, dan design-lenzen (RFC...
-- **VibeObservability** `OBSERVE` — Volledige telemetry + alerting voor één service (merge van observability + monitoring)
-- **VibeAuth** `AUTH` — Auth-implementatie review: identiteit bewijzen — wachtwoorden, sessies, JWT, OAuth 2.1 + PKCE, 2FA/TOTP, passkeys/WebAuthn, password reset, account re...
-- **VibeBetaling** `PAYMENT` — Betalingsintegratie review
-- **VibeUpload** `UPLOAD` — Beveiligde file-upload review over de hele pipeline: intake, magic-byte validatie, presigned-URL valkuilen (size niet afgedwongen op PUT), Supabase St...
-- **VibeRealtime** `REALTIME` — Realtime / websocket review
-- **VibeEmail** `EMAIL` — Transactionele email review: SPF/DKIM/DMARC mét alignment, Gmail/Yahoo/Outlook bulk-sender regels (RFC 8058 one-click unsubscribe, spam-rate < 0.3% Po...
-- **VibeCache** `CACHE` — Caching strategie review: Redis/Memcached/CDN/in-memory
-- **VibeQueue** `QUEUE` — Background-jobs / queue review: BullMQ/Sidekiq/SQS/Cloud Tasks
-- **VibeRAG** `RAG` — RAG-pipeline review: chunking, Anthropic Contextual Retrieval, hybride dense+BM25-retrieval met reranking, query-rewriting, grounding/citatie-afdwingi...
-- **VibeMCP** `MCP` — Model Context Protocol server-design review: spec-compliance (rev 2025-06-18), strikte tool-schemas + server-side hervalidatie, Streamable HTTP-transp...
-- **VibeMultiTenant** `TENANT` — Multi-tenant isolatie + Supabase RLS-audit
-- **VibeGDPR** `GDPR` — GDPR / Belgische AVG privacy-by-design review
-- **VibeSupabase** `SUPABASE` — Supabase-specifieke correctheid + beveiliging
-- **VibeWebhook** `WEBHOOK` — Webhook-betrouwbaarheid, in- en uitgaand (Stripe, Supabase, providers)
-- **VibeSaaS** `SAAS` — SaaS-businessmodel-mechanica in code: plan/entitlement-architectuur (één entitlements-module, plan als data — nooit verspreide if-plan-checks), trials...
-- **VibeHarden** `HARDEN` — Pre-launch security-hardening: de proactieve dichttimmer-pas vóór je live gaat — niet het reviewen van een diff (dat is VibeBeveiliging)
-- **VibeTenantTest** `ISO-TEST` — Schrijft én draait de tests die tenant-isolatie en toegangscontrole bewíjzen — het complement van VibeMultiTenant (die audit de RLS-policies; deze val...
-- **VibeNext** `NEXT` — Next.js App Router-review: elke server action als publiek endpoint (eigen auth + ownership + schema-validatie), client/server-grens en secret-lekken, ...
-- **VibeFacturatie** `INVOICE` — Facturatie-logica in code getoetst aan Belgische/EU-regels: onderbroken-vrije nummering, onwijzigbaarheid na verzending (creditnota i.p.v
+- **VibeSecurity** `SECURITY` — Senior security-engineer review against the OWASP Top 10 and CWE Top 25
+- **VibeReview** `REVIEW` — Independent second-opinion reviewer with fresh eyes on the diff
+- **VibeAPI** `API` — Phased API contract review: inventory changed endpoints via git diff, check against OpenAPI, detect breaking changes, then design lenses (RFC 9457 err...
+- **VibeObservability** `OBSERVE` — Full telemetry and alerting for one service
+- **VibeAuth** `AUTH` — Auth implementation review — proving identity: passwords, sessions, JWT, OAuth 2.1 + PKCE, 2FA/TOTP, passkeys/WebAuthn, password reset, account recove...
+- **VibePayments** `PAYMENT` — Payment integration review: Stripe/provider patterns, webhooks, idempotency, currency handling, PCI scope, dunning
+- **VibeUpload** `UPLOAD` — Secure file-upload review across the whole pipeline: intake, magic-byte validation, presigned-URL pitfalls (size not enforced on PUT), storage bucket ...
+- **VibeRealtime** `REALTIME` — Realtime/WebSocket review: authentication and authorisation on every event, reconnect strategy, backpressure, optimistic UI
+- **VibeEmail** `EMAIL` — Transactional email review: SPF/DKIM/DMARC with alignment, Gmail/Yahoo/Outlook bulk-sender rules (RFC 8058 one-click unsubscribe, spam rate under 0.3%...
+- **VibeCache** `CACHE` — Caching strategy review (Redis/Memcached/CDN/in-memory): a named pattern (cache-aside, read-through, write-through, write-behind), no infinite TTLs, ±...
+- **VibeQueue** `QUEUE` — Background job/queue review (BullMQ, Sidekiq, SQS, Cloud Tasks): idempotency keyed on business IDs, retry with backoff and jitter, DLQ + replay, visib...
+- **VibeRAG** `RAG` — RAG pipeline review: chunking, contextual retrieval, hybrid dense + BM25 retrieval with reranking, query rewriting, enforced grounding and citations, ...
+- **VibeMCP** `MCP` — Model Context Protocol server design review: spec compliance, strict tool schemas with server-side revalidation, Streamable HTTP transport, OAuth 2.1 ...
+- **VibeMultiTenant** `TENANT` — Multi-tenant isolation and Supabase RLS audit against cross-tenant data leaks (the #1 SaaS risk): RLS on every tenant-scoped table, USING/WITH CHECK p...
+- **VibeGDPR** `GDPR` — GDPR privacy-by-design review: a records-of-processing register (which personal data, lawful basis, retention, processors), data-subject rights that a...
+- **VibeSupabase** `SUPABASE` — Supabase-specific correctness and security: service_role key server-side only (it bypasses RLS), the anon key safe only with RLS, minimal exposed sche...
+- **VibeWebhook** `WEBHOOK` — Webhook reliability, inbound and outbound (Stripe, Supabase, other providers)
+- **VibeSaaS** `SAAS` — SaaS business-model mechanics in code: plan/entitlement architecture (one entitlements module, plans as data — never scattered if-plan checks), trials...
+- **VibeHarden** `HARDEN` — Pre-launch security hardening: the proactive lock-down pass before going live — not a diff review (that is VibeSecurity)
+- **VibeTenantTest** `ISO-TEST` — Writes and runs the tests that PROVE tenant isolation and access control — the counterpart of VibeMultiTenant (which audits the RLS policies; this one...
+- **VibeNext** `NEXT` — Next.js App Router review: every server action treated as a public endpoint (its own auth, ownership check and schema validation), the client/server b...
+- **VibeInvoicing** `INVOICE` — Invoicing logic in code, checked against the rules that hold everywhere and the ones that differ per country: gap-free numbering, immutability after s...
 
 ### `database` (7)
 
-- **VibeBeveiliging** `SECURITY` — Senior security-engineer review op OWASP Top 10 + CWE Top 25
-- **VibePrestatie** `PERF` — Performance review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking, missende paginatie
-- **VibeSchema** `SCHEMA` — Database-migratie veiligheid voor Postgres én MySQL/InnoDB
-- **VibeCache** `CACHE` — Caching strategie review: Redis/Memcached/CDN/in-memory
-- **VibeMultiTenant** `TENANT` — Multi-tenant isolatie + Supabase RLS-audit
-- **VibeSupabase** `SUPABASE` — Supabase-specifieke correctheid + beveiliging
-- **VibeTenantTest** `ISO-TEST` — Schrijft én draait de tests die tenant-isolatie en toegangscontrole bewíjzen — het complement van VibeMultiTenant (die audit de RLS-policies; deze val...
+- **VibeSecurity** `SECURITY` — Senior security-engineer review against the OWASP Top 10 and CWE Top 25
+- **VibePerformance** `PERF` — Performance review focused on real costs — N+1 queries, allocations in hot paths, bundle weight, main-thread blocking, missing pagination
+- **VibeSchema** `SCHEMA` — Database migration safety for Postgres and MySQL/InnoDB: expand/contract for every breaking change, a lock_timeout preamble, CONCURRENTLY indexes, NOT...
+- **VibeCache** `CACHE` — Caching strategy review (Redis/Memcached/CDN/in-memory): a named pattern (cache-aside, read-through, write-through, write-behind), no infinite TTLs, ±...
+- **VibeMultiTenant** `TENANT` — Multi-tenant isolation and Supabase RLS audit against cross-tenant data leaks (the #1 SaaS risk): RLS on every tenant-scoped table, USING/WITH CHECK p...
+- **VibeSupabase** `SUPABASE` — Supabase-specific correctness and security: service_role key server-side only (it bypasses RLS), the anon key safe only with RLS, minimal exposed sche...
+- **VibeTenantTest** `ISO-TEST` — Writes and runs the tests that PROVE tenant isolation and access control — the counterpart of VibeMultiTenant (which audits the RLS policies; this one...
 
 ### `security` (16)
 
-- **VibeUltraguard** `ULTRA` — De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/...
-- **VibeBeveiliging** `SECURITY` — Senior security-engineer review op OWASP Top 10 + CWE Top 25
-- **VibeAuth** `AUTH` — Auth-implementatie review: identiteit bewijzen — wachtwoorden, sessies, JWT, OAuth 2.1 + PKCE, 2FA/TOTP, passkeys/WebAuthn, password reset, account re...
-- **VibeBetaling** `PAYMENT` — Betalingsintegratie review
-- **VibeUpload** `UPLOAD` — Beveiligde file-upload review over de hele pipeline: intake, magic-byte validatie, presigned-URL valkuilen (size niet afgedwongen op PUT), Supabase St...
-- **VibeAgent** `AGENT` — Agent-ontwerp review (Claude Agent SDK of hand-rolled loop)
-- **VibeLLMVeiligheid** `SAFETY` — LLM-veiligheidsreview
-- **VibeMCP** `MCP` — Model Context Protocol server-design review: spec-compliance (rev 2025-06-18), strikte tool-schemas + server-side hervalidatie, Streamable HTTP-transp...
-- **VibeMultiTenant** `TENANT` — Multi-tenant isolatie + Supabase RLS-audit
-- **VibeGDPR** `GDPR` — GDPR / Belgische AVG privacy-by-design review
-- **VibeSupabase** `SUPABASE` — Supabase-specifieke correctheid + beveiliging
-- **VibeWebhook** `WEBHOOK` — Webhook-betrouwbaarheid, in- en uitgaand (Stripe, Supabase, providers)
-- **VibeHarden** `HARDEN` — Pre-launch security-hardening: de proactieve dichttimmer-pas vóór je live gaat — niet het reviewen van een diff (dat is VibeBeveiliging)
-- **VibeTenantTest** `ISO-TEST` — Schrijft én draait de tests die tenant-isolatie en toegangscontrole bewíjzen — het complement van VibeMultiTenant (die audit de RLS-policies; deze val...
-- **VibeGoLive** `GOLIVE` — Go-live readiness-checklist: de finale go/no-go-poort vóór een launch die elk deeldomein afvinkt en doorverwijst naar de juiste diepe skill
-- **VibeNext** `NEXT` — Next.js App Router-review: elke server action als publiek endpoint (eigen auth + ownership + schema-validatie), client/server-grens en secret-lekken, ...
+- **VibeUltraguard** `ULTRA` — The deepest review prompt: 7 parallel lenses (bugs, security, conventions, git history, performance, types, tests) with confidence scoring (0/25/50/75...
+- **VibeSecurity** `SECURITY` — Senior security-engineer review against the OWASP Top 10 and CWE Top 25
+- **VibeAuth** `AUTH` — Auth implementation review — proving identity: passwords, sessions, JWT, OAuth 2.1 + PKCE, 2FA/TOTP, passkeys/WebAuthn, password reset, account recove...
+- **VibePayments** `PAYMENT` — Payment integration review: Stripe/provider patterns, webhooks, idempotency, currency handling, PCI scope, dunning
+- **VibeUpload** `UPLOAD` — Secure file-upload review across the whole pipeline: intake, magic-byte validation, presigned-URL pitfalls (size not enforced on PUT), storage bucket ...
+- **VibeAgent** `AGENT` — Agent design review (Claude Agent SDK or a hand-rolled loop)
+- **VibeLLMSafety** `SAFETY` — LLM safety review: prompt injection, output validation, indirect injection via RAG/web content, rate limits, secret leakage
+- **VibeMCP** `MCP` — Model Context Protocol server design review: spec compliance, strict tool schemas with server-side revalidation, Streamable HTTP transport, OAuth 2.1 ...
+- **VibeMultiTenant** `TENANT` — Multi-tenant isolation and Supabase RLS audit against cross-tenant data leaks (the #1 SaaS risk): RLS on every tenant-scoped table, USING/WITH CHECK p...
+- **VibeGDPR** `GDPR` — GDPR privacy-by-design review: a records-of-processing register (which personal data, lawful basis, retention, processors), data-subject rights that a...
+- **VibeSupabase** `SUPABASE` — Supabase-specific correctness and security: service_role key server-side only (it bypasses RLS), the anon key safe only with RLS, minimal exposed sche...
+- **VibeWebhook** `WEBHOOK` — Webhook reliability, inbound and outbound (Stripe, Supabase, other providers)
+- **VibeHarden** `HARDEN` — Pre-launch security hardening: the proactive lock-down pass before going live — not a diff review (that is VibeSecurity)
+- **VibeTenantTest** `ISO-TEST` — Writes and runs the tests that PROVE tenant isolation and access control — the counterpart of VibeMultiTenant (which audits the RLS policies; this one...
+- **VibeGoLive** `GOLIVE` — Go-live readiness checklist: the final go/no-go gate before a launch, ticking off every domain and pointing to the right deep skill
+- **VibeNext** `NEXT` — Next.js App Router review: every server action treated as a public endpoint (its own auth, ownership check and schema validation), the client/server b...
 
 ### `testing` (8)
 
-- **VibeUltraguard** `ULTRA` — De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/...
-- **VibeReview** `REVIEW` — Onafhankelijke second-opinion reviewer met verse ogen op de diff
-- **VibeTesten** `TESTING` — Schrijft of fixt tests met golden path + boundary + error + onverwachte input
-- **VibeDebug** `DEBUG` — Behandelt bugs als incidenten: reproduceren, hypothese-ledger, geautomatiseerde git bisect, Five Whys — geen fix tot de diagnose op papier staat
-- **VibeRefactor** `REFACTOR` — Begrensde gedrags-behouden refactor met safety nets: pinning tests eerst, het net bewijzen met een opzettelijke breuk, kleine stappen, LSP/codemod voo...
-- **VibeUI** `FRONTEND` — Senior product-engineer review van UI-wijzigingen
-- **VibeEvals** `EVAL` — LLM eval-framework review
-- **VibeTenantTest** `ISO-TEST` — Schrijft én draait de tests die tenant-isolatie en toegangscontrole bewíjzen — het complement van VibeMultiTenant (die audit de RLS-policies; deze val...
+- **VibeUltraguard** `ULTRA` — The deepest review prompt: 7 parallel lenses (bugs, security, conventions, git history, performance, types, tests) with confidence scoring (0/25/50/75...
+- **VibeReview** `REVIEW` — Independent second-opinion reviewer with fresh eyes on the diff
+- **VibeTesting** `TESTING` — Writes or fixes tests covering the golden path, boundaries, errors and unexpected input
+- **VibeDebug** `DEBUG` — Treats bugs as incidents: reproduce, hypothesis ledger, automated git bisect, Five Whys — no fix until the diagnosis is written down
+- **VibeRefactor** `REFACTOR` — Bounded, behaviour-preserving refactor with safety nets: pinning tests first, proving the net with a deliberate break, small steps, LSP/codemods for m...
+- **VibeUI** `FRONTEND` — Senior product-engineer review of UI changes: keyboard, focus, contrast, states, real affordances — function over restyling; layout across widths goes...
+- **VibeEvals** `EVAL` — LLM eval framework review: test set, grading rubrics (pairwise beats absolute for subjective quality), judge calibration, regression coverage, cost tr...
+- **VibeTenantTest** `ISO-TEST` — Writes and runs the tests that PROVE tenant isolation and access control — the counterpart of VibeMultiTenant (which audits the RLS policies; this one...
 
 ### `devops` (16)
 
-- **VibePrestatie** `PERF` — Performance review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking, missende paginatie
-- **VibeArchitect** `PLAN` — Plant de implementatie voordat er code wordt geschreven
-- **VibeShip** `SHIP` — Van afgewerkt werk naar geshipte + aangekondigde change (samenvoeging van de vroegere VibeGithub + VibeChangelog)
-- **VibePostmortem** `POSTMORTEM` — Blameless postmortem na een opgelost incident: UTC-tijdlijn, impact in cijfers (users + revenue + duur + SLO-burn), root cause als systeemfout, action...
-- **VibeObservability** `OBSERVE` — Volledige telemetry + alerting voor één service (merge van observability + monitoring)
-- **VibeAnalytics** `ANALYTICS` — Analytics- en measurement-audit die cijfers betrouwbaar maakt: GA4 vs privacy-first (Plausible/Umami/Fathom) vs product analytics (PostHog/Mixpanel), ...
-- **VibeDeploy** `DEPLOY` — Pre-deploy checklist
-- **VibeIncident** `INCIDENT` — Live incident response playbook van page tot resolution
-- **VibeFlags** `FLAGS` — Feature-flag hygiene om flag-debt te voorkomen
-- **VibeKosten** `COST` — Cloud + LLM cost review met unit economics
-- **VibeSupabase** `SUPABASE` — Supabase-specifieke correctheid + beveiliging
-- **VibeWebhook** `WEBHOOK` — Webhook-betrouwbaarheid, in- en uitgaand (Stripe, Supabase, providers)
-- **VibeHarden** `HARDEN` — Pre-launch security-hardening: de proactieve dichttimmer-pas vóór je live gaat — niet het reviewen van een diff (dat is VibeBeveiliging)
-- **VibeGoLive** `GOLIVE` — Go-live readiness-checklist: de finale go/no-go-poort vóór een launch die elk deeldomein afvinkt en doorverwijst naar de juiste diepe skill
-- **VibeRelaunch** `RELAUNCH` — Website-migratie of redesign zonder verkeer- en rankingverlies: URL-inventaris, 1-op-1 redirect-map met 301's, content- en metadata-pariteit, staging-...
-- **VibeOplevering** `HANDOVER` — Bouwt het opleverpakket voor een klantproject: wat er geleverd is, wie welke toegang bezit (domein, DNS, hosting, repo, analytics, mailbox), een secre...
+- **VibePerformance** `PERF` — Performance review focused on real costs — N+1 queries, allocations in hot paths, bundle weight, main-thread blocking, missing pagination
+- **VibeArchitect** `PLAN` — Plans the implementation before any code is written: files to touch, order of changes, riskiest assumption, rollback path
+- **VibeShip** `SHIP` — From finished work to a shipped and announced change
+- **VibePostmortem** `POSTMORTEM` — Blameless postmortem after a resolved incident: UTC timeline, impact in numbers (users, revenue, duration, SLO burn), root cause as a system failure, ...
+- **VibeObservability** `OBSERVE` — Full telemetry and alerting for one service
+- **VibeAnalytics** `ANALYTICS` — Analytics and measurement audit that makes the numbers trustworthy: GA4 vs privacy-first tools (Plausible, Umami, Fathom) vs product analytics (PostHo...
+- **VibeDeploy** `DEPLOY` — Pre-deploy checklist: tests, migrations, env vars, feature flags, health checks, rollback plan, post-deploy watch
+- **VibeIncident** `INCIDENT` — Live incident response from page to resolution: severity rubric (SEV1-4 with clear escalation); roles within 5 minutes (an Incident Commander who deci...
+- **VibeFlags** `FLAGS` — Feature-flag hygiene against flag debt: types separated by lifecycle (release, experiment, ops/kill switch, permission), naming as <type>_<area>_<verb...
+- **VibeCost** `COST` — Cloud and LLM cost review with unit economics: cost per tenant, request and active user, not just the monthly total
+- **VibeSupabase** `SUPABASE` — Supabase-specific correctness and security: service_role key server-side only (it bypasses RLS), the anon key safe only with RLS, minimal exposed sche...
+- **VibeWebhook** `WEBHOOK` — Webhook reliability, inbound and outbound (Stripe, Supabase, other providers)
+- **VibeHarden** `HARDEN` — Pre-launch security hardening: the proactive lock-down pass before going live — not a diff review (that is VibeSecurity)
+- **VibeGoLive** `GOLIVE` — Go-live readiness checklist: the final go/no-go gate before a launch, ticking off every domain and pointing to the right deep skill
+- **VibeRelaunch** `RELAUNCH` — Website migration or redesign without losing traffic or rankings: URL inventory, a 1-to-1 redirect map with 301s, content and metadata parity, a stagi...
+- **VibeHandover** `HANDOVER` — Builds the handover package for a client project: what was delivered, who owns which access (domain, DNS, hosting, repo, analytics, mailbox), a secret...
 
 ### `ai` (9)
 
-- **VibePromptCoach** `COACH` — Pre-flight prompt-herschrijver: zet jouw vage, korte of Nederlandse brief om in een scherpe Engelse prompt, toont hem, en wacht op bevestiging vóór er...
-- **VibePrompt** `PROMPT` — Prompt-engineering review (van bestaande prompts in code)
-- **VibeAgent** `AGENT` — Agent-ontwerp review (Claude Agent SDK of hand-rolled loop)
-- **VibeLLMVeiligheid** `SAFETY` — LLM-veiligheidsreview
-- **VibeEvals** `EVAL` — LLM eval-framework review
-- **VibeRAG** `RAG` — RAG-pipeline review: chunking, Anthropic Contextual Retrieval, hybride dense+BM25-retrieval met reranking, query-rewriting, grounding/citatie-afdwingi...
-- **VibeMCP** `MCP` — Model Context Protocol server-design review: spec-compliance (rev 2025-06-18), strikte tool-schemas + server-side hervalidatie, Streamable HTTP-transp...
-- **VibeAEO** `AEO` — AI-zoekzichtbaarheid in één skill (merge van answer-engine + generative-engine optimalisatie)
-- **VibeKosten** `COST` — Cloud + LLM cost review met unit economics
+- **VibePromptCoach** `COACH` — Pre-flight prompt rewriter: turns a vague, short or non-English brief into a sharp English prompt, shows it, and waits for confirmation before any wor...
+- **VibePrompt** `PROMPT` — Prompt-engineering review of prompts that live in code: role/task/format clarity, examples, structured outputs, cache-friendly ordering, token budget,...
+- **VibeAgent** `AGENT` — Agent design review (Claude Agent SDK or a hand-rolled loop)
+- **VibeLLMSafety** `SAFETY` — LLM safety review: prompt injection, output validation, indirect injection via RAG/web content, rate limits, secret leakage
+- **VibeEvals** `EVAL` — LLM eval framework review: test set, grading rubrics (pairwise beats absolute for subjective quality), judge calibration, regression coverage, cost tr...
+- **VibeRAG** `RAG` — RAG pipeline review: chunking, contextual retrieval, hybrid dense + BM25 retrieval with reranking, query rewriting, enforced grounding and citations, ...
+- **VibeMCP** `MCP` — Model Context Protocol server design review: spec compliance, strict tool schemas with server-side revalidation, Streamable HTTP transport, OAuth 2.1 ...
+- **VibeAEO** `AEO` — AI search visibility in one skill (answer-engine + generative-engine optimisation)
+- **VibeCost** `COST` — Cloud and LLM cost review with unit economics: cost per tenant, request and active user, not just the monthly total
 
 ### `growth` (11)
 
-- **VibePRD** `PRODUCT` — Schrijft een gefocuste product spec / PRD
-- **VibeUX** `UX` — UX heuristische review (Nielsen + Laws of UX + cognitieve belasting)
-- **VibeFormulieren** `FORMS` — Formulieren-ontwerp review
-- **VibeEmail** `EMAIL` — Transactionele email review: SPF/DKIM/DMARC mét alignment, Gmail/Yahoo/Outlook bulk-sender regels (RFC 8058 one-click unsubscribe, spam-rate < 0.3% Po...
-- **VibeSEO** `SEO` — Comprehensive SEO audit met 20 categorieën, ~250 regels, evidence-backed findings, en SEO Health Score 0-100 met letter grade
-- **VibeAEO** `AEO` — AI-zoekzichtbaarheid in één skill (merge van answer-engine + generative-engine optimalisatie)
-- **VibeAnalytics** `ANALYTICS` — Analytics- en measurement-audit die cijfers betrouwbaar maakt: GA4 vs privacy-first (Plausible/Umami/Fathom) vs product analytics (PostHog/Mixpanel), ...
-- **VibeOnboarding** `ONBOARD` — Onboarding / activatie-flow review met benchmarks
-- **VibeLocalSEO** `LOCAL` — Lokale vindbaarheid voor Belgische/Vlaamse bedrijven: Google Business Profile-optimalisatie (primaire categorie als sterkste hefboom), local pack-fact...
-- **VibeSaaS** `SAAS` — SaaS-businessmodel-mechanica in code: plan/entitlement-architectuur (één entitlements-module, plan als data — nooit verspreide if-plan-checks), trials...
-- **VibeRelaunch** `RELAUNCH` — Website-migratie of redesign zonder verkeer- en rankingverlies: URL-inventaris, 1-op-1 redirect-map met 301's, content- en metadata-pariteit, staging-...
+- **VibePRD** `PRODUCT` — Writes a focused product spec / PRD: problem, goal, non-goals, success metric, scope, risks, phasing — short and decisive
+- **VibeUX** `UX` — Heuristic UX review (Nielsen + Laws of UX + cognitive load)
+- **VibeForms** `FORMS` — Form design review: validation timing, error placement, autocomplete/inputmode/enterkeyhint, client + server schema validation, conditional fields, dr...
+- **VibeEmail** `EMAIL` — Transactional email review: SPF/DKIM/DMARC with alignment, Gmail/Yahoo/Outlook bulk-sender rules (RFC 8058 one-click unsubscribe, spam rate under 0.3%...
+- **VibeSEO** `SEO` — Comprehensive SEO audit: 20 categories, ~250 rules, evidence-backed findings and an SEO Health Score (0-100 with letter grade)
+- **VibeAEO** `AEO` — AI search visibility in one skill (answer-engine + generative-engine optimisation)
+- **VibeAnalytics** `ANALYTICS` — Analytics and measurement audit that makes the numbers trustworthy: GA4 vs privacy-first tools (Plausible, Umami, Fathom) vs product analytics (PostHo...
+- **VibeOnboarding** `ONBOARD` — Onboarding and activation review with benchmarks
+- **VibeLocalSEO** `LOCAL` — Local findability for businesses with a physical location or service area, in any market: Google Business Profile optimisation (the primary category i...
+- **VibeSaaS** `SAAS` — SaaS business-model mechanics in code: plan/entitlement architecture (one entitlements module, plans as data — never scattered if-plan checks), trials...
+- **VibeRelaunch** `RELAUNCH` — Website migration or redesign without losing traffic or rankings: URL inventory, a 1-to-1 redirect map with 301s, content and metadata parity, a stagi...
 
 ### `content` (13)
 
-- **VibeDocs** `DOCS` — Schrijft developer-documentatie voor de gewijzigde code: README, function/component/route-referentie (éénregel-doel, args, return, voorbeeld, valkuil)...
-- **VibePromptCoach** `COACH` — Pre-flight prompt-herschrijver: zet jouw vage, korte of Nederlandse brief om in een scherpe Engelse prompt, toont hem, en wacht op bevestiging vóór er...
-- **VibeShip** `SHIP` — Van afgewerkt werk naar geshipte + aangekondigde change (samenvoeging van de vroegere VibeGithub + VibeChangelog)
-- **VibeOntwerp** `DESIGN` — Pure visuele polish-pass — esthetiek, niet functie of toegankelijkheid
-- **VibeA11y** `A11Y` — Toegankelijkheidsaudit volgens WCAG 2.2 AA
-- **VibeTekst** `COPY` — UI microcopy-review: buttons, foutmeldingen, lege staten, CTA's, bevestigingen — plain language, actie-gericht, consistente stem, lokalisatie-klaar
-- **VibeStijl** `STYLE` — Design-direction generator: jij beschrijft je website-type en brand-vibe (modern, luxueus, speels, brutalist, corporate, artisan, dark-tech, wellness,...
-- **VibeSEO** `SEO` — Comprehensive SEO audit met 20 categorieën, ~250 regels, evidence-backed findings, en SEO Health Score 0-100 met letter grade
-- **VibeAEO** `AEO` — AI-zoekzichtbaarheid in één skill (merge van answer-engine + generative-engine optimalisatie)
-- **VibeI18n** `I18N` — Internationalisatie review: locale-strategie, vertaalsleutels, ICU plurals via CLDR, de volledige Intl API-surface, getal/datum/valuta-formatting, NL/...
-- **VibeLocalSEO** `LOCAL` — Lokale vindbaarheid voor Belgische/Vlaamse bedrijven: Google Business Profile-optimalisatie (primaire categorie als sterkste hefboom), local pack-fact...
-- **VibeRelaunch** `RELAUNCH` — Website-migratie of redesign zonder verkeer- en rankingverlies: URL-inventaris, 1-op-1 redirect-map met 301's, content- en metadata-pariteit, staging-...
-- **VibeOplevering** `HANDOVER` — Bouwt het opleverpakket voor een klantproject: wat er geleverd is, wie welke toegang bezit (domein, DNS, hosting, repo, analytics, mailbox), een secre...
+- **VibeDocs** `DOCS` — Writes developer documentation for the changed code: README, function/component/route reference (one-line purpose, args, return, example, pitfall), pl...
+- **VibePromptCoach** `COACH` — Pre-flight prompt rewriter: turns a vague, short or non-English brief into a sharp English prompt, shows it, and waits for confirmation before any wor...
+- **VibeShip** `SHIP` — From finished work to a shipped and announced change
+- **VibeDesign** `DESIGN` — Pure visual polish pass — aesthetics, not function or accessibility
+- **VibeA11y** `A11Y` — Accessibility audit against WCAG 2.2 AA: semantic HTML, ARIA only where needed, focus order, label coverage, SPA route changes
+- **VibeCopy** `COPY` — UI microcopy review: buttons, error messages, empty states, CTAs, confirmations — plain language, action-oriented, consistent voice, ready for localis...
+- **VibeStyle** `STYLE` — Design-direction generator: describe the website type and brand vibe (modern, luxurious, playful, brutalist, corporate, artisan, dark-tech, wellness, ...
+- **VibeSEO** `SEO` — Comprehensive SEO audit: 20 categories, ~250 rules, evidence-backed findings and an SEO Health Score (0-100 with letter grade)
+- **VibeAEO** `AEO` — AI search visibility in one skill (answer-engine + generative-engine optimisation)
+- **VibeI18n** `I18N` — Internationalisation review: locale strategy, translation keys, ICU plurals via CLDR, the full Intl API surface, number/date/currency formatting, regi...
+- **VibeLocalSEO** `LOCAL` — Local findability for businesses with a physical location or service area, in any market: Google Business Profile optimisation (the primary category i...
+- **VibeRelaunch** `RELAUNCH` — Website migration or redesign without losing traffic or rankings: URL inventory, a 1-to-1 redirect map with 301s, content and metadata parity, a stagi...
+- **VibeHandover** `HANDOVER` — Builds the handover package for a client project: what was delivered, who owns which access (domain, DNS, hosting, repo, analytics, mailbox), a secret...
 
 ### `quality` (36)
 
-- **VibeUltraguard** `ULTRA` — De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/...
-- **VibeReview** `REVIEW` — Onafhankelijke second-opinion reviewer met verse ogen op de diff
-- **VibeCraft** `CRAFT` — Code-craft review van de diff: gedrags-behoudende kwaliteit in één pass — naming, vereenvoudiging (YAGNI, Rule of Three) en TypeScript-veiligheid (any...
-- **VibePrestatie** `PERF` — Performance review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking, missende paginatie
-- **VibeTesten** `TESTING` — Schrijft of fixt tests met golden path + boundary + error + onverwachte input
-- **VibeDocs** `DOCS` — Schrijft developer-documentatie voor de gewijzigde code: README, function/component/route-referentie (éénregel-doel, args, return, voorbeeld, valkuil)...
-- **VibeArchitect** `PLAN` — Plant de implementatie voordat er code wordt geschreven
-- **VibeShip** `SHIP` — Van afgewerkt werk naar geshipte + aangekondigde change (samenvoeging van de vroegere VibeGithub + VibeChangelog)
-- **VibeDebug** `DEBUG` — Behandelt bugs als incidenten: reproduceren, hypothese-ledger, geautomatiseerde git bisect, Five Whys — geen fix tot de diagnose op papier staat
-- **VibeRefactor** `REFACTOR` — Begrensde gedrags-behouden refactor met safety nets: pinning tests eerst, het net bewijzen met een opzettelijke breuk, kleine stappen, LSP/codemod voo...
-- **VibePostmortem** `POSTMORTEM` — Blameless postmortem na een opgelost incident: UTC-tijdlijn, impact in cijfers (users + revenue + duur + SLO-burn), root cause als systeemfout, action...
-- **VibeUI** `FRONTEND` — Senior product-engineer review van UI-wijzigingen
-- **VibeOntwerp** `DESIGN` — Pure visuele polish-pass — esthetiek, niet functie of toegankelijkheid
-- **VibeA11y** `A11Y` — Toegankelijkheidsaudit volgens WCAG 2.2 AA
-- **VibeUX** `UX` — UX heuristische review (Nielsen + Laws of UX + cognitieve belasting)
-- **VibeTekst** `COPY` — UI microcopy-review: buttons, foutmeldingen, lege staten, CTA's, bevestigingen — plain language, actie-gericht, consistente stem, lokalisatie-klaar
-- **VibeFormulieren** `FORMS` — Formulieren-ontwerp review
-- **VibeAnimatie** `MOTION` — Animatie-review
-- **VibeMobiel** `MOBILE` — Mobile / touch-specifieke review
-- **VibeTokens** `TOKENS` — Design-token architectuur-audit: primitive → semantic → component tiers, W3C DTCG-format, Tailwind v4 @theme vs v3 config, dark mode via token-remap (...
-- **VibeData** `DATA` — Data-fetching en server-state review voor React apps: TanStack Query/SWR vs client state, optimistic mutations met rollback, staleTime/gcTime, races, ...
-- **VibeAPI** `API` — API-contract review in fasen: inventariseer gewijzigde endpoints via git diff, check tegen OpenAPI, detecteer breaking changes, dan design-lenzen (RFC...
-- **VibeSchema** `SCHEMA` — Database-migratie veiligheid voor Postgres én MySQL/InnoDB
-- **VibePrompt** `PROMPT` — Prompt-engineering review (van bestaande prompts in code)
-- **VibeLLMVeiligheid** `SAFETY` — LLM-veiligheidsreview
-- **VibeEvals** `EVAL` — LLM eval-framework review
-- **VibeRAG** `RAG` — RAG-pipeline review: chunking, Anthropic Contextual Retrieval, hybride dense+BM25-retrieval met reranking, query-rewriting, grounding/citatie-afdwingi...
-- **VibeSEO** `SEO` — Comprehensive SEO audit met 20 categorieën, ~250 regels, evidence-backed findings, en SEO Health Score 0-100 met letter grade
-- **VibeAnalytics** `ANALYTICS` — Analytics- en measurement-audit die cijfers betrouwbaar maakt: GA4 vs privacy-first (Plausible/Umami/Fathom) vs product analytics (PostHog/Mixpanel), ...
-- **VibeI18n** `I18N` — Internationalisatie review: locale-strategie, vertaalsleutels, ICU plurals via CLDR, de volledige Intl API-surface, getal/datum/valuta-formatting, NL/...
-- **VibeDeploy** `DEPLOY` — Pre-deploy checklist
-- **VibeFlags** `FLAGS` — Feature-flag hygiene om flag-debt te voorkomen
-- **VibeKosten** `COST` — Cloud + LLM cost review met unit economics
-- **VibeResponsive** `RESPONSIVE` — Responsive/adaptieve layout-audit van 320px tot ultrawide
-- **VibeNext** `NEXT` — Next.js App Router-review: elke server action als publiek endpoint (eigen auth + ownership + schema-validatie), client/server-grens en secret-lekken, ...
-- **VibeFacturatie** `INVOICE` — Facturatie-logica in code getoetst aan Belgische/EU-regels: onderbroken-vrije nummering, onwijzigbaarheid na verzending (creditnota i.p.v
+- **VibeUltraguard** `ULTRA` — The deepest review prompt: 7 parallel lenses (bugs, security, conventions, git history, performance, types, tests) with confidence scoring (0/25/50/75...
+- **VibeReview** `REVIEW` — Independent second-opinion reviewer with fresh eyes on the diff
+- **VibeCraft** `CRAFT` — Code-craft review of the diff: behaviour-preserving quality in one pass — naming, simplification (YAGNI, Rule of Three) and TypeScript safety (any/as ...
+- **VibePerformance** `PERF` — Performance review focused on real costs — N+1 queries, allocations in hot paths, bundle weight, main-thread blocking, missing pagination
+- **VibeTesting** `TESTING` — Writes or fixes tests covering the golden path, boundaries, errors and unexpected input
+- **VibeDocs** `DOCS` — Writes developer documentation for the changed code: README, function/component/route reference (one-line purpose, args, return, example, pitfall), pl...
+- **VibeArchitect** `PLAN` — Plans the implementation before any code is written: files to touch, order of changes, riskiest assumption, rollback path
+- **VibeShip** `SHIP` — From finished work to a shipped and announced change
+- **VibeDebug** `DEBUG` — Treats bugs as incidents: reproduce, hypothesis ledger, automated git bisect, Five Whys — no fix until the diagnosis is written down
+- **VibeRefactor** `REFACTOR` — Bounded, behaviour-preserving refactor with safety nets: pinning tests first, proving the net with a deliberate break, small steps, LSP/codemods for m...
+- **VibePostmortem** `POSTMORTEM` — Blameless postmortem after a resolved incident: UTC timeline, impact in numbers (users, revenue, duration, SLO burn), root cause as a system failure, ...
+- **VibeUI** `FRONTEND` — Senior product-engineer review of UI changes: keyboard, focus, contrast, states, real affordances — function over restyling; layout across widths goes...
+- **VibeDesign** `DESIGN` — Pure visual polish pass — aesthetics, not function or accessibility
+- **VibeA11y** `A11Y` — Accessibility audit against WCAG 2.2 AA: semantic HTML, ARIA only where needed, focus order, label coverage, SPA route changes
+- **VibeUX** `UX` — Heuristic UX review (Nielsen + Laws of UX + cognitive load)
+- **VibeCopy** `COPY` — UI microcopy review: buttons, error messages, empty states, CTAs, confirmations — plain language, action-oriented, consistent voice, ready for localis...
+- **VibeForms** `FORMS` — Form design review: validation timing, error placement, autocomplete/inputmode/enterkeyhint, client + server schema validation, conditional fields, dr...
+- **VibeMotion** `MOTION` — Animation review: purposeful motion, duration, easing curves, prefers-reduced-motion, GPU-friendly properties
+- **VibeMobile** `MOBILE` — Mobile/touch review: tap targets, the virtual keyboard (visualViewport), safe areas, gesture conflicts, dvh/svh, performance on slow networks, service...
+- **VibeTokens** `TOKENS` — Design-token architecture audit: primitive → semantic → component tiers, W3C DTCG format, Tailwind v4 @theme vs v3 config, dark mode via token remappi...
+- **VibeData** `DATA` — Data-fetching and server-state review for React apps: TanStack Query/SWR vs client state, optimistic mutations with rollback, staleTime/gcTime, races,...
+- **VibeAPI** `API` — Phased API contract review: inventory changed endpoints via git diff, check against OpenAPI, detect breaking changes, then design lenses (RFC 9457 err...
+- **VibeSchema** `SCHEMA` — Database migration safety for Postgres and MySQL/InnoDB: expand/contract for every breaking change, a lock_timeout preamble, CONCURRENTLY indexes, NOT...
+- **VibePrompt** `PROMPT` — Prompt-engineering review of prompts that live in code: role/task/format clarity, examples, structured outputs, cache-friendly ordering, token budget,...
+- **VibeLLMSafety** `SAFETY` — LLM safety review: prompt injection, output validation, indirect injection via RAG/web content, rate limits, secret leakage
+- **VibeEvals** `EVAL` — LLM eval framework review: test set, grading rubrics (pairwise beats absolute for subjective quality), judge calibration, regression coverage, cost tr...
+- **VibeRAG** `RAG` — RAG pipeline review: chunking, contextual retrieval, hybrid dense + BM25 retrieval with reranking, query rewriting, enforced grounding and citations, ...
+- **VibeSEO** `SEO` — Comprehensive SEO audit: 20 categories, ~250 rules, evidence-backed findings and an SEO Health Score (0-100 with letter grade)
+- **VibeAnalytics** `ANALYTICS` — Analytics and measurement audit that makes the numbers trustworthy: GA4 vs privacy-first tools (Plausible, Umami, Fathom) vs product analytics (PostHo...
+- **VibeI18n** `I18N` — Internationalisation review: locale strategy, translation keys, ICU plurals via CLDR, the full Intl API surface, number/date/currency formatting, regi...
+- **VibeDeploy** `DEPLOY` — Pre-deploy checklist: tests, migrations, env vars, feature flags, health checks, rollback plan, post-deploy watch
+- **VibeFlags** `FLAGS` — Feature-flag hygiene against flag debt: types separated by lifecycle (release, experiment, ops/kill switch, permission), naming as <type>_<area>_<verb...
+- **VibeCost** `COST` — Cloud and LLM cost review with unit economics: cost per tenant, request and active user, not just the monthly total
+- **VibeResponsive** `RESPONSIVE` — Responsive layout audit from 320px to ultrawide: a systematic overflow hunt (the 100vw bug, min-content traps, fixed widths), content-driven breakpoin...
+- **VibeNext** `NEXT` — Next.js App Router review: every server action treated as a public endpoint (its own auth, ownership check and schema validation), the client/server b...
+- **VibeInvoicing** `INVOICE` — Invoicing logic in code, checked against the rules that hold everywhere and the ones that differ per country: gap-free numbering, immutability after s...
 
 ### `workflow` (17)
 
-- **VibeUltraguard** `ULTRA` — De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/...
-- **VibeCraft** `CRAFT` — Code-craft review van de diff: gedrags-behoudende kwaliteit in één pass — naming, vereenvoudiging (YAGNI, Rule of Three) en TypeScript-veiligheid (any...
-- **VibeTesten** `TESTING` — Schrijft of fixt tests met golden path + boundary + error + onverwachte input
-- **VibeDocs** `DOCS` — Schrijft developer-documentatie voor de gewijzigde code: README, function/component/route-referentie (éénregel-doel, args, return, voorbeeld, valkuil)...
-- **VibePromptCoach** `COACH` — Pre-flight prompt-herschrijver: zet jouw vage, korte of Nederlandse brief om in een scherpe Engelse prompt, toont hem, en wacht op bevestiging vóór er...
-- **VibeArchitect** `PLAN` — Plant de implementatie voordat er code wordt geschreven
-- **VibeShip** `SHIP` — Van afgewerkt werk naar geshipte + aangekondigde change (samenvoeging van de vroegere VibeGithub + VibeChangelog)
-- **VibeDebug** `DEBUG` — Behandelt bugs als incidenten: reproduceren, hypothese-ledger, geautomatiseerde git bisect, Five Whys — geen fix tot de diagnose op papier staat
-- **VibeRefactor** `REFACTOR` — Begrensde gedrags-behouden refactor met safety nets: pinning tests eerst, het net bewijzen met een opzettelijke breuk, kleine stappen, LSP/codemod voo...
-- **VibePRD** `PRODUCT` — Schrijft een gefocuste product spec / PRD
-- **VibePostmortem** `POSTMORTEM` — Blameless postmortem na een opgelost incident: UTC-tijdlijn, impact in cijfers (users + revenue + duur + SLO-burn), root cause als systeemfout, action...
-- **VibeQueue** `QUEUE` — Background-jobs / queue review: BullMQ/Sidekiq/SQS/Cloud Tasks
-- **VibeDeploy** `DEPLOY` — Pre-deploy checklist
-- **VibeIncident** `INCIDENT` — Live incident response playbook van page tot resolution
-- **VibeFlags** `FLAGS` — Feature-flag hygiene om flag-debt te voorkomen
-- **VibeGoLive** `GOLIVE` — Go-live readiness-checklist: de finale go/no-go-poort vóór een launch die elk deeldomein afvinkt en doorverwijst naar de juiste diepe skill
-- **VibeOplevering** `HANDOVER` — Bouwt het opleverpakket voor een klantproject: wat er geleverd is, wie welke toegang bezit (domein, DNS, hosting, repo, analytics, mailbox), een secre...
+- **VibeUltraguard** `ULTRA` — The deepest review prompt: 7 parallel lenses (bugs, security, conventions, git history, performance, types, tests) with confidence scoring (0/25/50/75...
+- **VibeCraft** `CRAFT` — Code-craft review of the diff: behaviour-preserving quality in one pass — naming, simplification (YAGNI, Rule of Three) and TypeScript safety (any/as ...
+- **VibeTesting** `TESTING` — Writes or fixes tests covering the golden path, boundaries, errors and unexpected input
+- **VibeDocs** `DOCS` — Writes developer documentation for the changed code: README, function/component/route reference (one-line purpose, args, return, example, pitfall), pl...
+- **VibePromptCoach** `COACH` — Pre-flight prompt rewriter: turns a vague, short or non-English brief into a sharp English prompt, shows it, and waits for confirmation before any wor...
+- **VibeArchitect** `PLAN` — Plans the implementation before any code is written: files to touch, order of changes, riskiest assumption, rollback path
+- **VibeShip** `SHIP` — From finished work to a shipped and announced change
+- **VibeDebug** `DEBUG` — Treats bugs as incidents: reproduce, hypothesis ledger, automated git bisect, Five Whys — no fix until the diagnosis is written down
+- **VibeRefactor** `REFACTOR` — Bounded, behaviour-preserving refactor with safety nets: pinning tests first, proving the net with a deliberate break, small steps, LSP/codemods for m...
+- **VibePRD** `PRODUCT` — Writes a focused product spec / PRD: problem, goal, non-goals, success metric, scope, risks, phasing — short and decisive
+- **VibePostmortem** `POSTMORTEM` — Blameless postmortem after a resolved incident: UTC timeline, impact in numbers (users, revenue, duration, SLO burn), root cause as a system failure, ...
+- **VibeQueue** `QUEUE` — Background job/queue review (BullMQ, Sidekiq, SQS, Cloud Tasks): idempotency keyed on business IDs, retry with backoff and jitter, DLQ + replay, visib...
+- **VibeDeploy** `DEPLOY` — Pre-deploy checklist: tests, migrations, env vars, feature flags, health checks, rollback plan, post-deploy watch
+- **VibeIncident** `INCIDENT` — Live incident response from page to resolution: severity rubric (SEV1-4 with clear escalation); roles within 5 minutes (an Incident Commander who deci...
+- **VibeFlags** `FLAGS` — Feature-flag hygiene against flag debt: types separated by lifecycle (release, experiment, ops/kill switch, permission), naming as <type>_<area>_<verb...
+- **VibeGoLive** `GOLIVE` — Go-live readiness checklist: the final go/no-go gate before a launch, ticking off every domain and pointing to the right deep skill
+- **VibeHandover** `HANDOVER` — Builds the handover package for a client project: what was delivered, who owns which access (domain, DNS, hosting, repo, analytics, mailbox), a secret...
 
-## Alle skills (alfabetisch)
+## All skills (alphabetical)
 
-| Skill | Badge | Categorie | Tags |
+| Skill | Badge | Category | Tags |
 |---|---|---|---|
 | VibeA11y | A11Y | Frontend | `frontend` `quality` `content` |
-| VibeAEO | AEO | Groei | `content` `growth` `ai` |
+| VibeAEO | AEO | Growth | `content` `growth` `ai` |
 | VibeAgent | AGENT | AI | `ai` `security` |
-| VibeAnalytics | ANALYTICS | Groei | `growth` `devops` `quality` |
-| VibeAnimatie | MOTION | Frontend | `frontend` `quality` |
+| VibeAnalytics | ANALYTICS | Growth | `growth` `devops` `quality` |
 | VibeAPI | API | Backend | `backend` `quality` |
 | VibeArchitect | PLAN | Workflow | `app` `workflow` `devops` `quality` |
 | VibeAuth | AUTH | Backend | `security` `backend` |
-| VibeBetaling | PAYMENT | Backend | `backend` `security` |
-| VibeBeveiliging | SECURITY | Kwaliteit | `security` `backend` `database` |
 | VibeCache | CACHE | Backend | `backend` `database` |
+| VibeCopy | COPY | Frontend | `content` `frontend` `quality` |
 | VibeCorporate | CORP | Frontend | `frontend` |
-| VibeCraft | CRAFT | Kwaliteit | `quality` `frontend` `workflow` |
+| VibeCost | COST | DevOps | `devops` `ai` `quality` |
+| VibeCraft | CRAFT | Quality | `quality` `frontend` `workflow` |
 | VibeDarkTech | DARK | Frontend | `frontend` |
 | VibeData | DATA | Frontend | `frontend` `quality` |
 | VibeDebug | DEBUG | Workflow | `testing` `workflow` `quality` |
 | VibeDeploy | DEPLOY | DevOps | `devops` `workflow` `quality` |
-| VibeDocs | DOCS | Kwaliteit | `content` `quality` `workflow` |
+| VibeDesign | DESIGN | Frontend | `frontend` `quality` `content` |
+| VibeDocs | DOCS | Quality | `content` `quality` `workflow` |
 | VibeEmail | EMAIL | Backend | `backend` `growth` |
 | VibeEvals | EVAL | AI | `ai` `testing` `quality` |
-| VibeFacturatie | INVOICE | Backend | `backend` `app` `quality` |
 | VibeFlags | FLAGS | DevOps | `devops` `workflow` `quality` |
-| VibeFormulieren | FORMS | Frontend | `frontend` `growth` `quality` |
+| VibeForms | FORMS | Frontend | `frontend` `growth` `quality` |
 | VibeGDPR | GDPR | Backend | `security` `backend` `app` |
 | VibeGoLive | GOLIVE | DevOps | `app` `devops` `security` `workflow` |
+| VibeHandover | HANDOVER | Workflow | `workflow` `content` `devops` |
 | VibeHarden | HARDEN | Backend | `security` `devops` `backend` |
-| VibeI18n | I18N | Groei | `frontend` `content` `quality` |
+| VibeI18n | I18N | Growth | `frontend` `content` `quality` |
 | VibeIncident | INCIDENT | DevOps | `devops` `workflow` |
-| VibeKosten | COST | DevOps | `devops` `ai` `quality` |
-| VibeLLMVeiligheid | SAFETY | AI | `ai` `security` `quality` |
-| VibeLocalSEO | LOCAL | Groei | `growth` `content` |
+| VibeInvoicing | INVOICE | Backend | `backend` `app` `quality` |
+| VibeLLMSafety | SAFETY | AI | `ai` `security` `quality` |
+| VibeLocalSEO | LOCAL | Growth | `growth` `content` |
 | VibeMCP | MCP | AI | `ai` `backend` `security` |
-| VibeMobiel | MOBILE | Frontend | `frontend` `quality` |
+| VibeMobile | MOBILE | Frontend | `frontend` `quality` |
 | VibeModern | MODERN | Frontend | `frontend` |
+| VibeMotion | MOTION | Frontend | `frontend` `quality` |
 | VibeMultiTenant | TENANT | Backend | `security` `database` `backend` `app` |
 | VibeNext | NEXT | Backend | `frontend` `backend` `security` `quality` |
 | VibeObservability | OBSERVE | DevOps | `devops` `backend` |
-| VibeOnboarding | ONBOARD | Groei | `growth` `app` `frontend` |
-| VibeOntwerp | DESIGN | Frontend | `frontend` `quality` `content` |
-| VibeOplevering | HANDOVER | Workflow | `workflow` `content` `devops` |
+| VibeOnboarding | ONBOARD | Growth | `growth` `app` `frontend` |
+| VibePayments | PAYMENT | Backend | `backend` `security` |
+| VibePerformance | PERF | Quality | `quality` `frontend` `database` `devops` |
 | VibePostmortem | POSTMORTEM | Workflow | `workflow` `devops` `quality` |
 | VibePRD | PRODUCT | Workflow | `workflow` `app` `growth` |
-| VibePrestatie | PERF | Kwaliteit | `quality` `frontend` `database` `devops` |
 | VibePrompt | PROMPT | AI | `ai` `quality` |
 | VibePromptCoach | COACH | Workflow | `ai` `workflow` `content` |
 | VibeQueue | QUEUE | Backend | `backend` `workflow` |
 | VibeRAG | RAG | AI | `ai` `backend` `quality` |
 | VibeRealtime | REALTIME | Backend | `backend` `frontend` |
 | VibeRefactor | REFACTOR | Workflow | `quality` `workflow` `testing` |
-| VibeRelaunch | RELAUNCH | Groei | `growth` `content` `devops` |
+| VibeRelaunch | RELAUNCH | Growth | `growth` `content` `devops` |
 | VibeResponsive | RESPONSIVE | Frontend | `frontend` `quality` |
-| VibeReview | REVIEW | Kwaliteit | `quality` `testing` `backend` |
+| VibeReview | REVIEW | Quality | `quality` `testing` `backend` |
 | VibeSaaS | SAAS | Backend | `backend` `app` `growth` |
 | VibeSchema | SCHEMA | Backend | `database` `quality` |
-| VibeSEO | SEO | Groei | `content` `growth` `quality` |
+| VibeSecurity | SECURITY | Quality | `security` `backend` `database` |
+| VibeSEO | SEO | Growth | `content` `growth` `quality` |
 | VibeShip | SHIP | Workflow | `workflow` `devops` `content` `quality` |
-| VibeStijl | STYLE | Frontend | `frontend` `content` |
+| VibeStyle | STYLE | Frontend | `frontend` `content` |
 | VibeSupabase | SUPABASE | Backend | `backend` `database` `security` `devops` |
-| VibeTekst | COPY | Frontend | `content` `frontend` `quality` |
-| VibeTenantTest | ISO-TEST | Kwaliteit | `security` `testing` `database` `backend` |
-| VibeTesten | TESTING | Kwaliteit | `testing` `frontend` `quality` `workflow` |
+| VibeTenantTest | ISO-TEST | Quality | `security` `testing` `database` `backend` |
+| VibeTesting | TESTING | Quality | `testing` `frontend` `quality` `workflow` |
 | VibeTokens | TOKENS | Frontend | `frontend` `quality` |
 | VibeUI | FRONTEND | Frontend | `frontend` `quality` `testing` |
-| VibeUltraguard | ULTRA | Kwaliteit | `quality` `security` `testing` `workflow` |
+| VibeUltraguard | ULTRA | Quality | `quality` `security` `testing` `workflow` |
 | VibeUpload | UPLOAD | Backend | `security` `backend` |
 | VibeUX | UX | Frontend | `frontend` `growth` `quality` |
 | VibeWebhook | WEBHOOK | Backend | `backend` `security` `devops` |
 
 ---
-_Gegenereerd uit `src/lib/skills.ts` (SKILLS_VERSION 15)._
+_Generated from `src/lib/skills.ts` (SKILLS_VERSION 16)._

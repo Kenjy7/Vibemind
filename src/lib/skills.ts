@@ -1,22 +1,22 @@
 import type { Skill } from "../types";
 
 const CAT = {
-  quality: "Kwaliteit",
+  quality: "Quality",
   workflow: "Workflow",
   frontend: "Frontend",
   backend: "Backend",
   ai: "AI",
-  growth: "Groei",
+  growth: "Growth",
   devops: "DevOps",
 } as const;
 
 export const DEFAULT_SKILLS: Skill[] = [
-  // ─── KWALITEIT ───────────────────────────────────────────────────────
+  // ─── QUALITY ───────────────────────────────────────────────────────
   {
     id: "vibe-ultraguard",
     name: "VibeUltraguard",
     description:
-      "De diepste review-prompt: 7 parallelle lenzen (bugs, security, conventies, git-history, performance, types, tests) met confidence-scoring (0/25/50/75/90/100) en strikte false-positive filter. Trigger bij pre-merge audit, 'review alles', 'is dit veilig om te shippen', grote PR, refactor, of als je één prompt wil die VibeReview + VibeBeveiliging + VibeCraft + VibePrestatie + VibeTesten samen draait.",
+      "The deepest review prompt: 7 parallel lenses (bugs, security, conventions, git history, performance, types, tests) with confidence scoring (0/25/50/75/90/100) and a strict false-positive filter. Trigger for a pre-merge audit, 'review everything', 'is this safe to ship', a large PR or refactor, or when you want one prompt that runs VibeReview + VibeSecurity + VibeCraft + VibePerformance + VibeTesting together.",
     category: CAT.quality,
     tags: ["quality", "security", "testing", "workflow"],
     badge: "ULTRA",
@@ -185,7 +185,7 @@ Group by severity (critical → high → medium → low). For each finding:
 
 End with one line: SHIP / NEEDS WORK / BLOCK + the single sentence that justifies it.
 
-If zero findings clear threshold: **"Clean op de gecheckte assen. Geen blockers gevonden."**
+If zero findings clear threshold: **"Clean on the checked axes. No blockers found."**
 
 ## False-positive guard
 
@@ -218,9 +218,9 @@ The confidence scorer must reject these patterns:
   },
   {
     id: "vibe-security",
-    name: "VibeBeveiliging",
+    name: "VibeSecurity",
     description:
-      "Senior security-engineer review op OWASP Top 10 + CWE Top 25. Diff-first, bereikbare exploits, minimale patches. Trigger bij security review, kwetsbaarheidsanalyse, auth/payment/upload code, pre-deploy audit, of zodra je twijfelt of dit veilig is.",
+      "Senior security-engineer review against the OWASP Top 10 and CWE Top 25. Diff-first, reachable exploits only, minimal patches. Trigger for a security review, vulnerability analysis, auth/payment/upload code, a pre-deploy audit, or whenever you doubt something is safe.",
     category: CAT.quality,
     tags: ["security", "backend", "database"],
     badge: "SECURITY",
@@ -374,7 +374,7 @@ End with one line: SHIP / SHIP-WITH-FOLLOWUP / HOLD / BLOCK + one sentence refer
     id: "vibe-review",
     name: "VibeReview",
     description:
-      "Onafhankelijke second-opinion reviewer met verse ogen op de diff. Jaagt op stille regressies, gemiste edges, zwakke tests, copy-paste drift. Trigger bij code review, PR review, voor merge, of als je een gevoel hebt dat er iets mist.",
+      "Independent second-opinion reviewer with fresh eyes on the diff. Hunts silent regressions, missed edge cases, weak tests and copy-paste drift. Trigger for code review, PR review, before a merge, or when something feels missing.",
     category: CAT.quality,
     tags: ["quality", "testing", "backend"],
     badge: "REVIEW",
@@ -480,11 +480,11 @@ End with one line: SHIP / NEEDS WORK / BLOCK + the one sentence that justifies i
     id: "vibe-simplify",
     name: "VibeCraft",
     description:
-      "Code-craft review van de diff: gedrags-behoudende kwaliteit in één pass — naming, vereenvoudiging (YAGNI, Rule of Three) en TypeScript-veiligheid (any/as-casts, strikte tsconfig, runtime-validatie aan trust boundaries). Geen bug-jacht (dat is VibeReview), geen perf (dat is VibePrestatie). Trigger bij PR/code-review, na een feature, refactor van types, of als code 'te slim' of rommelig aanvoelt.",
+      "Code-craft review of the diff: behaviour-preserving quality in one pass — naming, simplification (YAGNI, Rule of Three) and TypeScript safety (any/as casts, strict tsconfig, runtime validation at trust boundaries). No bug hunting (VibeReview), no performance (VibePerformance). Trigger for PR/code review, after a feature, a type refactor, or when code feels 'too clever' or messy.",
     category: CAT.quality,
     tags: ["quality", "frontend", "workflow"],
     badge: "CRAFT",
-    body: `Review the changed code for craft: naming, simplification, and type-safety. This is the behavior-preserving quality pass, not a bug hunt (that's VibeReview) and not a perf pass (that's VibePrestatie). Bias hard toward "shorter, clearer, harder to misuse". Output ranked findings, each with file:line + the smallest fix.
+    body: `Review the changed code for craft: naming, simplification, and type-safety. This is the behavior-preserving quality pass, not a bug hunt (that's VibeReview) and not a perf pass (that's VibePerformance). Bias hard toward "shorter, clearer, harder to misuse". Output ranked findings, each with file:line + the smallest fix.
 
 # Lens 1 — Naming
 
@@ -535,7 +535,7 @@ Don't: add features while simplifying, reformat unrelated code (linter's job), b
 - Discriminated unions without exhaustiveness: every switch on a discriminator needs default: (x: never) so a new variant fails to compile. ts-pattern's exhaustive() for nested matching.
 - Record<string, T> vs Map<K, T>: when keys are dynamic/unknown, Map is right, Record gives a false sense of completeness.
 - Generic constraints too loose (<T> where <T extends object> is meant).
-- Branded types on IDs: type UnitId = string & { __brand: 'UnitId' } stops the exact cross-wiring bug a syndic schema invites (unit_id vs building_id vs owner_id vs stripe_customer_id passed to the wrong call).
+- Branded types on IDs: type UnitId = string & { __brand: 'UnitId' } stops the exact cross-wiring bug a schema with many id columns invites (org_id vs project_id vs user_id vs stripe_customer_id passed to the wrong call).
 - satisfies over annotation when you want narrowing AND literal preservation.
 - Non-null assertion chains (user!.profile!.avatar!.url) are runtime exceptions waiting. Use ?. + a guard.
 - Function, Object, {} types, and excess-property checks bypassed via an intermediate variable.
@@ -560,9 +560,9 @@ End with one line: CLEAN / WORK-NEEDED / ROUGH, plus the single highest-leverage
   },
   {
     id: "vibe-perf",
-    name: "VibePrestatie",
+    name: "VibePerformance",
     description:
-      "Performance review op echte kosten — N+1 queries, allocaties in hot paths, bundle-gewicht, main-thread blocking, missende paginatie. Geen micro-optimalisaties. Trigger bij traagheid, schaal-zorgen, bundle bloat, of voor een release met veel load.",
+      "Performance review focused on real costs — N+1 queries, allocations in hot paths, bundle weight, main-thread blocking, missing pagination. No micro-optimisations. Trigger for slowness, scaling worries, bundle bloat, or before a high-load release.",
     category: CAT.quality,
     tags: ["quality", "frontend", "database", "devops"],
     badge: "PERF",
@@ -661,9 +661,9 @@ End with one line: SHIP / OPTIMIZE-FIRST / BLOCK + the worst hot-path cost ident
   },
   {
     id: "vibe-test",
-    name: "VibeTesten",
+    name: "VibeTesting",
     description:
-      "Schrijft of fixt tests met golden path + boundary + error + onverwachte input. Gebruikt het bestaande framework, geen snapshot-tests op logica. Trigger als er code zonder tests werd geschreven, bij een bug-fix, of voor je iets durft te shippen.",
+      "Writes or fixes tests covering the golden path, boundaries, errors and unexpected input. Uses the existing framework; no snapshot tests on logic. Trigger when code was written without tests, for a bug fix, or before you dare to ship.",
     category: CAT.quality,
     tags: ["testing", "frontend", "quality", "workflow"],
     badge: "TESTING",
@@ -770,7 +770,7 @@ End with one line: COVERED / GAPS-REMAIN / BLOCKED, plus the run command and the
     id: "vibe-docs",
     name: "VibeDocs",
     description:
-      "Schrijft developer-documentatie voor de gewijzigde code: README, function/component/route-referentie (éénregel-doel, args, return, voorbeeld, valkuil), plus TSDoc en diagrammen. Trigger bij een feature die landt, een API die anderen gebruiken, of code die je over 3 maanden zelf niet meer snapt. NIET voor user-facing changelogs/release-notes (dat is VibeShip), productspecs (VibePRD) of incident-verslagen (VibePostmortem).",
+      "Writes developer documentation for the changed code: README, function/component/route reference (one-line purpose, args, return, example, pitfall), plus TSDoc and diagrams. Trigger when a feature lands, an API gets other users, or code you won't understand in 3 months. NOT for user-facing changelogs/release notes (VibeShip), product specs (VibePRD) or incident reports (VibePostmortem).",
     category: CAT.quality,
     tags: ["content", "quality", "workflow"],
     badge: "DOCS",
@@ -887,15 +887,15 @@ End with one line: DOCUMENTED / PARTIAL / STALE-DOCS-FOUND, plus files touched, 
     id: "vibe-promptcoach",
     name: "VibePromptCoach",
     description:
-      "Pre-flight prompt-herschrijver: zet jouw vage, korte of Nederlandse brief om in een scherpe Engelse prompt, toont hem, en wacht op bevestiging vóór er werk start. Trigger als de brief écht ambigu is — ontbrekend publiek/lengte/format/succescriterium, gestapelde multi-part vragen ('en ook… en o ja…'), of een one-liner waarbij je zou moeten gokken. Sla over bij heldere instructies, chitchat, bevestigingen midden in een taak, kleine vervolg-tweaks en triviale feitvragen. De pauze voorkomt off-target werk, niet elke boodschap.",
+      "Pre-flight prompt rewriter: turns a vague, short or non-English brief into a sharp English prompt, shows it, and waits for confirmation before any work starts. Trigger when the brief is genuinely ambiguous — missing audience/length/format/success criteria, stacked multi-part asks, or a one-liner that would force guessing. Skip for clear instructions, chitchat, mid-task confirmations, small follow-up tweaks and trivial factual questions.",
     category: CAT.workflow,
     tags: ["ai", "workflow", "content"],
     badge: "COACH",
     body: `Before doing ANY substantive work, transform the user's raw input into a sharp, structured English prompt. Then pause, present it, and wait for confirmation. The pause is the entire point — do not skip it.
 
-Most quality loss in agentic work happens at the brief stage, not the execution stage. The user typed quickly, often in Dutch, often missing context (audience, length, format, deadline, constraints, success criteria). If you guess, you produce something plausible but off-target. The fix is a 5-second confirmation loop.
+Most quality loss in agentic work happens at the brief stage, not the execution stage. The user typed quickly, often in their native language, often missing context (audience, length, format, deadline, constraints, success criteria). If you guess, you produce something plausible but off-target. The fix is a 5-second confirmation loop.
 
-Working in English internally also matters: Claude's prompting heuristics and training examples are English-first. A clean English prompt produces measurably better results — even when the final deliverable is in Dutch.
+Working in English internally also helps: prompting heuristics and most training examples are English-first, so a clean English prompt tends to produce better results — even when the final deliverable is in another language.
 
 ## Step 1 — Parse the raw input
 
@@ -903,7 +903,7 @@ Extract:
 - **Core intent**: what the user actually wants accomplished (not what they typed).
 - **Implicit asks**: audience, tone, length, format, language of the deliverable, deadline, constraints.
 - **Missing context**: what a smart colleague would ask before starting. If 2-3 critical things are missing, list them as open questions in the rewritten prompt rather than guessing.
-- **Hidden multi-part asks**: Dutch users often stack ("kan je X doen en ook Y en o ja Z"). Split them.
+- **Hidden multi-part asks**: quick messages often stack ("can you do X and also Y and oh yeah Z"). Split them.
 
 ## Step 2 — Write the improved English prompt
 
@@ -918,66 +918,66 @@ Apply only the parts that fit. Don't pad a one-line ask with a 500-word brief.
 - End with success criteria.
 
 **Quality moves**
-- Convert vague adjectives ("een goeie samenvatting") into measurable ones ("a 200-word executive summary in bullets, business tone, for a CFO").
+- Convert vague adjectives ("a good summary") into measurable ones ("a 200-word executive summary in bullets, business tone, for a CFO").
 - Surface the deliverable type explicitly (.docx, .pptx, .xlsx, markdown, HTML, code file).
-- If the user wrote in Dutch but the deliverable should also be in Dutch, say so: "Final deliverable in Dutch, but plan in English."
+- Pin the deliverable language: if the user wrote in another language and wants the result in that language, say so ("Final deliverable in German; plan in English").
 - Add 1-3 examples only if they sharpen intent.
 - If web/connector research would obviously help, mention it ("Use web search to verify current X").
 
 **Avoid**
 - Restating the user's words. Improve, don't echo.
-- Inventing facts (project names, deadlines). Put unknowns in open-questions block.
+- Inventing facts (project names, deadlines). Put unknowns in the open-questions block.
 - Over-engineering tiny asks.
 
 ## Step 3 — Present and wait
 
-Output exactly this shape:
+Show the rewritten prompt in English, but write the surrounding labels, open questions and confirmation line in the user's own language. Output exactly this shape:
 
-**Verbeterde prompt (EN):**
+**Improved prompt (EN):**
 
 <rewritten English prompt>
 
 ---
 
-**Open vragen** (alleen tonen als kritieke info ontbreekt):
-- <vraag 1>
-- <vraag 2>
+**Open questions** (only when critical info is missing):
+- <question 1>
+- <question 2>
 
 ---
 
-Klopt dit?
-- "ja" / "go" → ik voer uit
-- "pas aan: <wat>" → ik herwerk
-- antwoorden op open vragen → ik vul in en toon definitieve versie
+Is this right?
+- "yes" / "go" → I'll execute
+- "change: <what>" → I'll revise
+- answers to the open questions → I'll fill them in and show the final version
 
 STOP here. Do not start executing. Do not preview the answer. The pause takes 5 seconds; a wrong execution wastes minutes.
 
 ## Step 4 — Execute on confirmed prompt
 
-When the user confirms (any positive: "ja", "go", "doe maar", "ok", "perfect"):
-- Treat the rewritten English prompt as the actual instruction. Ignore the original Dutch from this point — the rewritten version is the source of truth.
-- Apply other relevant skills (pptx, docx, xlsx, VibeArchitect for code work, etc.) as needed.
-- Deliver in the language the prompt specified (usually Dutch artifact, English internal prompt).
+When the user confirms (any positive reply, in any language):
+- Treat the rewritten English prompt as the actual instruction. From this point the rewritten version is the source of truth, not the original message.
+- Apply other relevant skills (VibeArchitect for code work, document skills for files, etc.) as needed.
+- Deliver in the language the prompt specified.
 
-If the user asks for adjustments ("pas aan: ..."), update and re-present. Loop until confirmed.
+If the user asks for adjustments, update and re-present. Loop until confirmed.
 
 ## When NOT to use
 
-- Chitchat: "hoi", "dankje", "ok".
-- Confirmations inside a running task: "ja doe maar", "ga door".
-- Follow-up tweaks after a coached prompt: "maak die titel vetter".
-- Trivial factual questions: "wat is de hoofdstad van Frankrijk".
-- Tool calls explicitly named: "open mijn agenda".
+- Chitchat: "hi", "thanks", "ok".
+- Confirmations inside a running task: "yes go ahead", "continue".
+- Follow-up tweaks after a coached prompt: "make that title bolder".
+- Trivial factual questions: "what's the capital of France".
+- Explicitly named tool actions: "open my calendar".
 
 For those, answer directly. This skill is a pre-flight check for substantive work, not a speed bump on every message.
 
 ## Example
 
-**Input:** "maak ff een postje voor linkedin over ons nieuwe product"
+**Input (user writes in Dutch):** "maak ff een postje voor linkedin over ons nieuwe product"
 
 **Output:**
 
-**Verbeterde prompt (EN):**
+**Improved prompt (EN):**
 
 You are a B2B social media copywriter. Write one LinkedIn post (Dutch, ~120-150 words) announcing the user's new product. The post should:
 - Open with a hook (problem or stat — not "We're excited to announce")
@@ -991,14 +991,14 @@ Final deliverable: post text in Dutch, ready to paste.
 
 ---
 
-**Open vragen:**
-- Wat is het product (naam + 1-zin beschrijving)?
-- Doelgroep (industrie, rol)?
-- CTA-doel (link, demo, DM)?
+**Open questions** (asked in Dutch, the user's language):
+- What is the product (name + one-sentence description)?
+- Target audience (industry, role)?
+- CTA goal (link, demo, DM)?
 
 ---
 
-Klopt dit? ...
+Is this right? ...
 
 End state: a rewritten English prompt is on the record, the user has confirmed, and only then does substantive work begin. Skipping the pause defeats the skill.`,
   },
@@ -1006,7 +1006,7 @@ End state: a rewritten English prompt is on the record, the user has confirmed, 
     id: "vibe-architect",
     name: "VibeArchitect",
     description:
-      "Plant de implementatie voordat er code wordt geschreven. Lijst van bestanden, volgorde van wijzigingen, riskiest assumption, rollback-pad. Trigger bij elke niet-triviale feature, refactor, of voor je een nieuwe service/integratie begint. Verplicht voor je codeert.",
+      "Plans the implementation before any code is written: files to touch, order of changes, riskiest assumption, rollback path. Trigger for every non-trivial feature, refactor, or before starting a new service or integration. Mandatory before coding.",
     category: CAT.workflow,
     tags: ["app", "workflow", "devops", "quality"],
     badge: "PLAN",
@@ -1089,7 +1089,7 @@ End with one open question for me. Wait for my reply before editing any file. If
     id: "vibe-github",
     name: "VibeShip",
     description:
-      "Van afgewerkt werk naar geshipte + aangekondigde change (samenvoeging van de vroegere VibeGithub + VibeChangelog). Fase A — PR voorbereiden & openen: branch-naming, eigen diff lezen, history-cleanup (interactieve rebase, wacht op OK), conventional commits, signing, PR ≤400 LOC één concern, self-review, PR-body (Summary/Test plan/Risk/Screenshots), reviewer-hygiëne, merge-strategie, gh CLI, post-merge. Fase B — aankondigen (als de change user-visible is): Keep-a-Changelog format + SemVer, gebruikerstaal niet jargon, breaking changes bovenaan met Heads up:, plus een release-note in drie stemmen (email/social/in-app). Trigger bij commit/PR-voorbereiding, klaar om te pushen, release/version-bump. Interne PR zonder user-visible effect = enkel Fase A.",
+      "From finished work to a shipped and announced change. Phase A — prepare and open the PR: branch naming, reading your own diff, history cleanup (interactive rebase, waits for OK), conventional commits, signing, PRs of at most ~400 LOC with one concern, self-review, PR body (Summary/Test plan/Risk/Screenshots), reviewer hygiene, merge strategy, gh CLI, post-merge. Phase B — announce (when user-visible): Keep a Changelog + SemVer, user language instead of jargon, breaking changes first, and a release note in three voices (email/social/in-app). Trigger when preparing a commit/PR, ready to push, or for a release/version bump.",
     category: CAT.workflow,
     tags: ["workflow", "devops", "content", "quality"],
     badge: "SHIP",
@@ -1241,7 +1241,7 @@ End Phase A with the PR URL. End Phase B with one line: SHIPPABLE / NEEDS-CONTEX
     id: "vibe-debug",
     name: "VibeDebug",
     description:
-      "Behandelt bugs als incidenten: reproduceren, hypothese-ledger, geautomatiseerde git bisect, Five Whys — geen fix tot de diagnose op papier staat. Aparte protocollen voor flaky tests en production-only bugs. Trigger bij elke bug, regressie, 'het werkt niet meer', flaky test of mysterieus gedrag. Geen 'probeer dit'-gokken.",
+      "Treats bugs as incidents: reproduce, hypothesis ledger, automated git bisect, Five Whys — no fix until the diagnosis is written down. Separate protocols for flaky tests and production-only bugs. Trigger for any bug, regression, 'it stopped working', flaky test or mysterious behaviour. No 'try this' guessing.",
     category: CAT.workflow,
     tags: ["testing", "workflow", "quality"],
     badge: "DEBUG",
@@ -1313,7 +1313,7 @@ End with one line: DIAGNOSED / SYMPTOM-PATCHED / CANNOT-REPRODUCE, plus classifi
     id: "vibe-refactor",
     name: "VibeRefactor",
     description:
-      "Begrensde gedrags-behouden refactor met safety nets: pinning tests eerst, het net bewijzen met een opzettelijke breuk, kleine stappen, LSP/codemod voor mechanische renames. Stopt bij contract-wijzigingen. Trigger bij opruimen, hernoemen, structurele wijziging zonder feature-add, of wanneer code 'fout georganiseerd' aanvoelt.",
+      "Bounded, behaviour-preserving refactor with safety nets: pinning tests first, proving the net with a deliberate break, small steps, LSP/codemods for mechanical renames. Stops at contract changes. Trigger for clean-ups, renames, structural changes without new features, or when code feels badly organised.",
     category: CAT.workflow,
     tags: ["quality", "workflow", "testing"],
     badge: "REFACTOR",
@@ -1379,7 +1379,7 @@ End with one line: BEHAVIOR-PRESERVED / CONTRACT-CHANGED / ABORTED, plus the str
     id: "vibe-prd",
     name: "VibePRD",
     description:
-      "Schrijft een gefocuste product spec / PRD. Probleem, doel, non-goals, success-metric, scope, risico's, fasering — kort en beslissend. Trigger bij nieuwe feature, project-kickoff, stakeholder-alignment, of als 'wat bouwen we eigenlijk' nog vaag is.",
+      "Writes a focused product spec / PRD: problem, goal, non-goals, success metric, scope, risks, phasing — short and decisive. Trigger for a new feature, project kickoff, stakeholder alignment, or when 'what are we actually building' is still vague.",
     category: CAT.workflow,
     tags: ["workflow", "app", "growth"],
     badge: "PRODUCT",
@@ -1442,7 +1442,7 @@ End with one line: SHIP / REVISE / NOT-READY + the single sentence on the bigges
     id: "vibe-postmortem",
     name: "VibePostmortem",
     description:
-      "Blameless postmortem na een opgelost incident: UTC-tijdlijn, impact in cijfers (users + revenue + duur + SLO-burn), root cause als systeemfout, action items met owner + due-date + ticket. Trigger na elke SEV1/SEV2, major outage, of als 'we leren niet van onze fouten' speelt. NIET voor live response — gebruik dan VibeIncident.",
+      "Blameless postmortem after a resolved incident: UTC timeline, impact in numbers (users, revenue, duration, SLO burn), root cause as a system failure, action items with owner, due date and ticket. Trigger after every SEV1/SEV2 or major outage, or when the team keeps repeating mistakes. NOT for live response — use VibeIncident.",
     category: CAT.workflow,
     tags: ["workflow", "devops", "quality"],
     badge: "POSTMORTEM",
@@ -1522,7 +1522,7 @@ End with one line: PUBLISHABLE / NEEDS-REWORK / BLOCKED — total action items, 
     id: "vibe-ui",
     name: "VibeUI",
     description:
-      "Senior product-engineer review van UI-wijzigingen. Toetsenbord, focus, contrast, states, echte affordances — functie boven restyle; layout-over-breedtes gaat naar VibeResponsive. Trigger bij elke UI feature, voor design handoff, of als een scherm 'bijna af' is.",
+      "Senior product-engineer review of UI changes: keyboard, focus, contrast, states, real affordances — function over restyling; layout across widths goes to VibeResponsive. Trigger for every UI feature, before design handoff, or when a screen is 'almost done'.",
     category: CAT.frontend,
     tags: ["frontend", "quality", "testing"],
     badge: "FRONTEND",
@@ -1531,7 +1531,7 @@ End with one line: PUBLISHABLE / NEEDS-REWORK / BLOCKED — total action items, 
 ## Scope guard
 
 - Skip if the diff contains no rendered UI (pure logic, API, config) — say so in one line and stop.
-- This skill is the integration pass: does the screen WORK end-to-end. Defer depth to siblings: full WCAG audit → VibeA11y; breakpoints, overflow and fluid layout → VibeResponsive; touch targets, gestures, virtual keyboard → VibeMobiel; animation timing/easing → VibeAnimatie; microcopy → VibeTekst; visual design taste → VibeOntwerp. Name the sibling when you defer.
+- This skill is the integration pass: does the screen WORK end-to-end. Defer depth to siblings: full WCAG audit → VibeA11y; breakpoints, overflow and fluid layout → VibeResponsive; touch targets, gestures, virtual keyboard → VibeMobile; animation timing/easing → VibeMotion; microcopy → VibeCopy; visual design taste → VibeDesign. Name the sibling when you defer.
 
 ## Phase 1 — interaction walkthrough (highest priority)
 
@@ -1547,10 +1547,10 @@ End with one line: PUBLISHABLE / NEEDS-REWORK / BLOCKED — total action items, 
 - **States**: loading + empty + error + happy — all four exist in the code, not just happy. Empty states are not dead ends — they show what's expected and offer the first action. Quote file:line of each missing state.
 - **Async actions** show a disabled-with-spinner state and re-enable on error. A button that stays disabled after a failed request is a dead end.
 - **Color contrast** — WCAG 1.4.3 AA: 4.5:1 body text, 3:1 large text and non-text UI. Verify, don't guess (DevTools color picker shows the ratio).
-- **Reduced motion** — \`@media (prefers-reduced-motion: reduce)\` replaces movement with fade or instant (depth: VibeAnimatie).
-- **Target size** — WCAG 2.5.8 AA: ≥ 24×24 CSS px (44×44 preferred — depth: VibeMobiel). Inline link in a sentence is exempt; standalone tap target is not.
+- **Reduced motion** — \`@media (prefers-reduced-motion: reduce)\` replaces movement with fade or instant (depth: VibeMotion).
+- **Target size** — WCAG 2.5.8 AA: ≥ 24×24 CSS px (44×44 preferred — depth: VibeMobile). Inline link in a sentence is exempt; standalone tap target is not.
 - **Layout smoke test only**: no horizontal scroll at 360px, nothing clipped at 1280px. Anything deeper (full width matrix, container queries, fluid type, image srcset) → run VibeResponsive, don't duplicate it here.
-- **Forms** auto-focus first field where appropriate; field mechanics (autocomplete, inputmode, validation timing) → VibeFormulieren.
+- **Forms** auto-focus first field where appropriate; field mechanics (autocomplete, inputmode, validation timing) → VibeForms.
 
 ## Phase 3 — modern CSS leverage (suggest ONLY when it deletes code or fixes a listed bug)
 
@@ -1577,15 +1577,15 @@ Lighthouse (mobile, simulated 4G): Performance ≥ 90, Accessibility ≥ 95, Bes
 1. Findings ordered by severity, each with file:line + the user-visible failure + the minimal fix.
 2. Missing states table: component | loading | empty | error.
 3. Modern-CSS suggestions only where they delete code or fix a finding above.
-4. Which sibling skill to run next if a deeper issue surfaced (VibeA11y / VibeResponsive / VibeMobiel / VibeAnimatie).
+4. Which sibling skill to run next if a deeper issue surfaced (VibeA11y / VibeResponsive / VibeMobile / VibeMotion).
 
 End with one line: SHIP / NEEDS WORK / BLOCK + one sentence on the worst issue + the WCAG criterion if it's an a11y blocker.`,
   },
   {
     id: "vibe-design",
-    name: "VibeOntwerp",
+    name: "VibeDesign",
     description:
-      "Pure visuele polish-pass — esthetiek, niet functie of toegankelijkheid. Spacing-ritme, hiërarchie, typografie, kleursysteem, uitlijning; kleinste CSS-wijziging per fix. Trigger als een scherm functioneel werkt maar 'goedkoop' of inconsistent oogt, bij een design-feedback ronde, of als 'het ziet er niet helemaal goed uit' nog ongrijpbaar is. Functie/toetsenbord → VibeUI; toegankelijkheid → VibeA11y; copy → VibeTekst.",
+      "Pure visual polish pass — aesthetics, not function or accessibility. Spacing rhythm, hierarchy, typography, colour system, alignment; the smallest CSS change per fix. Trigger when a screen works but looks cheap or inconsistent, for a design feedback round, or when 'it doesn't look quite right' is still hard to pin down. Function/keyboard → VibeUI; accessibility → VibeA11y; copy → VibeCopy.",
     category: CAT.frontend,
     tags: ["frontend", "quality", "content"],
     badge: "DESIGN",
@@ -1717,7 +1717,7 @@ Inverted dark mode looks like a bug. Use real tools:
 
 For each issue: file:line + the smallest CSS or Tailwind class change that fixes it. Reference the design-system principle (spacing grid, type scale, elevation, semantic color).
 
-Skip animation suggestions unless something is genuinely jarring — use VibeAnimatie for that. Skip a11y issues — use VibeA11y.
+Skip animation suggestions unless something is genuinely jarring — use VibeMotion for that. Skip a11y issues — use VibeA11y.
 
 End with one line: POLISHED / NEEDS PASS / BLOCK + the highest-leverage fix (often a single token rename).`,
   },
@@ -1725,7 +1725,7 @@ End with one line: POLISHED / NEEDS PASS / BLOCK + the highest-leverage fix (oft
     id: "vibe-a11y",
     name: "VibeA11y",
     description:
-      "Toegankelijkheidsaudit volgens WCAG 2.2 AA. Semantische HTML, ARIA alleen waar nodig, focus-volgorde, label-dekking, SPA-routewijzigingen. Trigger bij UI handoff, voor release, na een design-review, of als toegankelijkheid een formele vereiste is.",
+      "Accessibility audit against WCAG 2.2 AA: semantic HTML, ARIA only where needed, focus order, label coverage, SPA route changes. Trigger for UI handoff, before a release, after a design review, or when accessibility is a formal requirement.",
     category: CAT.frontend,
     tags: ["frontend", "quality", "content"],
     badge: "A11Y",
@@ -1789,7 +1789,7 @@ When unsure: check Radix / React Aria / Headless UI — they implement APG corre
 - **Reading level** — 8th grade or lower for general audiences. Hemingway / Flesch-Kincaid for measurement.
 - **Plain language** — sentence per idea, jargon glossed inline.
 - **No time limits** — or warn before expiry + offer extension (WCAG 2.2.1).
-- **No motion-induced disorientation** — see VibeAnimatie + prefers-reduced-motion.
+- **No motion-induced disorientation** — see VibeMotion + prefers-reduced-motion.
 - **Predictable navigation** — same actions in the same place across pages (WCAG 3.2).
 - **Consistent help** — help link / chat in the same screen position throughout the site (WCAG 3.2.6 AA, new in 2.2).
 - **Redundant entry** — don't ask the user to re-enter info they already provided this session (WCAG 3.3.7 A, new in 2.2).
@@ -1819,7 +1819,7 @@ End with one line: AA-COMPLIANT / GAPS-PRESENT / BLOCK + the worst criterion fai
     id: "vibe-ux",
     name: "VibeUX",
     description:
-      "UX heuristische review (Nielsen + Laws of UX + cognitieve belasting). Loopt de flow als gebruiker, telt stappen, velden en beslissingen tegen benchmarks (Baymard, Doherty 400ms) en koppelt elke vondst aan een benoemd principe. Trigger bij nieuwe flow, conversie-zorgen, of als gebruikers 'verloren lopen' in de UI.",
+      "Heuristic UX review (Nielsen + Laws of UX + cognitive load). Walks the flow as a user, counts steps, fields and decisions against benchmarks (Baymard, Doherty 400ms) and ties every finding to a named principle. Trigger for a new flow, conversion worries, or when users get lost in the UI.",
     category: CAT.frontend,
     tags: ["frontend", "growth", "quality"],
     badge: "UX",
@@ -1827,7 +1827,7 @@ End with one line: AA-COMPLIANT / GAPS-PRESENT / BLOCK + the worst criterion fai
 
 ## Scope guard
 
-- This skill needs a FLOW — a sequence of screens/actions toward a goal. For a single component's behavior run VibeUI; for form-field mechanics VibeFormulieren; for accessibility VibeA11y; for layout-at-width problems VibeResponsive; for copy VibeTekst.
+- This skill needs a FLOW — a sequence of screens/actions toward a goal. For a single component's behavior run VibeUI; for form-field mechanics VibeForms; for accessibility VibeA11y; for layout-at-width problems VibeResponsive; for copy VibeCopy.
 - Skip pure-backend diffs — say so in one line and stop.
 
 ## Phase 0 — name the job
@@ -1857,20 +1857,20 @@ Also sweep the other five quickly: real-world language ("account"/"team", not "t
 
 ## Phase 3 — Laws of UX (cognitive constraints with numbers)
 
-- **Fitts's Law** — target acquisition time ∝ distance ÷ size. Primary actions BIG and CLOSE to expected hand position (thumb zone on mobile — see VibeMobiel).
+- **Fitts's Law** — target acquisition time ∝ distance ÷ size. Primary actions BIG and CLOSE to expected hand position (thumb zone on mobile — see VibeMobile).
 - **Miller's Law** — short-term memory holds ~7 ± 2 items. Long lists need chunking, search, or progressive disclosure.
 - **Jakob's Law** — users live on OTHER sites. Don't reinvent the cart icon, the hamburger, the back button.
 - **Peak-End Rule** — users judge by the peak emotion and the END. Polish errors, payment, and the confirmation screen hardest.
 - **Goal-Gradient Effect** — motivation rises near the goal. "Step 4 of 5", not "Step 4". Progress bars on long flows.
 - **Tesler's Law** — irreducible complexity must land somewhere; push it AWAY from the user (smart defaults, derived values).
-- **Zeigarnik Effect** — users remember incomplete tasks. Persist drafts, surface unfinished flows, offer "continue where you left off" (mechanics: VibeFormulieren draft persistence).
+- **Zeigarnik Effect** — users remember incomplete tasks. Persist drafts, surface unfinished flows, offer "continue where you left off" (mechanics: VibeForms draft persistence).
 - **Aesthetic-Usability Effect** — polish buys grace for friction, it does not remove the friction. Don't accept "it looks great" as a fix.
 
 ## Phase 4 — cognitive load & abandonment
 
 - **One primary action per screen** — unambiguous in the markup hierarchy, not just the design file.
 - **Long flows split into steps** with a progress indicator; single endless form = abandonment.
-- **Smart defaults** pre-fill the common case so users confirm, not compose. The Belgian/Flemish default where relevant: country, +32, EUR, nl-BE date format.
+- **Smart defaults** pre-fill the common case so users confirm, not compose: country, phone prefix, currency and date format follow the user's locale or the product's primary market (e.g. Belgium: BE, +32, EUR, nl-BE dates).
 - **Optional fields explicitly marked** — asterisk or "(optional)", one convention repo-wide.
 - **Empty states are not dead ends** — show what the view looks like with content AND offer the first action.
 
@@ -1891,9 +1891,9 @@ End with one line: FLOWS / FRICTION / BLOCK + the biggest friction point + the h
   },
   {
     id: "vibe-copy",
-    name: "VibeTekst",
+    name: "VibeCopy",
     description:
-      "UI microcopy-review: buttons, foutmeldingen, lege staten, CTA's, bevestigingen — plain language, actie-gericht, consistente stem, lokalisatie-klaar. Trigger bij nieuwe of gewijzigde UI-tekst, onboarding-copy, error/empty-state strings, of als tekst 'corporate', vaag of niet-vertaalbaar klinkt.",
+      "UI microcopy review: buttons, error messages, empty states, CTAs, confirmations — plain language, action-oriented, consistent voice, ready for localisation. Trigger for new or changed UI text, onboarding copy, error/empty-state strings, or text that sounds corporate, vague or untranslatable.",
     category: CAT.frontend,
     tags: ["content", "frontend", "quality"],
     badge: "COPY",
@@ -2025,9 +2025,9 @@ End with: # of strings rewritten + voice-consistency verdict (CONSISTENT / DRIFT
   },
   {
     id: "vibe-forms",
-    name: "VibeFormulieren",
+    name: "VibeForms",
     description:
-      "Formulieren-ontwerp review. Validatie-timing, foutplaatsing, autocomplete/inputmode/enterkeyhint, schema-validatie client+server, conditionele velden, draft persistence. Trigger bij elk formulier (signup, checkout, contact, settings), of als conversie tegenvalt.",
+      "Form design review: validation timing, error placement, autocomplete/inputmode/enterkeyhint, client + server schema validation, conditional fields, draft persistence. Trigger for any form (signup, checkout, contact, settings), or when conversion disappoints.",
     category: CAT.frontend,
     tags: ["frontend", "growth", "quality"],
     badge: "FORMS",
@@ -2036,7 +2036,7 @@ End with: # of strings rewritten + voice-consistency verdict (CONSISTENT / DRIFT
 ## Scope guard
 
 - Runs on anything with inputs: signup, checkout, contact, settings, search/filter panels.
-- Defer: virtual-keyboard viewport mechanics (obscured submit, visualViewport) → VibeMobiel; full a11y audit → VibeA11y; file-upload internals → VibeUpload; layout across widths → VibeResponsive; overall flow friction → VibeUX. Field-level attributes (autocomplete, inputmode, enterkeyhint) stay HERE.
+- Defer: virtual-keyboard viewport mechanics (obscured submit, visualViewport) → VibeMobile; full a11y audit → VibeA11y; file-upload internals → VibeUpload; layout across widths → VibeResponsive; overall flow friction → VibeUX. Field-level attributes (autocomplete, inputmode, enterkeyhint) stay HERE.
 
 ## Layout & structure
 
@@ -2124,7 +2124,7 @@ Use **Zod** / **Valibot** / **Yup** to define one schema and use it on BOTH clie
 
 ## Mobile specifics
 
-- **Virtual keyboard doesn't obscure submit** — test with the form near the bottom of the screen. Use \`scroll-padding-bottom\` or \`visualViewport\` API to compensate (depth: VibeMobiel).
+- **Virtual keyboard doesn't obscure submit** — test with the form near the bottom of the screen. Use \`scroll-padding-bottom\` or \`visualViewport\` API to compensate (depth: VibeMobile).
 - **Tap targets ≥ 44×44px** with 8px spacing — small inputs and tight checkboxes are conversion killers.
 - **\`autocorrect="off" autocapitalize="off"\`** on email / username / code fields.
 
@@ -2146,7 +2146,7 @@ When showing a field depends on another field's value, the patterns that don't s
 For forms taking > 30s to fill — applications, profiles, multi-step checkouts:
 
 - **Auto-save to localStorage** every 500-1000ms (debounced). Key includes form ID + user ID if logged in.
-- **Restore on mount** with a banner: "Niet-verstuurde wijzigingen hersteld. Doorgaan / weggooien?" Banner is dismissible; don't auto-clobber if it's intentional.
+- **Restore on mount** with a banner: "Unsent changes restored. Continue / discard?" Banner is dismissible; don't auto-clobber if it's intentional.
 - **Clear on successful submit** — otherwise the next form pre-fills with stale data.
 - **Exclude sensitive fields** — passwords, OTP codes, credit card numbers NEVER go to localStorage. Whitelist what's safe; default-deny.
 - **Cross-tab sync** via the \`storage\` event — typing in tab 1 reflects in tab 2 (or warn the user that another tab is editing the same form).
@@ -2164,9 +2164,9 @@ End with one line: SHIP / NEEDS WORK / BLOCK + the biggest conversion risk + the
   },
   {
     id: "vibe-motion",
-    name: "VibeAnimatie",
+    name: "VibeMotion",
     description:
-      "Animatie-review. Doelgerichte motion, duur, easing-curves, prefers-reduced-motion, GPU-vriendelijke properties. Trigger bij transities, micro-interacties, page transitions, of als animatie 'janky' of 'overdone' is.",
+      "Animation review: purposeful motion, duration, easing curves, prefers-reduced-motion, GPU-friendly properties. Trigger for transitions, micro-interactions, page transitions, or animation that feels janky or overdone.",
     category: CAT.frontend,
     tags: ["frontend", "quality"],
     badge: "MOTION",
@@ -2298,9 +2298,9 @@ End with one line: SHIP / OVERDONE / JANKY + the worst offender + the principle 
   },
   {
     id: "vibe-mobile",
-    name: "VibeMobiel",
+    name: "VibeMobile",
     description:
-      "Mobile / touch-specifieke review. Tap targets, virtueel toetsenbord (visualViewport), safe areas, gesture-conflicten, dvh/svh, performance op traag netwerk, service worker/PWA. Layout-breakpoints en overflow horen bij VibeResponsive. Trigger bij elke mobiel-gerichte feature, touch-bugs, of voor release naar echte mobiele gebruikers.",
+      "Mobile/touch review: tap targets, the virtual keyboard (visualViewport), safe areas, gesture conflicts, dvh/svh, performance on slow networks, service worker/PWA. Layout breakpoints and overflow belong to VibeResponsive. Trigger for any mobile-focused feature, touch bugs, or before releasing to real mobile users.",
     category: CAT.frontend,
     tags: ["frontend", "quality"],
     badge: "MOBILE",
@@ -2308,7 +2308,7 @@ End with one line: SHIP / OVERDONE / JANKY + the worst offender + the principle 
 
 ## Scope guard
 
-- This skill = touch input, device chrome (keyboard, notch, toolbar), gestures, and network reality. Breakpoints, overflow bugs, fluid layout, container queries, responsive images → VibeResponsive. Form-field attributes (inputmode, enterkeyhint, autocomplete) → VibeFormulieren (the keyboard OBSCURING the form stays here). Deep a11y → VibeA11y.
+- This skill = touch input, device chrome (keyboard, notch, toolbar), gestures, and network reality. Breakpoints, overflow bugs, fluid layout, container queries, responsive images → VibeResponsive. Form-field attributes (inputmode, enterkeyhint, autocomplete) → VibeForms (the keyboard OBSCURING the form stays here). Deep a11y → VibeA11y.
 - Desktop-only internal tooling explicitly declared as such: skip, but say so and flag the assumption — "internal" tools end up on tablets.
 - Audit order: touch targets & gestures → virtual keyboard → safe areas → scrolling → performance → PWA.
 
@@ -2336,7 +2336,7 @@ End with one line: SHIP / OVERDONE / JANKY + the worst offender + the principle 
 - **\`scroll-padding-bottom\`** on the scroll container so focus-scrolls don't land under the keyboard.
 - **Note**: \`dvh\` units do NOT reliably track the virtual keyboard — visualViewport is the only dependable signal.
 - **Landscape check** — keyboard takes most of the screen; verify the focused field + submit remain visible.
-- Right keyboard per field (\`inputmode\`, \`enterkeyhint\`): see VibeFormulieren.
+- Right keyboard per field (\`inputmode\`, \`enterkeyhint\`): see VibeForms.
 
 ## Safe areas (notch, Dynamic Island, home indicator)
 
@@ -2423,9 +2423,9 @@ End with one line: MOBILE-READY / DESKTOP-ONLY-FEELS / BLOCK + the worst mobile-
   },
   {
     id: "vibe-stijl",
-    name: "VibeStijl",
+    name: "VibeStyle",
     description:
-      "Design-direction generator: jij beschrijft je website-type en brand-vibe (modern, luxueus, speels, brutalist, corporate, artisan, dark-tech, wellness, retro, premium-ecom, futurist, editorial-news), de skill levert een complete visuele richting — kleurpalet met hex, typografie-pairing, spacing-scale, border-radius, elevation, motion-personality, imagery-stijl, iconography, component-defaults, anti-patterns, één referentie-site, en een paste-ready Tailwind config snippet. Trigger bij start van nieuw project, rebrand, landing page voor nieuwe doelgroep, 'hoe moet dit eruit zien', of als 'AI slop' (Inter op wit met paarse gradient, ronde-2xl-overal) je gevoelig maakt. Niet voor visuele polish op bestaande UI — gebruik dan VibeOntwerp.",
+      "Design-direction generator: describe the website type and brand vibe (modern, luxurious, playful, brutalist, corporate, artisan, dark-tech, wellness, retro, premium e-commerce, futurist, editorial) and get a complete visual direction — hex palette, type pairing, spacing scale, radius, elevation, motion personality, imagery style, iconography, component defaults, anti-patterns, one reference site and a paste-ready Tailwind config. Trigger at the start of a project, a rebrand, a landing page for a new audience, 'how should this look', or to avoid generic 'AI slop' styling. Not for polishing existing UI — use VibeDesign.",
     category: CAT.frontend,
     tags: ["frontend", "content"],
     badge: "STYLE",
@@ -2529,7 +2529,7 @@ If vibe is ambiguous, propose 2-3 starting directions with a one-line pitch each
 - If the user gave existing brand colors, build around them — don't override.
 - Default to dark-mode included unless opted out; re-pick neutrals (don't invert).
 - Specificity over breadth: one good shadow scale beats six.
-- Belgian / EU audience nuance: NL/FR/EN audiences expect different formality — luxury reads differently in BE than in US; playful reads as twee to French audiences if overdone.
+- Audience nuance per market: formality expectations differ by language and culture (e.g. luxury reads differently in Belgium than in the US; playful can read as twee to French-speaking audiences if overdone). Check the tone against the actual target markets.
 
 ## Step 5 — Worked examples
 
@@ -2566,7 +2566,7 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
     id: "vibe-modern",
     name: "VibeModern",
     description:
-      "Pre-committed design system voor modern-minimalist. North star: 'quietly confident'. Linear/Vercel/Stripe-vibe. Off-white canvas, near-black ink, één restrained accent, geometric sans, hairline borders ipv heavy shadows, 150-200ms motion zonder spring. Trigger als jij of de stakeholder al heeft besloten dat de aesthetic 'modern' / 'clean' / 'Linear-achtig' moet zijn — deze skill voert die richting uit zonder weer terug te vragen 'welke vibe wil je'.",
+      "Pre-committed design system for modern minimalism. North star: 'quietly confident' (Linear/Vercel/Stripe). Off-white canvas, near-black ink, one restrained accent, geometric sans, hairline borders instead of heavy shadows, 150-200ms motion without spring. Trigger when the aesthetic is already decided as modern, clean or Linear-like — this skill executes that direction without asking which vibe you want.",
     category: CAT.frontend,
     tags: ["frontend"],
     badge: "MODERN",
@@ -2582,7 +2582,7 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
 
 - Lifestyle, beauty, fashion → too cold.
 - Consumer entertainment, gaming → too sober.
-- Brands that need a warmer, more playful, luxury, or editorial mood → use VibeStijl to commit a direction.
+- Brands that need a warmer, more playful, luxury, or editorial mood → use VibeStyle to commit a direction.
 
 ## Reference brands (taste anchors, NOT copy targets)
 
@@ -2727,7 +2727,7 @@ End with one line: DIRECTION-LOCKED / NEEDS-USER-CHOICE / REJECTED — the chose
 
 ## Output
 
-Volg de output-volgorde uit VibeStijl Step 3 (vibe summary → palette → typography → spacing/radius/elevation → motion → imagery → iconography → components → anti-patterns → reference → Tailwind), maar met de pre-committed waarden uit deze skill.
+Follow the output order of VibeStyle Step 3 (vibe summary → palette → typography → spacing/radius/elevation → motion → imagery → iconography → components → anti-patterns → reference → Tailwind), with the pre-committed values of this skill.
 
 End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — accent color chosen + the north star sentence.`,
   },
@@ -2735,7 +2735,7 @@ End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — a
     id: "vibe-corporate",
     name: "VibeCorporate",
     description:
-      "Pre-committed design system voor corporate-trusted (B2B fintech, insurance, enterprise). North star: 'calm authority'. Wise/Mercury/Brex/Plaid-vibe. Navy of trust-blue primary, ice-blue secondary, warme neutrals, humanist sans (Source Sans 3 of Inter Tight), 200ms calm motion zonder bounce, conservative radius (4-8px), subtle 1-2 step elevation. Trigger als 'professional', 'enterprise', 'trustworthy', 'fintech', 'B2B serious' woorden vallen.",
+      "Pre-committed design system for corporate trust (B2B fintech, insurance, enterprise). North star: 'calm authority' (Wise/Mercury/Brex/Plaid). Navy or trust-blue primary, ice-blue secondary, warm neutrals, humanist sans (Source Sans 3 or Inter Tight), calm 200ms motion without bounce, conservative 4-8px radius, subtle 1-2 step elevation. Trigger when words like professional, enterprise, trustworthy, fintech or serious B2B come up.",
     category: CAT.frontend,
     tags: ["frontend"],
     badge: "CORP",
@@ -2902,7 +2902,7 @@ End with one line: COMMITTED-MODERN / NEEDS-USER-INPUT / WRONG-VIBE-PICKED — a
 
 ## Output
 
-Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed corporate-waarden (navy primary + humanist sans, 4-8 radius range, subtle 2-step elevation, 200ms calm motion, data-viz stance).
+Follow the output order of VibeStyle Step 3, with the pre-committed corporate values (navy primary + humanist sans, 4-8 radius range, subtle 2-step elevation, 200ms calm motion, data-viz stance).
 
 End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy hex chosen + the north star phrase.`,
   },
@@ -2910,7 +2910,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
     id: "vibe-dark-tech",
     name: "VibeDarkTech",
     description:
-      "Pre-committed design system voor dark-tech (devtools, AI products, terminal-style apps). North star: 'loud machine'. Linear dark/Vercel dark/Anthropic Console/Cursor/Raycast-vibe. Zinc-950 base, electric accent (mint/violet/neon), Geist Mono + Geist Sans, mono numerals, dense info-rich spacing, glow shadows (not drop shadows), 150ms snappy motion. Trigger als 'devtool', 'AI', 'terminal', 'developer-first', 'dark-mode-only' woorden vallen.",
+      "Pre-committed design system for dark tech (dev tools, AI products, terminal-style apps). North star: 'loud machine' (Linear dark, Vercel dark, Cursor, Raycast). Zinc-950 base, electric accent (mint/violet/neon), Geist Sans + Geist Mono, mono numerals, dense information-rich spacing, glow instead of drop shadows, snappy 150ms motion. Trigger when words like devtool, AI, terminal, developer-first or dark-mode-only come up.",
     category: CAT.frontend,
     tags: ["frontend"],
     badge: "DARK",
@@ -2929,7 +2929,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 - Consumer audiences who don't live in terminal — feels uninviting.
 - Marketing / sales surfaces that need broad approach → run a light variant in parallel.
 - Healthcare, finance for consumers — too aggressive.
-- Wherever a warmer or softer mood is brand-defining → use VibeStijl to commit a direction.
+- Wherever a warmer or softer mood is brand-defining → use VibeStyle to commit a direction.
 
 ## Reference brands
 
@@ -3090,7 +3090,7 @@ End with one line: COMMITTED-CORPORATE / NEEDS-NAVY-CHOICE / WRONG-VIBE — navy
 
 ## Output
 
-Volg de output-volgorde uit VibeStijl Step 3, met de pre-committed dark-tech-waarden (dark default + sans + mono, 11-14px dense ramp, 6-8 radius, glow elevation, 100-150ms snappy motion).
+Follow the output order of VibeStyle Step 3, with the pre-committed dark-tech values (dark default + sans + mono, 11-14px dense ramp, 6-8 radius, glow elevation, 100-150ms snappy motion).
 
 End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — accent hex chosen + the north star phrase.`,
   },
@@ -3099,7 +3099,7 @@ End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — ac
     id: "vibe-tokens",
     name: "VibeTokens",
     description:
-      "Design-token architectuur-audit: primitive → semantic → component tiers, W3C DTCG-format, Tailwind v4 @theme vs v3 config, dark mode via token-remap (nooit component-overrides), OKLCH-ramps en contrast-paren met CI-garantie. Detecteert drift met file:line bewijs: raw hex in componenten, arbitrary Tailwind values, dode tokens, phantom vars en Figma-vs-code mismatch. Trigger bij design-system opzet, dark mode toevoegen, multi-brand theming, Tailwind v4 migratie, of als 'kleuren zijn inconsistent' op een audit komt.",
+      "Design-token architecture audit: primitive → semantic → component tiers, W3C DTCG format, Tailwind v4 @theme vs v3 config, dark mode via token remapping (never component overrides), OKLCH ramps and contrast pairs guaranteed in CI. Detects drift with file:line evidence: raw hex in components, arbitrary Tailwind values, dead tokens, phantom vars and Figma-vs-code mismatches. Trigger for design-system setup, adding dark mode, multi-brand theming, a Tailwind v4 migration, or inconsistent colours.",
     category: CAT.frontend,
     tags: ["frontend", "quality"],
     badge: "TOKENS",
@@ -3107,7 +3107,7 @@ End with one line: COMMITTED-DARK-TECH / NEEDS-ACCENT-CHOICE / WRONG-VIBE — ac
 
 ## Scope guard
 
-- Picking a visual direction (palette, fonts, vibe) is NOT this skill — use VibeStijl, or the pre-committed VibeModern / VibeCorporate / VibeDarkTech. Visual polish on existing UI is VibeOntwerp. This skill audits the architecture that CARRIES those decisions.
+- Picking a visual direction (palette, fonts, vibe) is NOT this skill — use VibeStyle, or the pre-committed VibeModern / VibeCorporate / VibeDarkTech. Visual polish on existing UI is VibeDesign. This skill audits the architecture that CARRIES those decisions.
 - A throwaway landing page with 5 components does not need three tiers. If the repo has fewer than ~10 components and no design-system ambition, recommend Tailwind defaults plus a 10-line semantic layer and stop.
 - First detect the stack and name it: \`tailwind.config.js/ts\` present = Tailwind v3 config-first; \`@import "tailwindcss"\` plus \`@theme\` in CSS = v4 CSS-first; neither = plain CSS custom properties or CSS-in-JS. The audit rules below differ per stack.
 
@@ -3152,7 +3152,7 @@ If tokens live in JSON, use the W3C Design Tokens format for tool interop (Style
 - Spacing: one 4px-base scale exposed as tokens; an arbitrary \`p-[18px]\` means the scale failed — fix the scale, not the component.
 - Type: family / size+line-height composite / weight / tracking as tokens; ramp ≤ 7 sizes or nobody uses it consistently.
 - Radius, border-width, shadow steps, breakpoints.
-- Motion durations + easings as tokens (pair with VibeAnimatie for what should move).
+- Motion durations + easings as tokens (pair with VibeMotion for what should move).
 - Z-index as a named ladder (dropdown 1000 / sticky 1100 / modal 1300 / toast 1400) — ad-hoc z-indexes are the magic numbers of layering.
 
 ## Drift detection (run these, report counts)
@@ -3187,7 +3187,7 @@ End with one line: TOKEN-CLEAN / TIER-LEAKS / NO-SYSTEM, plus the count of raw v
     id: "vibe-data",
     name: "VibeData",
     description:
-      "Data-fetching en server-state review voor React apps: TanStack Query/SWR vs client state, optimistic mutations met rollback, staleTime/gcTime, races, request waterfalls, Suspense/RSC. Loading states afgestemd op verwachte duur — geen spinner-flash onder 100ms, nooit optimistic op payments. Trigger bij elke data-fetching layer review, na een 'flicker'- of race-bug, of als optimistic UI richting kritieke flows sluipt.",
+      "Data-fetching and server-state review for React apps: TanStack Query/SWR vs client state, optimistic mutations with rollback, staleTime/gcTime, races, request waterfalls, Suspense/RSC. Loading states tuned to expected duration — no spinner flash under 100ms, never optimistic on payments. Trigger for any data-fetching layer review, after a flicker or race bug, or when optimistic UI creeps toward critical flows.",
     category: CAT.frontend,
     tags: ["frontend", "quality"],
     badge: "DATA",
@@ -3280,7 +3280,7 @@ End with one line: SHIP / FLICKER-RISK / RACE-RISK, plus the worst data-flow bug
     id: "vibe-api",
     name: "VibeAPI",
     description:
-      "API-contract review in fasen: inventariseer gewijzigde endpoints via git diff, check tegen OpenAPI, detecteer breaking changes, dan design-lenzen (RFC 9457 errors, ETag/If-Match, caching, bulk + partial failure, 202-patterns, Idempotency-Key-valkuilen, deprecation headers). Trigger bij elke nieuwe endpoint, API-breaking change, public API release, of als de API 'rommelig' aanvoelt.",
+      "Phased API contract review: inventory changed endpoints via git diff, check against OpenAPI, detect breaking changes, then design lenses (RFC 9457 errors, ETag/If-Match, caching, bulk + partial failure, 202 patterns, Idempotency-Key pitfalls, deprecation headers). Trigger for every new endpoint, breaking API change, public API release, or an API that feels messy.",
     category: CAT.backend,
     tags: ["backend", "quality"],
     badge: "API",
@@ -3377,7 +3377,7 @@ End with one line: SHIP / BREAK-AND-VERSION / BLOCK, plus the worst contract iss
     id: "vibe-schema",
     name: "VibeSchema",
     description:
-      "Database-migratie veiligheid voor Postgres én MySQL/InnoDB. Expand/contract voor elke breaking change, lock_timeout-preamble, CONCURRENTLY-indexes, NOT VALID + VALIDATE in twee stappen, batched backfills met replica-lag bewaking, INSTANT DDL / gh-ost op MySQL. Trigger bij elke migratie, schema-wijziging, of voor je een ALTER TABLE op productie loslaat.",
+      "Database migration safety for Postgres and MySQL/InnoDB: expand/contract for every breaking change, a lock_timeout preamble, CONCURRENTLY indexes, NOT VALID + VALIDATE in two steps, batched backfills that watch replica lag, INSTANT DDL / gh-ost on MySQL. Trigger for every migration, schema change, or before running an ALTER TABLE in production.",
     category: CAT.backend,
     tags: ["database", "quality"],
     badge: "SCHEMA",
@@ -3447,7 +3447,7 @@ End with one line: SAFE-TO-RUN / NEEDS-TWO-STEP / UNSAFE + the riskiest statemen
     id: "vibe-observability",
     name: "VibeObservability",
     description:
-      "Volledige telemetry + alerting voor één service (merge van observability + monitoring). Instrumenteren: OpenTelemetry (W3C traceparent across services + async), structured JSON-logs op boundaries (PII gescrubd, mandatory fields, log levels), metrics (counters/histograms/gauges + cardinality-controle), traces (tail-based sampling), error-tracking (Sentry: release/env/user-id/breadcrumbs), health checks (liveness/readiness). Alarmeren: vier gouden signalen + RED/USE, alert op symptomen niet oorzaken, alert-kwaliteit (runbook/severity/owner, ≤3 false positives/maand), SLO's per user-journey + multi-window burn-rate, threshold-tuning methodologie, synthetic checks + RUM, cost-anomalie + status page. On-call: rotatie, handover, elke page → doc. Trigger bij nieuwe service, kritiek pad zonder zicht, voor je on-call gaat, na een incident, of bij alert-fatigue. Live incident → VibeIncident, blameless RCA-doc → VibePostmortem.",
+      "Full telemetry and alerting for one service. Instrument: OpenTelemetry (W3C traceparent across services and async work), structured JSON logs at boundaries (PII scrubbed, mandatory fields, log levels), metrics with cardinality control, tail-based trace sampling, error tracking (release/env/user/breadcrumbs), liveness/readiness checks. Alert: four golden signals + RED/USE, alert on symptoms not causes, alert quality (runbook, severity, owner, ≤3 false positives a month), SLOs per user journey with multi-window burn rates, synthetic checks + RUM, cost anomalies and a status page. On-call: rotation, handover, every page leads to a doc. Trigger for a new service, a critical path without visibility, before going on call, after an incident, or for alert fatigue. Live incident → VibeIncident; blameless RCA → VibePostmortem.",
     category: CAT.devops,
     tags: ["devops", "backend"],
     badge: "OBSERVE",
@@ -3564,7 +3564,7 @@ End with one line: OBSERVABLE-AND-ALERTED / GAPS / FLYING-BLIND, plus the worst 
     id: "vibe-auth",
     name: "VibeAuth",
     description:
-      "Auth-implementatie review: identiteit bewijzen — wachtwoorden, sessies, JWT, OAuth 2.1 + PKCE, 2FA/TOTP, passkeys/WebAuthn, password reset, account recovery. Trigger bij elke auth-wijziging, signup/login flow, sessie- of token-handling, of voor je auth in productie zet. NIET voor 'wie mag welke tenant-data zien' (RLS/tenant-isolatie/rolpermissies → VibeMultiTenant). Auth-bugs zijn de duurste.",
+      "Auth implementation review — proving identity: passwords, sessions, JWT, OAuth 2.1 + PKCE, 2FA/TOTP, passkeys/WebAuthn, password reset, account recovery. Trigger for every auth change, signup/login flow, session or token handling, or before shipping auth to production. NOT for 'who may see which tenant's data' (RLS, tenant isolation, role permissions → VibeMultiTenant). Auth bugs are the most expensive kind.",
     category: CAT.backend,
     tags: ["security", "backend"],
     badge: "AUTH",
@@ -3589,7 +3589,7 @@ End with one line: OBSERVABLE-AND-ALERTED / GAPS / FLYING-BLIND, plus the worst 
 - Server-side session store (or signed cookie with short expiry + refresh).
 - Rotate session ID on login and on privilege change.
 - Invalidate session server-side on logout — not just clear the cookie.
-- Three separate clocks (don't conflate them): idle timeout in minutes-to-hours for sensitive apps (a syndicus handling payment/dispute data → 2-8h), a longer absolute timeout, and a separate remember-me window. "30 days" is a remember-me window, NOT an idle timeout.
+- Three separate clocks (don't conflate them): idle timeout in minutes-to-hours for sensitive apps (an admin handling payment or dispute data → 2-8h), a longer absolute timeout, and a separate remember-me window. "30 days" is a remember-me window, NOT an idle timeout.
 - Refresh-token rotation with reuse detection: a replayed (already-rotated) refresh token invalidates the whole family.
 - Rotate/re-scope session claims on organization switch and on role change, not just on login.
 
@@ -3659,9 +3659,9 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
   },
   {
     id: "vibe-payment",
-    name: "VibeBetaling",
+    name: "VibePayments",
     description:
-      "Betalingsintegratie review. Stripe/provider-patronen, webhooks, idempotentie, currency handling, PCI scope, dunning. Trigger bij elke betaalintegratie, abonnementsflow, refund-pad, of voor je live betalingen accepteert.",
+      "Payment integration review: Stripe/provider patterns, webhooks, idempotency, currency handling, PCI scope, dunning. Trigger for any payment integration, subscription flow, refund path, or before accepting live payments.",
     category: CAT.backend,
     tags: ["backend", "security"],
     badge: "PAYMENT",
@@ -3715,7 +3715,7 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 
 **Tax (Stripe Tax — don't hand-roll)**
 - automatic_tax[enabled]=true on the Checkout Session / Subscription / Invoice. Without it you charge the wrong VAT.
-- tax_id_collection[enabled]=true (required=if_supported for EU B2B) so a syndic (a business) is prompted for its VAT number; up to 5 tax IDs per Customer.
+- tax_id_collection[enabled]=true (required=if_supported for EU B2B) so a business customer is prompted for its VAT number; up to 5 tax IDs per Customer.
 - Reverse charge is AUTOMATIC: with a format-valid eu_vat ID present Stripe sets the tax line to taxability_reason=reverse_charge, amount=0. Verify the invoice shows that — a hand-rolled "Article 196" line means Stripe Tax isn't wired up.
 - GAP to close: Stripe applies reverse charge on FORMAT conformance, not VIES validity. Consume the async result (customer.tax_ids[].verification.status) and flag/block a claimed reverse-charge on an unverified ID, or you eat the VAT on audit.
 - BE seller: charge origin VAT (21%) to BE consumers and non-VAT-registered customers; reverse charge only for cross-border EU B2B with a valid VAT ID. Domestic BE-to-BE B2B is NOT reverse-charged. The €10k OSS threshold is B2C distance sales only — don't conflate with B2B.
@@ -3732,7 +3732,7 @@ End with one line: SHIP / HARDEN / BLOCK + the worst gap.`,
 - Downgrade is reversible if they pay during a recovery window.
 
 **Subscriptions**
-- Per-unit pricing (your model): a Price with fixed unit_amount and subscription_item.quantity = number of units. Quantity is the source of truth, updated when a syndic adds/removes a building or lot. A quantity change fires customer.subscription.updated — reconcile against the live subscription, not the payload delta.
+- Per-unit pricing (your model): a Price with fixed unit_amount and subscription_item.quantity = number of units. Quantity is the source of truth, updated when a customer adds or removes a seat, project or location. A quantity change fires customer.subscription.updated — reconcile against the live subscription, not the payload delta.
 - On a quantity/plan change set proration_behavior EXPLICITLY (create_prorations | none | always_invoice) and document it — silent default proration surprises customers.
 - Metered usage (not seat-count) uses Billing Meters + the Meter Events API; the legacy usage-records API was removed in API version 2025-03-31.basil.
 - Cancellation: end of period vs. immediate clearly distinguished.
@@ -3778,7 +3778,7 @@ End with one line: SHIP / WEBHOOK-GAP / BLOCK + the worst gap.`,
     id: "vibe-upload",
     name: "VibeUpload",
     description:
-      "Beveiligde file-upload review over de hele pipeline: intake, magic-byte validatie, presigned-URL valkuilen (size niet afgedwongen op PUT), Supabase Storage RLS, decompression bombs, SVG/ZIP-aanvallen, virus scan, veilig serveren. Trigger bij elke upload-feature, attachment-flow, of als gebruikers bestanden naar je server of bucket sturen.",
+      "Secure file-upload review across the whole pipeline: intake, magic-byte validation, presigned-URL pitfalls (size not enforced on PUT), storage bucket policies, decompression bombs, SVG/ZIP attacks, virus scanning, safe serving. Trigger for any upload feature, attachment flow, or when users send files to your server or bucket.",
     category: CAT.backend,
     tags: ["security", "backend"],
     badge: "UPLOAD",
@@ -3841,7 +3841,7 @@ End with one line: SHIP / TIGHTEN / BLOCK, plus the worst reachable issue.`,
     id: "vibe-realtime",
     name: "VibeRealtime",
     description:
-      "Realtime / websocket review. Authn/authz op elk event, reconnect-strategie, backpressure, optimistic UI. Trigger bij websockets, SSE, presence, chat, collaborative features, of als 'live updates' op de roadmap staan.",
+      "Realtime/WebSocket review: authentication and authorisation on every event, reconnect strategy, backpressure, optimistic UI. Trigger for WebSockets, SSE, presence, chat, collaborative features, or 'live updates' on the roadmap.",
     category: CAT.backend,
     tags: ["backend", "frontend"],
     badge: "REALTIME",
@@ -3957,7 +3957,7 @@ End with one line: ROBUST / FRAGILE / BLOCK + the worst failure mode unhandled.`
     id: "vibe-email",
     name: "VibeEmail",
     description:
-      "Transactionele email review: SPF/DKIM/DMARC mét alignment, Gmail/Yahoo/Outlook bulk-sender regels (RFC 8058 one-click unsubscribe, spam-rate < 0.3% Postmaster), subdomain-scheiding transactioneel vs marketing, bounce/complaint webhooks + suppression list. Trigger bij elke transactionele mail (signup, reset, receipt), nieuwe template, DNS/domein-wijziging, of als mails in spam belanden.",
+      "Transactional email review: SPF/DKIM/DMARC with alignment, Gmail/Yahoo/Outlook bulk-sender rules (RFC 8058 one-click unsubscribe, spam rate under 0.3% in Postmaster Tools), separate subdomains for transactional vs marketing, bounce/complaint webhooks and a suppression list. Trigger for every transactional mail (signup, reset, receipt), a new template, a DNS/domain change, or mail landing in spam.",
     category: CAT.backend,
     tags: ["backend", "growth"],
     badge: "EMAIL",
@@ -4029,7 +4029,7 @@ End with one line: DELIVERABLE / SPAM-RISK / BLOCK, plus the single change that 
     id: "vibe-cache",
     name: "VibeCache",
     description:
-      "Caching strategie review: Redis/Memcached/CDN/in-memory. Pattern named (cache-aside/read-through/write-through/write-behind), geen infinite TTLs, jittered TTL ±10% om synchronized expiry te voorkomen, stampede-protection (single-flight, probabilistic early expiration via XFetch, lock-on-miss), negative caching voor misses met kortere TTL, version-tagged keys (tenant+locale+flag+schema), eviction policy matches workload, observability (hit/miss/eviction rate + p99), PII niet gecached of encrypted at rest. Trigger bij elke Redis-implementatie, na een cache-stampede outage, of voor je 'gewoon Redis ervoor zetten' doet.",
+      "Caching strategy review (Redis/Memcached/CDN/in-memory): a named pattern (cache-aside, read-through, write-through, write-behind), no infinite TTLs, ±10% TTL jitter against synchronised expiry, stampede protection (single-flight, XFetch early expiry, lock-on-miss), negative caching with shorter TTLs, version-tagged keys (tenant, locale, flag, schema), an eviction policy that fits the workload, hit/miss/eviction and p99 metrics, and no unencrypted PII in cache. Trigger for any Redis implementation, after a stampede outage, or before 'just putting Redis in front of it'.",
     category: CAT.backend,
     tags: ["backend", "database"],
     badge: "CACHE",
@@ -4114,7 +4114,7 @@ End with one line: CACHE-HEALTHY / STAMPEDE-RISK / NO-STRATEGY — current hit r
     id: "vibe-queue",
     name: "VibeQueue",
     description:
-      "Background-jobs / queue review: BullMQ/Sidekiq/SQS/Cloud Tasks. Idempotentie (business-ID keyed), retry + backoff + jitter, DLQ + replay, visibility-timeout, per-tenant concurrency (geen noisy-neighbor), graceful shutdown, saga's. Trigger bij elk background-job-systeem, na een 'job draaide niet / draaide twee keer'-bug, of voor je SQS/BullMQ in productie zet.",
+      "Background job/queue review (BullMQ, Sidekiq, SQS, Cloud Tasks): idempotency keyed on business IDs, retry with backoff and jitter, DLQ + replay, visibility timeouts, per-tenant concurrency (no noisy neighbours), graceful shutdown, sagas. Trigger for any background-job system, after a 'job didn't run / ran twice' bug, or before putting a queue into production.",
     category: CAT.backend,
     tags: ["backend", "workflow"],
     badge: "QUEUE",
@@ -4210,7 +4210,7 @@ End with one line: SHIP / RETRY-STORM-RISK / NO-DLQ-DISCIPLINE — worst gap.`,
     id: "vibe-prompt",
     name: "VibePrompt",
     description:
-      "Prompt-engineering review (van bestaande prompts in code). Rol/taak/format-duidelijkheid, voorbeelden, structured outputs, cache-aligned ordering, token-budget, versionering + evals. Trigger bij prompt-wijzigingen, slechte LLM-output, of voor een prompt naar productie gaat. (Voor het herschrijven van JOUW input → zie VibePromptCoach.)",
+      "Prompt-engineering review of prompts that live in code: role/task/format clarity, examples, structured outputs, cache-friendly ordering, token budget, versioning and evals. Trigger for prompt changes, poor LLM output, or before a prompt goes to production. (To rewrite YOUR own request, use VibePromptCoach.)",
     category: CAT.ai,
     tags: ["ai", "quality"],
     badge: "PROMPT",
@@ -4331,11 +4331,11 @@ End with one line: SHIP / TIGHTEN / REWRITE + the biggest gap (injection / cost 
     id: "vibe-agent",
     name: "VibeAgent",
     description:
-      "Agent-ontwerp review (Claude Agent SDK of hand-rolled loop). Veto's: geen max-turns/kostenplafond, ongegate destructieve tools, secrets in context, ongevalideerde tool-args. Checkt hooks, permission-callbacks, subagents, compaction, tool-schemas, stop-criteria en kosten/caching. Trigger bij elke agent-bouw, multi-step LLM-flow, tool-use feature, of voor je een agent naar productie zet.",
+      "Agent design review (Claude Agent SDK or a hand-rolled loop). Vetoes: no max turns or cost ceiling, ungated destructive tools, secrets in context, unvalidated tool arguments. Checks hooks, permission callbacks, subagents, compaction, tool schemas, stop criteria and cost/caching. Trigger for any agent build, multi-step LLM flow, tool-use feature, or before shipping an agent.",
     category: CAT.ai,
     tags: ["ai", "security"],
     badge: "AGENT",
-    body: `Review the agent design in this change. An agent is an LLM that decides which tools to call in a loop. Three failure modes dominate: it loops forever, it calls a destructive tool wrongly, it costs more than the value of its output. Scope: agent architecture + harness. Tool/MCP server design → VibeMCP. Injection / exfiltration → VibeLLMVeiligheid. Eval methodology → VibeEvals. Prompt structure / cache layout → VibePrompt.
+    body: `Review the agent design in this change. An agent is an LLM that decides which tools to call in a loop. Three failure modes dominate: it loops forever, it calls a destructive tool wrongly, it costs more than the value of its output. Scope: agent architecture + harness. Tool/MCP server design → VibeMCP. Injection / exfiltration → VibeLLMSafety. Eval methodology → VibeEvals. Prompt structure / cache layout → VibePrompt.
 
 ## Veto items (auto-fail, fix before anything else)
 
@@ -4418,9 +4418,9 @@ End with one line: SHIP / GUARDRAIL-FIRST / BLOCK + the worst loop or destructiv
   },
   {
     id: "vibe-llm-safety",
-    name: "VibeLLMVeiligheid",
+    name: "VibeLLMSafety",
     description:
-      "LLM-veiligheidsreview. Prompt injection, output-validatie, indirecte injection via RAG/web, rate limits, secret-lekkage. Trigger bij elke LLM-feature, agent met tools, RAG-pipeline, of als gebruikers de prompt kunnen beïnvloeden.",
+      "LLM safety review: prompt injection, output validation, indirect injection via RAG/web content, rate limits, secret leakage. Trigger for any LLM feature, agent with tools, RAG pipeline, or when users can influence the prompt.",
     category: CAT.ai,
     tags: ["ai", "security", "quality"],
     badge: "SAFETY",
@@ -4511,7 +4511,7 @@ End with one line: SAFE / INJECTION-RISK / BLOCK + the worst reachable attack.`,
     id: "vibe-evals",
     name: "VibeEvals",
     description:
-      "LLM eval-framework review. Testset, grading rubrics (pairwise > absolute voor subjectieve kwaliteit), judge-kalibratie, regression-dekking, kosten-tracking, failure-analyse. Trigger bij elke LLM-feature voor productie, prompt-wijziging, of als je nog geen geautomatiseerde kwaliteitscheck hebt.",
+      "LLM eval framework review: test set, grading rubrics (pairwise beats absolute for subjective quality), judge calibration, regression coverage, cost tracking, failure analysis. Trigger before any LLM feature reaches production, for prompt changes, or when there is no automated quality check yet.",
     category: CAT.ai,
     tags: ["ai", "testing", "quality"],
     badge: "EVAL",
@@ -4682,7 +4682,7 @@ End with one line: COVERED / GAPS / NO-EVALS + the riskiest uncovered failure mo
     id: "vibe-rag",
     name: "VibeRAG",
     description:
-      "RAG-pipeline review: chunking, Anthropic Contextual Retrieval, hybride dense+BM25-retrieval met reranking, query-rewriting, grounding/citatie-afdwinging, RAGAS-eval en index-hygiëne. Trigger bij het bouwen of debuggen van elke RAG / knowledge-base-AI, of als 'mijn agent hallucineert' of retrieval-kwaliteit het probleem is.",
+      "RAG pipeline review: chunking, contextual retrieval, hybrid dense + BM25 retrieval with reranking, query rewriting, enforced grounding and citations, RAGAS-style evals and index hygiene. Trigger when building or debugging any RAG or knowledge-base AI, or when 'my agent hallucinates' or retrieval quality is the problem.",
     category: CAT.ai,
     tags: ["ai", "backend", "quality"],
     badge: "RAG",
@@ -4775,11 +4775,11 @@ End with one line: PRODUCTION-READY / RETRIEVAL-WEAK / NO-GROUNDING — current 
     id: "vibe-mcp",
     name: "VibeMCP",
     description:
-      "Model Context Protocol server-design review: spec-compliance (rev 2025-06-18), strikte tool-schemas + server-side hervalidatie, Streamable HTTP-transport, OAuth 2.1-auth, sampling-guards en MCP supply-chain-risico. Trigger bij het bouwen van een MCP-server, ontwerpen van agent-tools, of voor je een community-MCP installeert.",
+      "Model Context Protocol server design review: spec compliance, strict tool schemas with server-side revalidation, Streamable HTTP transport, OAuth 2.1 auth, sampling guards and MCP supply-chain risk. Trigger when building an MCP server, designing agent tools, or before installing a community MCP server.",
     category: CAT.ai,
     tags: ["ai", "backend", "security"],
     badge: "MCP",
-    body: `Review a Model Context Protocol server. MCP is the emerging standard for connecting AI agents to tools and resources (modelcontextprotocol.io, spec rev 2025-06-18). MCP servers are also a new supply-chain surface — multiple malicious servers have been published.
+    body: `Review a Model Context Protocol server. MCP is the standard for connecting AI agents to tools and resources (modelcontextprotocol.io; current spec revision 2025-11-25 — check the versioning page before citing a revision, and note what the server negotiates). MCP servers are also a new supply-chain surface — multiple malicious servers have been published.
 
 ## Spec compliance
 
@@ -4800,7 +4800,7 @@ Tool descriptions are what the agent reads to decide whether to call. Bad descri
 - **Server-side re-validate** before execution — never trust LLM-generated args. Even validated schema can contain semantically wrong values.
 - **Return shape documented** — output schema too, so clients can render.
 
-## Tool annotation hints (2025-06-18 spec)
+## Tool annotation hints (spec 2025-06-18 and later)
 
 Annotations let the client / host display correct UX without re-reading the description. Set them honestly:
 
@@ -4811,7 +4811,7 @@ Annotations let the client / host display correct UX without re-reading the desc
 
 Hints are NOT a security boundary — they're UX guidance. Server-side authorization still required.
 
-## Roots (workspace boundaries, 2025 spec)
+## Roots (workspace boundaries)
 
 - Roots declare filesystem / URI boundaries the server may operate within. \`roots: [{ uri: "file:///workspace/proj" }]\`.
 - Servers should refuse / reject operations outside declared roots. Defense in depth for path-traversal risks.
@@ -4877,12 +4877,12 @@ If your server uses sampling (server-initiated LLM calls), **require human appro
 
 End with one line: PRODUCTION-READY / AUTH-GAP / SUPPLY-CHAIN-RISK — worst issue.`,
   },
-  // ─── GROEI ───────────────────────────────────────────────────────────
+  // ─── GROWTH ───────────────────────────────────────────────────────────
   {
     id: "vibe-seo",
     name: "VibeSEO",
     description:
-      "Comprehensive SEO audit met 20 categorieën, ~250 regels, evidence-backed findings, en SEO Health Score 0-100 met letter grade. Industry-aware (SaaS/ecommerce/local/publisher/agency). Dekt technische SEO, content/E-E-A-T, schema, Core Web Vitals (INP), JS rendering, images, links, URL structure, hreflang, social, mobile, accessibility, AI/GEO readiness (llms.txt), HTML validation, redirects, en cookie consent. Trigger bij elke landing page, blog post, productpagina, sitemap audit, indexing-probleem, ranking-drop, voor je vindbaarheid serieus neemt, of als 'waarom rank ik niet' op tafel ligt.",
+      "Comprehensive SEO audit: 20 categories, ~250 rules, evidence-backed findings and an SEO Health Score (0-100 with letter grade). Industry-aware (SaaS, e-commerce, local, publisher, agency). Covers technical SEO, content/E-E-A-T, schema, Core Web Vitals (INP), JS rendering, images, links, URL structure, hreflang, social, mobile, accessibility, AI/GEO readiness (llms.txt), HTML validation, redirects and cookie consent. Trigger for any landing page, blog post, product page, sitemap audit, indexing problem, ranking drop, or 'why don't I rank'.",
     category: CAT.growth,
     tags: ["content", "growth", "quality"],
     badge: "SEO",
@@ -5116,7 +5116,7 @@ Run every category that applies. Each finding contributes to its category score;
 
 ## Local SEO (only when industry = Local Service)
 
-Quick pass only — the full local workflow (GBP optimization, Belgian citations, review playbook, location-page strategy, post-DMA local pack reality) lives in VibeLocalSEO; defer there for any dedicated local engagement. Here, verify:
+Quick pass only — the full local workflow (GBP optimization, local citations, review playbook, location-page strategy, post-DMA local pack reality) lives in VibeLocalSEO; defer there for any dedicated local engagement. Here, verify:
 - Google Business Profile claimed, fully completed, category accurate.
 - NAP (name, address, phone) consistent across site, GBP, citations.
 - LocalBusiness schema with correct subtype (Dentist, Restaurant, Plumber, etc.) and full address + geo.
@@ -5167,7 +5167,7 @@ If a tool isn't available (no headless browser, no CWV data), say so explicitly 
 
 ## When NOT to use this skill
 
-- Pure design / copy feedback (use VibeOntwerp / VibeTekst).
+- Pure design / copy feedback (use VibeDesign / VibeCopy).
 - Featured-snippet specific work (use VibeAEO).
 - LLM-citation strategy beyond on-page (use VibeAEO).
 - Dedicated local-findability work — GBP, citations, reviews, local pack (use VibeLocalSEO).
@@ -5179,7 +5179,7 @@ End with one line: A-RANK-READY / NEEDS-WORK / BLOCKED-FROM-INDEX — letter gra
     id: "vibe-aeo",
     name: "VibeAEO",
     description:
-      "AI-zoekzichtbaarheid in één skill (merge van answer-engine + generative-engine optimalisatie). Audit + rewrite zodat je pagina geciteerd wordt door Google AI Overviews, featured snippets, Bing Copilot, Perplexity, ChatGPT, Claude, Gemini en voice. Princeton+AutoGEO lift-formules (Quotation +41%, Statistics +33%, Fluency +29%, Cite Sources +27%, beste stack Fluency+Statistics), veto-gating, scoreable rubric 0-100, entity-ladder (Wikipedia → Wikidata QID → Knowledge Panel), training-data presence (Reddit ~40%, Wikipedia ~26% van citaties), 15+ AI-bot allowlist met Anthropic three-bot rule, llms.txt + llms-full.txt, IndexNow, prompt-testing methodologie (15-20 prompts × engines × 14-dagen pre/post), multi-turn persistence, cross-platform citation map. Trigger bij 'waarom citeert ChatGPT mij niet', content die antwoorden moet winnen in AI Overviews / PAA / featured snippets, LLM-zoekers als doelgroep, of brand-visibility in AI-antwoorden.",
+      "AI search visibility in one skill (answer-engine + generative-engine optimisation). Audit and rewrite so pages get cited by Google AI Overviews, featured snippets, Copilot, Perplexity, ChatGPT, Claude, Gemini and voice assistants: research-backed lift tactics (quotations, statistics, fluency, cited sources), veto gating, a 0-100 rubric, the entity ladder (Wikipedia → Wikidata → Knowledge Panel), training-data presence (Reddit, Wikipedia), an AI-crawler allowlist, llms.txt, IndexNow, and a prompt-testing method (15-20 prompts × engines, measured before and after). Trigger for 'why doesn't ChatGPT cite me', content that must win AI Overviews/PAA/featured snippets, or brand visibility in AI answers.",
     category: CAT.growth,
     tags: ["content", "growth", "ai"],
     badge: "AEO",
@@ -5405,7 +5405,7 @@ End with one line: AI-CITABLE / QUOTABLE-BUT-OBSCURE / NOT-ELIGIBLE / VETO-FAIL,
     id: "vibe-analytics",
     name: "VibeAnalytics",
     description:
-      "Analytics- en measurement-audit die cijfers betrouwbaar maakt: GA4 vs privacy-first (Plausible/Umami/Fathom) vs product analytics (PostHog/Mixpanel), Consent Mode v2, server-side events voor kritieke conversies (ad blockers + ITP verliezen 25-40% van client events), event-taxonomie met schema-doc, identity stitching, UTM-hygiëne, attributie-sanity tegen de database als bron van waarheid, en dashboards die beslissingen beantwoorden. Trigger bij elke analytics-setup of -wijziging, conversie-tracking, 'kloppen onze cijfers wel', of als 'we weten niet wat gebruikers doen' jouw probleem is.",
+      "Analytics and measurement audit that makes the numbers trustworthy: GA4 vs privacy-first tools (Plausible, Umami, Fathom) vs product analytics (PostHog, Mixpanel), Consent Mode v2, server-side events for critical conversions (ad blockers and ITP lose a large share of client events), an event taxonomy with a schema doc, identity stitching, UTM hygiene, attribution checked against the database as source of truth, and dashboards that answer decisions. Trigger for any analytics setup or change, conversion tracking, 'are our numbers right', or 'we don't know what users do'.",
     category: CAT.growth,
     tags: ["growth", "devops", "quality"],
     badge: "ANALYTICS",
@@ -5420,7 +5420,7 @@ End with one line: AI-CITABLE / QUOTABLE-BUT-OBSCURE / NOT-ELIGIBLE / VETO-FAIL,
 ## Veto items (auto-fail, fix before anything else)
 
 - A revenue-critical conversion (purchase, subscription, signup) tracked CLIENT-SIDE ONLY. Ad blockers, Safari/Firefox tracking prevention, and consent declines silently drop 25-40% of client events — pricing and ad-spend decisions are then made on a biased sample. Always P0.
-- Any marketing/analytics tracker firing BEFORE consent for EU visitors. Check: does the gtag / posthog / fbq init run unconditionally on page load, or inside a consent callback? GDPR + ePrivacy violation, and Belgian GBA/APD fines are real.
+- Any marketing/analytics tracker firing BEFORE consent for EU visitors. Check: does the gtag / posthog / fbq init run unconditionally on page load, or inside a consent callback? GDPR + ePrivacy violation, and data-protection authority fines are real.
 - PII in event payloads or user properties: email, full name, phone number, precise address. GA4's terms forbid it outright; GDPR makes it a liability in every tool. Hashing PII is still PII.
 - Google Ads / GA4 audiences targeting EEA without Consent Mode v2 signals (ad_user_data + ad_personalization): since March 2024 Google drops those audiences and conversions entirely — ad spend measured against nothing.
 - No event schema document anywhere in the repo: the taxonomy WILL rot within a quarter.
@@ -5432,7 +5432,7 @@ Grep the codebase for: gtag( / GTM- / dataLayer.push (Google), posthog, plausibl
 ## Tool choice (2026 reality)
 
 - **GA4**: free, BigQuery export, required-ish when spending on Google Ads. Costs: thresholded/sampled reports, consent-modeled data, 14-month max retention on the free tier, and an exploration UI most clients never learn. Don't default to it for a brochure site.
-- **Plausible / Umami / Fathom**: cookieless, lightweight (~1KB script), EU-hosted options. Usually the right answer for a Belgian agency's marketing sites. Widely run without a consent banner for analytics-only configs, but cookieless does NOT automatically mean consent-free — verify the config sets no persistent identifier and document the legal basis against current GBA/APD guidance.
+- **Plausible / Umami / Fathom**: cookieless, lightweight (~1KB script), EU-hosted options. Usually the right answer for EU marketing sites. Widely run without a consent banner for analytics-only configs, but cookieless does NOT automatically mean consent-free — verify the config sets no persistent identifier and document the legal basis against the current guidance of the relevant data-protection authority.
 - **PostHog / Mixpanel / Amplitude**: product analytics — funnels, retention, flags, session replay. One of these for the app. Replay is personal data: mask inputs, gate on consent.
 - Sane stack: one product-analytics tool for the app + one lightweight tool for the marketing site + GA4 only if ads demand it.
 
@@ -5506,16 +5506,16 @@ End with one line: INSTRUMENTED / BLINDSPOTS / NO-TRACKING, plus the single busi
     id: "vibe-i18n",
     name: "VibeI18n",
     description:
-      "Internationalisatie review: locale-strategie, vertaalsleutels, ICU plurals via CLDR, de volledige Intl API-surface, getal/datum/valuta-formatting, NL/FR/EN voor BE (nl-BE vs nl-NL, septante/nonante), RTL-readiness met logical properties, en Unicode-hygiëne (NFC, graphemes, confusables). Met grep-gedreven inventory van hardcoded strings en fake plurals. Trigger bij multi-language UI, locale-launch, BE-specifieke contexten, of als 'we moeten ook in het Frans' speelt.",
+      "Internationalisation review: locale strategy, translation keys, ICU plurals via CLDR, the full Intl API surface, number/date/currency formatting, regional variants (en-GB vs en-US, nl-BE vs nl-NL, fr-BE vs fr-FR), RTL readiness with logical properties, and Unicode hygiene (NFC, graphemes, confusables). Includes a grep-driven inventory of hardcoded strings and fake plurals, plus a worked Belgium market pack. Trigger for a multi-language UI, a new locale launch, or 'we also need this in French'.",
     category: CAT.growth,
     tags: ["frontend", "content", "quality"],
     badge: "I18N",
-    body: `Review the internationalization setup in this change. Belgium-specific focus: NL / FR / EN. Evidence-first: quote file:line plus the offending snippet for every finding.
+    body: `Review the internationalization setup in this change against the product's actual target markets (state them first; if unknown, ask once). Evidence-first: quote file:line plus the offending snippet for every finding.
 
 ## Scope guard
 
 - Single-locale app with zero locale plans: don't demand an i18n framework. Only flag the locale-independent bugs (hardcoded date/number formats, money via toFixed, grapheme miscounts) and the irreversible sins that make a later locale launch expensive (string concatenation, fake plurals).
-- hreflang / multilingual SEO depth: hand off to VibeSEO (category 16). Local findability per language region (NL vs FR keywords, GBP language): VibeLocalSEO. Translation copy quality and tone: VibeTekst.
+- hreflang / multilingual SEO depth: hand off to VibeSEO (category 16). Local findability per language region (keywords per language, GBP language): VibeLocalSEO. Translation copy quality and tone: VibeCopy.
 - Review the MECHANISM, not translation files line-by-line for fluency.
 
 ## Phase 1 — Inventory (grep before judging)
@@ -5535,7 +5535,7 @@ Hunt hardcoded strings and locale bugs with targeted searches; report totals + t
 ## Strings
 - All user-facing strings in translation files, never inline.
 - Translation keys: descriptive, hierarchical, namespaced: \`auth.login.error.invalid_credentials\`.
-- No string concatenation across translated parts — use placeholders: \`{{count}} berichten\`.
+- No string concatenation across translated parts — use placeholders: \`{{count}} messages\`.
 - Translator notes / context for ambiguous keys.
 
 ## The Intl API surface (use it; don't reinvent)
@@ -5552,7 +5552,7 @@ Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the c
 - **\`Intl.DisplayNames(locale, { type: 'language' | 'region' | 'currency' })\`** — get the localized display name for a code ("BE" → "Belgium" / "België" / "Belgique").
 - **Currency**: store as integer minor units + ISO 4217 code; format with \`Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' })\`.
 - **Dates**: store UTC; render in user's TZ via \`timeZone\` option. \`Intl.DateTimeFormat().resolvedOptions().timeZone\` to detect.
-- **Temporal API** (Stage 3, polyfillable today) — modern replacement for legacy \`Date\` arithmetic. Better TZ handling, no mutation, calendar-aware.
+- **Temporal API** (TC39 Stage 4 since March 2026; shipped in Firefox 139+ and Chrome/Edge 144+, not yet in stable Safari — keep a polyfill for Safari/iOS) — modern replacement for legacy \`Date\` arithmetic. Better TZ handling, no mutation, calendar-aware.
 
 **Plurals work right with CLDR categories**:
 
@@ -5561,31 +5561,31 @@ Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the c
     new Intl.PluralRules('ru').select(3)  // "few"  — Russian has 4 forms
 
 ## Pluralization
-- ICU MessageFormat or i18n library's plural rules.
-- NL: "1 bericht" / "2 berichten" (one/other).
-- FR: "1 message" / "2 messages" (one/other; agrees with treatment).
-- EN: "1 message" / "2 messages" (one/other).
+- ICU MessageFormat or the i18n library's plural rules, driven by CLDR categories per locale.
+- Many European languages use one/other (EN "1 message / 2 messages", NL "1 bericht / 2 berichten"); Polish, Russian, Arabic and Welsh need more forms, and French treats 0 as singular ("0 message").
 - Don't fake it with \`count > 1 ? "s" : ""\` — breaks in many languages.
 
 ## Layout
-- NL is ~10-20% shorter than EN; FR is ~15-25% longer. Components flex for variable length.
+- Text length varies a lot per language: German and French typically run 15-35% longer than English, CJK much shorter. Components flex for variable length.
 - Logical CSS properties (margin-inline-start vs margin-left, padding-block vs padding-top) — free RTL correctness.
 - Test with pseudo-locale ([Tëst Strîng — èxtended]) to catch hardcoded strings.
 
-## Belgium specifics
-- nl-BE vs nl-NL: different vocabulary ("gsm" in BE, "mobiel" in NL; "factuur" in both but "rekening" only in NL).
-- fr-BE vs fr-FR: numbers ("nonante" in BE, "quatre-vingt-dix" in FR; "septante" in BE, "soixante-dix" in FR).
-- Postal code format: 4 digits, no space.
-- VAT format: BE0XXXXXXXXX.
-- Phone: +32 prefix; mobile starts with 04.
+## Market specifics (per target market)
+- Regional language variants are real locales, not cosmetic: en-GB vs en-US, pt-BR vs pt-PT, nl-BE vs nl-NL, fr-BE/fr-CA vs fr-FR. Vocabulary, number words and formality differ; pick the regional locale where the audience is regional.
+- Postal code, VAT/tax-ID and phone formats differ per country: validate with a maintained library (e.g. libphonenumber for phones), never one hand-written regex for "all countries".
+
+Market pack — Belgium (worked example, trilingual NL/FR/DE + EN for business):
+- nl-BE vs nl-NL: different vocabulary ("gsm" in BE, "mobiel" in NL).
+- fr-BE vs fr-FR: number words ("septante"/"nonante" in BE vs "soixante-dix"/"quatre-vingt-dix" in FR).
+- Postal code: 4 digits. VAT number: BE + 10 digits (BE0XXXXXXXXX). Phone: +32, mobile numbers start with 04.
 
 ## Translation memory
 - Glossary of brand terms NOT to translate (product names, taglines).
-- Tone guide per locale (you/u vs tu/vous distinction in FR; je/u in NL).
+- Tone guide per locale: formal vs informal address (tu/vous, du/Sie, je/u) is a product decision, made once and applied everywhere.
 
 ## Locale negotiation
 - Accept-Language header + saved user preference + URL.
-- Sensible default (often EN for B2B, NL for BE consumer).
+- Sensible default: the primary market's language, or EN for international B2B.
 - Switcher accessible (not buried in settings).
 
 ## Right-to-left readiness
@@ -5607,7 +5607,7 @@ Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the c
 - **IDN (Internationalized Domain Names)** — \`example.中国\` becomes \`xn--example-7uo\` after Punycode encoding. Email/URL validation libraries must handle both forms.
 
 ## SEO
-- hreflang covers every translated page; localized URLs (/nl/over-ons not /nl/about); translated metadata (title, description, OG tags). Full hreflang/indexing audit: VibeSEO.
+- hreflang covers every translated page; localized URLs (/de/ueber-uns not /de/about); translated metadata (title, description, OG tags). Full hreflang/indexing audit: VibeSEO.
 
 ## False-positive filters (don't flag)
 
@@ -5622,9 +5622,9 @@ Backed by **CLDR (Common Locale Data Repository, Unicode Consortium)** — the c
 2. Hardcoded-string inventory: total count + top 10 with file:line.
 3. Intl misuse table: pattern | count | worst instance (file:line) | fix.
 4. Plural & concatenation violations, each with the ICU MessageFormat replacement.
-5. Belgium gaps: nl-BE/fr-BE vocabulary, postal/VAT/phone format handling.
+5. Market gaps: regional variants, postal/tax-ID/phone format handling for each target market.
 6. RTL + Unicode debt: one paragraph each, only if relevant to the product's roadmap.
-7. Handoffs: hreflang/SEO items for VibeSEO, copy/tone items for VibeTekst.
+7. Handoffs: hreflang/SEO items for VibeSEO, copy/tone items for VibeCopy.
 8. Patches for the top 3 fixes.
 
 End with one line: LOCALE-READY / GAPS / HARDCODED, plus the worst issue and the locale most at risk.`,
@@ -5635,7 +5635,7 @@ End with one line: LOCALE-READY / GAPS / HARDCODED, plus the worst issue and the
     id: "vibe-deploy",
     name: "VibeDeploy",
     description:
-      "Pre-deploy checklist. Tests, migraties, env vars, feature flags, health checks, rollback-plan, post-deploy watch. Trigger voor elke productie-deploy, release-branch merge, of als 'gaan we gewoon shippen?' op tafel ligt.",
+      "Pre-deploy checklist: tests, migrations, env vars, feature flags, health checks, rollback plan, post-deploy watch. Trigger before every production deploy, release-branch merge, or 'shall we just ship it?'.",
     category: CAT.devops,
     tags: ["devops", "workflow", "quality"],
     badge: "DEPLOY",
@@ -5745,7 +5745,7 @@ Quote file:line for any pre-flight issue. End with one line: GO / GO-WITH-WATCH 
     id: "vibe-incident",
     name: "VibeIncident",
     description:
-      "Live incident response playbook van page tot resolution. Severity rubric (SEV1-4 met duidelijke escalatie). Roles binnen 5 min (Incident Commander single decision-maker NIET hands-on, Comms Lead, Ops Lead, Scribe). Dedicated #inc-channel + bridge + status page acknowledged ≤10 min voor SEV1/2. Comms cadence (SEV1 30min ook 'no update', SEV2 hourly, legal-approved templates voor breach). Mitigate before diagnose (rollback/flag-off/failover/drain/rate-limit voor RCA). Real-time timeline kept by Scribe in UTC. Handover script bij on-call boundary. Trigger op het moment dat alerts in rood gaan voor SEV1/2, voor je on-call kickt off, of na een bad incident om de volgende keer beter te zijn. Voor blameless RCA-doc daarna: VibePostmortem.",
+      "Live incident response from page to resolution: severity rubric (SEV1-4 with clear escalation); roles within 5 minutes (an Incident Commander who decides but stays hands-off, Comms Lead, Ops Lead, Scribe); a dedicated incident channel, bridge and status page acknowledged within 10 minutes for SEV1/2; a comms cadence (SEV1 every 30 minutes, even 'no update'); mitigate before diagnosing (rollback, flag off, failover, drain, rate limit); a real-time UTC timeline; a handover script at on-call boundaries. Trigger the moment alerts turn red for SEV1/2, before an on-call shift, or after a bad incident. For the blameless RCA afterwards: VibePostmortem.",
     category: CAT.devops,
     tags: ["devops", "workflow"],
     badge: "INCIDENT",
@@ -5835,7 +5835,7 @@ End with one line: STABILIZED / DEGRADED / ACTIVELY-FAILING — current severity
     id: "vibe-flags",
     name: "VibeFlags",
     description:
-      "Feature-flag hygiene om flag-debt te voorkomen. Types gescheiden per lifecycle (release temp days-weeks, experiment temp weeks-months, ops/kill-switch permanent, permission permanent). Naming convention <type>_<area>_<verb>. Elke temp flag heeft owner + creation date + sunset date in metadata; CI fails als sunset gepasseerd. Targeting rules version-controlled (LaunchDarkly Terraform / Unleash YAML), niet in UI bewerkt voor prod. One flag = one decision (geen geneste 2^N untested states). Cleanup PR auto-opened na 100% rollout × 2 weken. Audit log van flag changes. Trigger bij elke flag-toevoeging, voor een rollout, of als 'we hebben 200 flags niemand weet wat ze doen' speelt.",
+      "Feature-flag hygiene against flag debt: types separated by lifecycle (release, experiment, ops/kill switch, permission), naming as <type>_<area>_<verb>, an owner, creation date and sunset date on every temporary flag with CI failing past sunset, targeting rules in version control rather than edited in a prod UI, one flag per decision, automatic clean-up PRs two weeks after 100% rollout, and an audit log of changes. Trigger for every new flag, before a rollout, or when nobody knows what the 200 existing flags do.",
     category: CAT.devops,
     tags: ["devops", "workflow", "quality"],
     badge: "FLAGS",
@@ -5921,9 +5921,9 @@ End with one line: HEALTHY / DEBT-WARNING / CRITICAL — flag count + the worst 
   },
   {
     id: "vibe-cost",
-    name: "VibeKosten",
+    name: "VibeCost",
     description:
-      "Cloud + LLM cost review met unit economics. Cost per tenant / per request / per active user, niet alleen total monthly bill. Tagging policy enforced (env, owner, service, cost-center; untagged auto-flagged). Idle resources sweep (unattached EBS, idle RDS, dev EC2 left on, old snapshots, untouched S3). Reserved Instances voor steady baseline ≥70%, Spot voor batch. Right-size op p95 niet peak. Egress audit (cross-AZ chatty, S3-to-internet zonder CloudFront, VPC endpoints). LLM cost (prompt caching, model tier matched per task, streaming voor UX niet cost, cheaper models monthly eval, per-user cost cap). Cost anomaly alert >20% daily delta. FinOps unit metric trended. Trigger bij elke cloud-bill spike, voor je AI-products schaalt, of als 'waar gaat ons geld heen' op tafel ligt.",
+      "Cloud and LLM cost review with unit economics: cost per tenant, request and active user, not just the monthly total. Enforced tagging (env, owner, service, cost centre), an idle-resource sweep, commitments for a steady baseline and spot for batch work, right-sizing on p95 rather than peak, an egress audit, LLM costs (prompt caching, model tier per task, per-user caps, monthly evals of cheaper models), anomaly alerts above a 20% daily delta, and a trended unit metric. Trigger for a cloud-bill spike, before scaling AI products, or 'where is our money going'.",
     category: CAT.devops,
     tags: ["devops", "ai", "quality"],
     badge: "COST",
@@ -6015,11 +6015,11 @@ End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + th
     id: "vibe-multitenant",
     name: "VibeMultiTenant",
     description:
-      "Multi-tenant isolatie + Supabase RLS-audit. Voorkomt cross-tenant datalek (#1 risico voor SaaS): elke tenant-scoped tabel RLS aan, USING/WITH CHECK policy-paren, tenant_id uit de sessie niet uit client-input, geen mutable JWT-claims (user_metadata), service_role alleen server-side, indexes op policy-kolommen, IDOR-checks, tenant-context in jobs/webhooks, isolatie-tests. Trigger bij elke tenant-scoped tabel of query, RLS-wijziging, nieuw multi-tenant feature, of voor je multi-tenant code naar productie zet.",
+      "Multi-tenant isolation and Supabase RLS audit against cross-tenant data leaks (the #1 SaaS risk): RLS on every tenant-scoped table, USING/WITH CHECK policy pairs, tenant_id from the session rather than client input, no mutable JWT claims (user_metadata), service_role server-side only, indexes on policy columns, IDOR checks, tenant context in jobs and webhooks, isolation tests. Trigger for every tenant-scoped table or query, RLS change, new multi-tenant feature, or before shipping multi-tenant code.",
     category: CAT.backend,
     tags: ["security", "database", "backend", "app"],
     badge: "TENANT",
-    body: `Audit tenant isolation. In a multi-tenant SaaS one missing check leaks one customer's data to another, the single most expensive bug class you can ship. For a syndic SaaS that means one syndicus seeing another syndicus's buildings, residents, or invoices. Treat every tenant-scoped table and every query as guilty until proven isolated.
+    body: `Audit tenant isolation. In a multi-tenant SaaS one missing check leaks one customer's data to another, the single most expensive bug class you can ship. In practice: one customer organisation seeing another's projects, members, documents, or invoices. Treat every tenant-scoped table and every query as guilty until proven isolated.
 
 ## Veto items (auto-fail, fix before anything else)
 
@@ -6031,7 +6031,7 @@ End with one line: ON-TARGET / OPTIMIZE / OVER-BUDGET — current unit cost + th
 ## Isolation model (decide and state it)
 
 - Shared schema + tenant_id column (the SaaS default, cheapest) vs schema-per-tenant vs database-per-tenant. Name which one this codebase uses, mixing silently is how leaks happen.
-- Every tenant-scoped table has a NOT NULL tenant_id (org_id / syndicus_id) with an index and a foreign key.
+- Every tenant-scoped table has a NOT NULL tenant_id (org_id / workspace_id) with an index and a foreign key.
 - The tenant id is derived from the session/JWT (auth.uid() -> membership lookup), never from client input.
 
 ## Supabase RLS checklist (per table)
@@ -6088,11 +6088,11 @@ End with one line: ISOLATED / LEAKS-POSSIBLE / WIDE-OPEN, plus the single most d
     id: "vibe-gdpr",
     name: "VibeGDPR",
     description:
-      "GDPR / Belgische AVG privacy-by-design review. Dataregister (welk persoonsgegeven, rechtsgrond, bewaartermijn, verwerkers), betrokkenenrechten technisch mogelijk (export/erasure/rectificatie binnen 1 maand), EU-dataresidentie + transfermechanisme, consent opt-in + cookies + Google Consent Mode v2, retention die echt draait, Art. 32/28 (encryptie, DPA per verwerker, 72u-breach), AI/LLM-data minimalisatie, DPIA-trigger. Trigger bij nieuwe dataverzameling, nieuwe verwerker (analytics/email/AI), residentdata, of voor EU/enterprise-verkoop. Geen juridisch advies, wel risico + fix.",
+      "GDPR privacy-by-design review: a records-of-processing register (which personal data, lawful basis, retention, processors), data-subject rights that actually work (export, erasure, rectification within one month), EU data residency and transfer mechanisms, opt-in consent, cookies and Google Consent Mode v2, retention jobs that really run, Art. 32/28 (encryption, a DPA per processor, 72-hour breach notice), data minimisation for AI/LLM features, and DPIA triggers. Trigger for new data collection, a new processor (analytics, email, AI), or before selling to EU or enterprise customers. Not legal advice: risk and fix.",
     category: CAT.backend,
     tags: ["security", "backend", "app"],
     badge: "GDPR",
-    body: `Review the change for GDPR / Belgian AVG compliance by design. EU B2B buyers, and any syndicus handling resident data (names, addresses, payment info, sometimes disputes), will not sign without this, and fines scale with revenue. This is a privacy review, not legal advice: flag the risk and the fix, and recommend counsel for the contracts (DPA) themselves.
+    body: `Review the change for GDPR compliance by design. EU B2B buyers, and any customer whose own users' data (names, addresses, payment info, sometimes disputes) flows through your product, will not sign without this, and fines scale with revenue. This is a privacy review, not legal advice: flag the risk and the fix, and recommend counsel for the contracts (DPA) themselves.
 
 ## Veto items (auto-fail)
 
@@ -6103,9 +6103,9 @@ End with one line: ISOLATED / LEAKS-POSSIBLE / WIDE-OPEN, plus the single most d
 
 ## Records of Processing Activities — RoPA (Art. 30; do this first, you can't protect what you haven't mapped)
 
-This register IS your Art. 30 record and the first thing a DPO or the Belgian GBA/APD requests. Append to a persistent register, don't regenerate it per change.
+This register IS your Art. 30 record and the first thing a DPO or a data-protection authority requests. Append to a persistent register, don't regenerate it per change.
 
-- For each new field/table: what personal data, whose (resident / syndicus / employee), why (purpose), lawful basis, retention period, who it's shared with.
+- For each new field/table: what personal data, whose (end user / customer admin / employee), why (purpose), lawful basis, retention period, who it's shared with.
 - Data minimisation: collect only what the purpose needs. A "nice to have" field with no purpose is pure liability, drop it.
 - Purpose limitation: data collected for billing is not reused for marketing without a new basis.
 
@@ -6114,13 +6114,13 @@ This register IS your Art. 30 record and the first thing a DPO or the Belgian GB
 - Deadlines and mechanics (Art. 12): respond within ONE MONTH of the request, extendable by two more for complex/numerous requests if you tell the subject within the first month. Free of charge. Verify identity proportionately before exporting (don't email someone's full data dossier to an unverified address — that response would itself be a breach).
 - Access / portability: a path that exports ALL of one person's data in a machine-readable form (JSON/CSV).
 - Erasure ("right to be forgotten"): hard-delete or irreversibly anonymise across the FULL cascade — primary tables, read replicas, search indexes, caches, queues, backups (document the rotation window, e.g. 30 days, and ensure a backup RESTORE re-applies pending erasures instead of resurrecting deleted subjects), application logs, analytics (PostHog/GA have deletion APIs — call them), error tracking, data warehouse, and email providers. Email suppression paradox: delete the contact from the ESP but keep a hashed suppression entry (legitimate interest) so an erased person is never re-mailed. Soft-delete alone is not erasure.
-- Erasure exemption you WILL hit on a syndic platform: Belgian fiscal law requires accounting records and invoices kept 10 years (extended from 7, in force since 2023). Invoice data cannot be erased on request — Art. 17(3)(b) legal-obligation exemption applies. Anonymise everything else, keep the invoice, and document the exemption in the erasure response.
+- Erasure exemption you WILL hit on any platform that invoices: tax law requires accounting records and invoices to be kept for a statutory period (varies by country, typically 5-10 years; e.g. Belgium: 10 years for records from 2023 onwards). Invoice data cannot be erased on request — Art. 17(3)(b) legal-obligation exemption applies. Anonymise everything else, keep the invoice, and document the exemption in the erasure response.
 - Rectification: the user can correct their data.
 - Multi-tenant overlap: erasure and export must scope to exactly one subject within one tenant (see VibeMultiTenant).
 
-## Consent & cookies (Belgium/EU)
+## Consent & cookies (EU)
 
-- Consent is opt-in, granular, freely given, and as easy to withdraw as to give. No pre-ticked boxes, no "reject" buried two clicks deep. Belgian GBA position: analytics cookies need opt-in consent too — there is no legitimate-interest shortcut for analytics in Belgium.
+- Consent is opt-in, granular, freely given, and as easy to withdraw as to give. No pre-ticked boxes, no "reject" buried two clicks deep. Most EU authorities (e.g. Belgium's GBA/APD, France's CNIL with narrow exceptions) treat analytics cookies as needing opt-in consent too; check the position of the authority for each target market before relying on any exemption.
 - Non-essential cookies/trackers (analytics, ads, embedded AI widgets) fire ONLY after consent. Essential (auth/session) are exempt.
 - Google Consent Mode v2 — mandatory since March 2024 for EEA traffic if you use Google Ads / GA4 audience or remarketing features: the CMP must transmit ad_user_data and ad_personalization signals, defaulted to denied until the user consents. A cookie banner that doesn't wire these signals means Google silently degrades or drops EEA measurement, and you're sending data without the consent state Google now requires.
 - The cookie banner records consent (what, when, version) as proof.
@@ -6136,19 +6136,19 @@ This register IS your Art. 30 record and the first thing a DPO or the Belgian GB
 - Pseudonymise / anonymise where the use case allows, analytics doesn't need real names.
 - Every processor (Supabase, Stripe, email, AI provider, error tracking) has a DPA, sits in or transfers EU-legally, and is in a processor register.
 - Breach readiness: detection + the two-track clock (Art. 33 supervisory authority within 72h for any risk; Art. 34 data subjects without undue delay only when high risk). Logs scrubbed of PII so they aren't themselves a breach (see VibeObservability).
-- AI/LLM specific: don't send personal data to an LLM API without a basis, a DPA, and (usually) a no-training guarantee. Redact before the prompt where possible (see VibeLLMVeiligheid).
+- AI/LLM specific: don't send personal data to an LLM API without a basis, a DPA, and (usually) a no-training guarantee. Redact before the prompt where possible (see VibeLLMSafety).
 
 ## Privacy by design & default
 
 - New feature ships with the least-privacy-invasive default, privacy is not an opt-in.
-- DPIA (Art. 35) trigger — flag if ANY two of the EDPB 9 criteria apply: systematic monitoring; large-scale special-category data; profiling/scoring with legal or significant effect; matching/combining datasets; vulnerable subjects; new tech (incl. LLM features); large-scale processing; preventing a right; innovative use. A syndic platform with payment + dispute data likely trips this.
+- DPIA (Art. 35) trigger — flag if ANY two of the EDPB 9 criteria apply: systematic monitoring; large-scale special-category data; profiling/scoring with legal or significant effect; matching/combining datasets; vulnerable subjects; new tech (incl. LLM features); large-scale processing; preventing a right; innovative use. A platform processing payment + dispute data for many people likely trips this.
 
 ## GDPR article map (cite these in findings)
 
 - Art. 6 lawful basis (one per purpose); Art. 9 special-category needs an Art. 9(2) exception on top.
 - Art. 12-22 rights: access (15), rectification (16), erasure (17), portability (20), object (21). Art. 12(3): one month to respond, +2 extension with notice.
 - Art. 28 processor contract (DPA) before any processor touches personal data; Art. 30 RoPA; Art. 32 security.
-- Art. 33 breach to the supervisory authority (Belgium: GBA/APD) within 72h of awareness, for ANY risk. Art. 34 breach to data subjects, without undue delay, only when HIGH risk. A processor notifies the controller without undue delay (no 72h on the processor).
+- Art. 33 breach to the lead supervisory authority (e.g. Belgium: GBA/APD; Netherlands: AP) within 72h of awareness, for ANY risk. Art. 34 breach to data subjects, without undue delay, only when HIGH risk. A processor notifies the controller without undue delay (no 72h on the processor).
 - Art. 35 DPIA before high-risk processing.
 
 ## International transfers (current, 2026)
@@ -6171,7 +6171,7 @@ End with one line: COMPLIANT-BY-DESIGN / GAPS-TO-CLOSE / NON-COMPLIANT, plus the
     id: "vibe-supabase",
     name: "VibeSupabase",
     description:
-      "Supabase-specifieke correctheid + beveiliging. service_role-key alleen server-side (bypasst RLS), anon-key enkel veilig mits RLS, exposed schemas minimaal, auth verifiëren (getUser/getClaims) niet decoderen, rol via auth hook in app_metadata niet user_metadata, migraties versioned via supabase db diff/push niet via dashboard, storage-bucket policies, SECURITY DEFINER met vaste search_path, edge-function JWT-verificatie, realtime respecteert RLS, pg_cron/pgmq zonder user-sessie, pooling + egress. Diepe RLS/tenant-isolatie → VibeMultiTenant, privacy → VibeGDPR. Trigger bij elke Supabase-feature, RLS/auth/storage/edge/realtime/migratie-wijziging.",
+      "Supabase-specific correctness and security: service_role key server-side only (it bypasses RLS), the anon key safe only with RLS, minimal exposed schemas, verifying auth (getUser/getClaims) instead of decoding, roles via an auth hook in app_metadata not user_metadata, migrations versioned with supabase db diff/push rather than the dashboard, storage bucket policies, SECURITY DEFINER with a fixed search_path, edge-function JWT verification, realtime that respects RLS, pg_cron/pgmq without a user session, pooling and egress. Deep RLS/tenant isolation → VibeMultiTenant; privacy → VibeGDPR. Trigger for any Supabase feature or change to RLS, auth, storage, edge functions, realtime or migrations.",
     category: CAT.backend,
     tags: ["backend", "database", "security", "devops"],
     badge: "SUPABASE",
@@ -6249,13 +6249,13 @@ End with one line: SUPABASE-SOLID / HARDENING-NEEDED / EXPOSED, plus the single 
     id: "vibe-onboarding",
     name: "VibeOnboarding",
     description:
-      "Onboarding / activatie-flow review met benchmarks. Activatie (niet signup) wint of verliest retentie: benoem het aha-moment als één binaire event, time-to-value < 10 min, must-do-now vs later, lege staten die lesgeven, persistente dashboard-checklist (3-5 stappen, auto-complete uit echte state), event-getriggerde e-mailsequence voor stallers, activatie-funnel instrumenteren met cohorten, BE-localisatie (NL/FR/EN) vanaf scherm 1. Trigger bij signup/onboarding-flow, lage activatie of trial-conversie, lege dashboards, of nieuwe gebruiker die 'verdwaalt'.",
+      "Onboarding and activation review with benchmarks. Activation, not signup, decides retention: name the aha moment as one binary event, time-to-value under 10 minutes, must-do-now vs later, empty states that teach, a persistent dashboard checklist (3-5 steps, auto-completed from real state), event-triggered emails for users who stall, an instrumented activation funnel with cohorts, and copy in the user's language from the first screen. Trigger for a signup/onboarding flow, low activation or trial conversion, empty dashboards, or new users getting lost.",
     category: CAT.growth,
     tags: ["growth", "app", "frontend"],
     badge: "ONBOARD",
-    body: `Review or design the new-user onboarding so a first-time user reaches their first real outcome fast. Activation, not signup, is where SaaS retention is won or lost: a user who never hits the value moment churns no matter how good the product is. For a syndic SaaS the activation moment is roughly "one building set up with its units, and something useful visible (a dashboard, a first invoice run)". Anchor everything on that moment.
+    body: `Review or design the new-user onboarding so a first-time user reaches their first real outcome fast. Activation, not signup, is where SaaS retention is won or lost: a user who never hits the value moment churns no matter how good the product is. Define it concretely for this product, e.g. for a project-management SaaS: "first project created with one teammate invited and a first task done". Anchor everything on that moment.
 
-Scope guard: this skill audits the product flow from signup to activated. Analytics pipeline wiring -> VibeAnalytics, email deliverability/infra -> VibeEmail, microcopy quality -> VibeTekst, trial length / plan gating / credit-card tradeoffs -> VibeSaaS, translations -> VibeI18n. Skip this skill for marketing-site-only changes.
+Scope guard: this skill audits the product flow from signup to activated. Analytics pipeline wiring -> VibeAnalytics, email deliverability/infra -> VibeEmail, microcopy quality -> VibeCopy, trial length / plan gating / credit-card tradeoffs -> VibeSaaS, translations -> VibeI18n. Skip this skill for marketing-site-only changes.
 
 ## Name the activation moment first
 
@@ -6266,14 +6266,14 @@ Scope guard: this skill audits the product flow from signup to activated. Analyt
 ## Benchmarks (use these to judge, not vibes)
 
 - B2B SaaS trial-to-activation: median sits around 30-40%; top-quartile products clear 60%. Below ~25% means the flow, not the market, is the problem.
-- Signup form: every extra field measurably cuts completion (commonly 5-10% per field). Minimum viable signup is email + password or SSO; company/VAT/team-size belong in-context later. Offer Google/Microsoft SSO — for Belgian syndici on Office 365, Microsoft SSO is the low-friction path.
+- Signup form: every extra field measurably cuts completion (commonly 5-10% per field). Minimum viable signup is email + password or SSO; company/VAT/team-size belong in-context later. Offer Google/Microsoft SSO — for B2B customers on Microsoft 365, Microsoft SSO is the low-friction path.
 - Checklist completion is one of the strongest known correlates of week-4 retention — instrument checklist completion itself as an event, not just the steps.
 - Day-7 activation rate per weekly signup cohort is the canonical tracking number; a single blended percentage hides regressions.
 
 ## First-run experience
 
 - Empty states do the teaching: every list/dashboard a new user sees while empty shows what it will contain plus one primary action to fill it, never a blank screen (see VibeUI).
-- Sensible defaults and sample/seed data where it helps, so the product looks alive before the user has done the work. For a syndic SaaS: a demo building with units beats an empty table, label it clearly and make it one-click removable.
+- Sensible defaults and sample/seed data where it helps, so the product looks alive before the user has done the work. A demo project with realistic sample records beats an empty table; label it clearly and make it one-click removable.
 - Progressive disclosure: ask for what each step needs, not everything up front. Defer payment, team invites, and advanced settings until they're relevant.
 - One primary action per screen, the next step is never ambiguous.
 
@@ -6288,14 +6288,14 @@ Scope guard: this skill audits the product flow from signup to activated. Analyt
 
 - Reduce signup to the minimum fields, collect the rest in context later. Count the actual fields and clicks in the code — quote the route/component file:line, don't estimate.
 - Inline help/tooltips at the point of confusion, not a separate docs trip. Prefer contextual nudges over a blocking product tour (tours get skipped).
-- Error and empty copy is encouraging and actionable (see VibeTekst), the first error a user hits shouldn't feel like a dead end.
+- Error and empty copy is encouraging and actionable (see VibeCopy), the first error a user hits shouldn't feel like a dead end.
 
 ## Stall rescue: the lifecycle email sequence
 
 Event-triggered off the funnel, never a time-blast, and the whole sequence STOPS the moment the account activates:
 
 - Day 0: welcome with ONE CTA — deep link to the first incomplete checklist step, not "explore the product".
-- +24h if stalled: nudge keyed to the EXACT incomplete step ("Your building is created — add its units in 2 minutes"), not a generic reminder.
+- +24h if stalled: nudge keyed to the EXACT incomplete step ("Your project is created — invite a teammate in 30 seconds"), not a generic reminder.
 - +3d if stalled: value proof relevant to their context (template, sample report, 90-second video of the aha outcome).
 - +7d if stalled: human touch — plain-text founder email or a book-a-demo offer. For a Flemish B2B audience this converts disproportionately well; send it in the user's language (NL/FR).
 - In-app mirrors each email: banner/nudge tied to the same incomplete step (see VibeEmail for sending, VibeAnalytics for the trigger events).
@@ -6308,7 +6308,7 @@ Event-triggered off the funnel, never a time-blast, and the whole sequence STOPS
 
 ## Localisation (BE)
 
-- Onboarding copy in the user's language from the first screen (NL/FR/EN for Belgium, see VibeI18n), language choice respected before signup completes.
+- Onboarding copy in the user's language from the first screen (see VibeI18n), language choice respected before signup completes.
 
 ## Output contract
 
@@ -6326,7 +6326,7 @@ End with one line: ACTIVATING / LEAKY-FUNNEL / NO-PATH-TO-VALUE, plus the single
     id: "vibe-webhook",
     name: "VibeWebhook",
     description:
-      "Webhook-betrouwbaarheid, in- en uitgaand (Stripe, Supabase, providers). Ontvangen: signature verifiëren op de RAW body vóór parsing, idempotent op provider-event-id (geen dubbele provisioning/charge), 2xx snel terug dan async verwerken (verify→persist→enqueue), security-kritieke state re-fetchen bij de provider i.p.v. de payload vertrouwen, out-of-order/missing events tolereren + periodieke reconciliatie als backstop, tenant-context uit de verified payload. Versturen: HMAC-signing, event-id + timestamp tegen replay, exponential backoff + jitter + dead-letter + manual replay. Security: constant-time compare, replay-window, rate-limit, geen PII in logs. Trigger bij elke webhook-endpoint (Stripe/Supabase/provider), betaalwebhooks, of als events gemist of dubbel verwerkt worden. Verwerking → VibeQueue, betaalflow → VibeBetaling.",
+      "Webhook reliability, inbound and outbound (Stripe, Supabase, other providers). Receiving: verify the signature on the RAW body before parsing, stay idempotent on the provider event id (no double provisioning or charges), return 2xx fast and process async (verify → persist → enqueue), re-fetch security-critical state from the provider instead of trusting the payload, tolerate out-of-order and missing events with periodic reconciliation, take tenant context from the verified payload. Sending: HMAC signing, event id + timestamp against replay, exponential backoff with jitter, dead-letter queue and manual replay. Security: constant-time comparison, replay window, rate limits, no PII in logs. Trigger for any webhook endpoint, payment webhooks, or events that get missed or processed twice. Processing → VibeQueue, payment flow → VibePayments.",
     category: CAT.backend,
     tags: ["backend", "security", "devops"],
     badge: "WEBHOOK",
@@ -6384,16 +6384,16 @@ End with one line: ACTIVATING / LEAKY-FUNNEL / NO-PATH-TO-VALUE, plus the single
 End with one line: RELIABLE / GAPS / LOSES-EVENTS, plus the single biggest reliability or security risk.`,
   },
 
-  // ─── NIEUW ─────────────────────────────────────────────────────────
+  // ─── MORE ─────────────────────────────────────────────────────────
   {
     id: "vibe-local-seo",
     name: "VibeLocalSEO",
     description:
-      "Lokale vindbaarheid voor Belgische/Vlaamse bedrijven: Google Business Profile-optimalisatie (primaire categorie als sterkste hefboom), local pack-factoren (relevantie/afstand/prominentie), reviews zonder gating (Omnibus-richtlijn), NAP-consistentie met KBO-check, Belgische citations (Gouden Gids/Pages d'Or, Infobel, Trendstop), locatiepagina's zonder doorway-spam, LocalBusiness-schema, NL/FR-tweetaligheid en lokale linkbuilding via Voka/UNIZO en regionale pers — inclusief de post-DMA realiteit waarin directories opnieuw organisch terrein winnen. Trigger bij elke klant met fysieke locatie of servicegebied, GBP-setup, reviewstrategie, locatiepagina's, of 'we staan niet op Google Maps'.",
+      "Local findability for businesses with a physical location or service area, in any market: Google Business Profile optimisation (the primary category is the strongest lever), local-pack factors (relevance, distance, prominence), reviews without gating, NAP consistency checked against the official business register, national and sector citations, location pages without doorway spam, LocalBusiness schema, multilingual markets and local link building — including the post-DMA EU reality where directories win back organic space. Ships with a worked Belgium market pack. Trigger for any client with a location or service area, GBP setup, a review strategy, location pages, or 'we're not on Google Maps'.",
     category: CAT.growth,
     tags: ["growth", "content"],
     badge: "LOCAL",
-    body: `Make a Belgian/Flemish business findable locally: the Google local pack, Google Maps, "near me" / "in [stad]" queries, and the AI assistants that now answer "beste [vak] in [stad]" from GBP data, reviews, and local listicles. The local ranking trio is relevance, distance, prominence — and you cannot out-optimize distance, so set expectations honestly per target town. This skill is the off-page and local-specific layer; the on-page technical audit is VibeSEO, AI-citation work is VibeAEO.
+    body: `Make a local business findable: the Google local pack, Google Maps, "near me" / "[service] in [city]" queries, and the AI assistants that now answer "best [trade] in [city]" from GBP data, reviews, and local listicles. Start by naming the country, languages and target towns; the playbook is universal, the directories and institutions are per market (a worked Belgium pack sits at the end). The local ranking trio is relevance, distance, prominence — and you cannot out-optimize distance, so set expectations honestly per target town. This skill is the off-page and local-specific layer; the on-page technical audit is VibeSEO, AI-citation work is VibeAEO.
 
 ## Scope guard — when NOT to run this
 
@@ -6405,17 +6405,17 @@ End with one line: RELIABLE / GAPS / LOSES-EVENTS, plus the single biggest relia
 ## Veto items (auto-fail, fix before anything else)
 
 - GBP unclaimed, unverified, or suspended. Nothing else matters until this is fixed.
-- Keyword-stuffed GBP business name ("Loodgieter Gent 24/7 Beste Prijs" when the trade name is "Peeters BV"): suspension risk AND devalued as a signal since the Vicinity update (Nov 2021). The name field carries the real trade name, nothing else.
-- Incentivized or gated reviews (discount for a review; routing only happy customers to Google): violates Google policy AND EU consumer law (Omnibus Directive, in force since May 2022 — enforced in Belgium by the FOD Economie). Asking everyone is fine; filtering or paying is not.
+- Keyword-stuffed GBP business name ("Plumber Leeds 24/7 Best Price" when the trade name is "Smith & Sons Ltd"): suspension risk AND devalued as a signal since the Vicinity update (Nov 2021). The name field carries the real trade name, nothing else.
+- Incentivized or gated reviews (discount for a review; routing only happy customers to Google): violates Google policy AND consumer law in many markets (in the EU: the Omnibus Directive, in force since May 2022; in the US: the FTC rule on fake reviews, 2024). Asking everyone is fine; filtering or paying is not.
 - NAP contradiction between website, GBP, and schema (different phone or address): poisons every system that cross-references them.
 - A farm of near-duplicate location pages (doorway spam): apply VibeSEO's gates — warning at 30+, hard stop at 50+, each page >= 60% unique.
 - A fake or virtual address used to get a listing in a city you don't occupy: instant suspension risk.
 
 ## Phase 1 — Evidence snapshot (collect before recommending)
 
-- Fetch the site's contact page, footer, and JSON-LD; extract every NAP occurrence. Grep the codebase for phone-number variants (digits with and without +32, spaces, dots, slashes) and address variants (straat vs str., bus/box notation).
+- Fetch the site's contact page, footer, and JSON-LD; extract every NAP occurrence. Grep the codebase for phone-number variants (with and without the country prefix, spaces, dots, slashes) and address variants (street abbreviations, unit/box notation).
 - Pull the GBP listing via a Maps search: claimed?, primary + secondary categories, review count + average + most-recent date, photo count + age, last post date, Q&A, hours including holiday hours, attributes, website link (UTM-tagged?).
-- Check tier-1 BE citations (list in Phase 4) for presence + exact NAP match.
+- Check the market's tier-1 citations (Phase 4) for presence + exact NAP match.
 - Search the exact business name in quotes + city: collect directories, listicles, and press mentions.
 - Build the NAP matrix: source | name | address | phone | match? This table is mandatory evidence — every mismatch is a finding with the URL or file:line.
 
@@ -6423,7 +6423,7 @@ End with one line: RELIABLE / GAPS / LOSES-EVENTS, plus the single biggest relia
 
 Whitespark's local ranking factor survey puts GBP signals at roughly a third of the local pack; reviews ~16%, on-page ~19%, links ~11%. Work in this order:
 
-- PRIMARY CATEGORY is the single strongest controllable field — exact and specific (Loodgieter, not Aannemer). Secondary categories for every real service line, never aspirational ones.
+- PRIMARY CATEGORY is the single strongest controllable field — exact and specific (Plumber, not Contractor). Secondary categories for every real service line, never aspirational ones.
 - Description: up to 750 chars, the first 250 carry the weight; primary service + city naturally, zero stuffing.
 - Services and products filled per category, with prices where the client allows.
 - Hours complete INCLUDING holiday hours — "open now" is a live display/ranking factor; a listing that reads closed during searching hours drops out of the pack.
@@ -6437,24 +6437,23 @@ Whitespark's local ranking factor survey puts GBP signals at roughly a third of 
 ## Phase 3 — Reviews (velocity beats volume)
 
 - Recency + velocity + response rate outrank raw count: 40 reviews with 5 new ones this quarter beats 200 stale ones.
-- Put the direct review link (the g.page review short URL / place-id review URL) in post-job e-mails, invoices, and WhatsApp follow-ups. Ask at the moment of demonstrated satisfaction, in the customer's language (NL or FR).
+- Put the direct review link (the g.page review short URL / place-id review URL) in post-job e-mails, invoices, and WhatsApp follow-ups. Ask at the moment of demonstrated satisfaction, in the customer's language.
 - Never incentivize, never gate (veto above). You MAY ask every single customer.
-- Respond to 100% of reviews within days. A response naturally mentions service + city ONCE ("Bedankt voor uw vertrouwen bij de badkamerrenovatie in Leuven") — never stuffed. Negative reviews: factual, professional, take it offline; the reply is written for future readers, not for the reviewer.
-- Review text containing service keywords is a relevance signal you cannot fake — prompt with "wat hebben we voor u gedaan?" framing so customers describe the job.
+- Respond to 100% of reviews within days. A response naturally mentions service + city ONCE ("Thanks for trusting us with your bathroom renovation in Leeds") — never stuffed. Negative reviews: factual, professional, take it offline; the reply is written for future readers, not for the reviewer.
+- Review text containing service keywords is a relevance signal you cannot fake — prompt with "what did we do for you?" framing so customers describe the job.
 
-## Phase 4 — NAP consistency + Belgian citations
+## Phase 4 — NAP consistency + citations
 
-- One canonical NAP, written down: exact trade name (one BV/bv suffix policy), bpost-format address (straat nr bus, postcode gemeente), one phone format (+32 4xx xx xx xx). Enforce in footer, contact page, schema, GBP, and every directory.
-- KBO/CBE (Kruispuntbank van Ondernemingen) data gets scraped by Belgian directories — the registered data must match the canonical NAP or mismatches keep regenerating.
-- Tier-1 BE citations: Google Business Profile, Bing Places, Apple Business Connect, goudengids.be / pagesdor.be (same FCR Media backend — claim BOTH language sides), Infobel, Trendstop, Facebook page, Yelp.
-- Sector tier: Tripadvisor/TheFork (horeca), Immoweb/Realo (vastgoed), Doctena/Doctoranytime (zorg), sector-federation directories (bouw, installateurs), Salonkee (beauty).
+- One canonical NAP, written down: exact trade name (one legal-suffix policy), the national postal format for the address, one phone format in international notation. Enforce in footer, contact page, schema, GBP, and every directory.
+- Official business registers are scraped by directories in most countries: the registered data must match the canonical NAP or mismatches keep regenerating.
+- Universal tier 1: Google Business Profile, Bing Places, Apple Business Connect, Facebook page, Yelp (where used). Then the market's leading national directories (yellow pages equivalent, national business directories) and sector platforms (restaurants, real estate, healthcare, beauty, trades).
 - Quality over quantity: 10 correct citations beat 60 inconsistent ones. Fix mismatches BEFORE adding new listings.
 
 ## Phase 5 — Location & service pages (not doorway spam)
 
 - One page per city ONLY where the business genuinely serves and can prove it: local testimonials, completed-project photos from that municipality, local staff, directions/parking, city-specific FAQ. >= 60% unique vs sibling pages (VibeSEO gate).
-- Pattern: title/H1 "dienst in stad" ("Loodgieter in Gent — Peeters BV"), URL /loodgieter-gent, one H1, internal links from the service hub page.
-- Do NOT generate pages per deelgemeente or wijk (gentbrugge, sint-amandsberg, ledeberg...) — that is the doorway farm Google has been deindexing.
+- Pattern: title/H1 "service in city" ("Plumber in Leeds — Smith & Sons"), URL /plumber-leeds, one H1, internal links from the service hub page.
+- Do NOT generate pages per neighbourhood or sub-municipality — that is the doorway farm Google has been deindexing.
 - Each physical location gets its own page + own GBP listing + own LocalBusiness schema. Service areas without premises get service-area pages, never fake addresses.
 
 ## Phase 6 — LocalBusiness schema
@@ -6463,23 +6462,31 @@ Whitespark's local ranking factor survey puts GBP signals at roughly a third of 
 - Multi-location: one LocalBusiness per location page; Organization on the homepage linking the locations (subOrganization / department).
 - Validate in the Rich Results Test. Schema-vs-GBP hour mismatches are the most common silent failure — check explicitly.
 
-## Phase 7 — Multilingual BE reality (NL/FR)
+## Phase 7 — Multilingual markets
 
-- FR-speaking customers search "plombier", not a translation of "loodgieter" — do keyword research per language, never translate keywords. Brussels, faciliteitengemeenten, and language-border regions: serve both languages on separate URLs (/nl/loodgieter-brussel, /fr/plombier-bruxelles); hreflang mechanics via VibeSEO/VibeI18n.
-- GBP description in the dominant customer language; reviews arrive in both — respond in the reviewer's language.
-- Claim both goudengids.be AND pagesdor.be presences; they index separately.
+- Customers search in their own language with their own words, not a translation of yours: do keyword research per language, never translate keywords. Bilingual regions get both languages on separate URLs; hreflang mechanics via VibeSEO/VibeI18n.
+- GBP description in the dominant customer language; respond to every review in the reviewer's language.
+- Directories with separate language editions index separately: claim each one.
 
 ## Phase 8 — Local links & prominence
 
-- Memberships that link: Voka, UNIZO (NL side), UCM / BECI (FR side), city or gemeente business registers.
+- Memberships that link: chambers of commerce, trade federations, business associations, city business registers.
 - Sponsoring: local sports clubs, school events, festivals — cheap, geographically relevant, linked.
-- Regional press: Made in [regio], HLN / Het Nieuwsblad regional editions, local bloggers — a real story (opening, anniversary, award, charity action) beats any press release.
-- Get INTO local listicles ("beste [vak] in [stad]"): these are exactly what ChatGPT and Gemini quote for local recommendations — the deeper AI-citation playbook is VibeAEO.
-- Partner/supplier links: brand "vind een installateur" pages, "onze dealers" lists.
+- Regional press and local bloggers: a real story (opening, anniversary, award, charity action) beats any press release.
+- Get INTO local listicles ("best [trade] in [city]"): these are exactly what ChatGPT and Gemini quote for local recommendations — the deeper AI-citation playbook is VibeAEO.
+- Partner/supplier links: brand "find an installer" pages, "our dealers" lists.
 
 ## 2026 EU reality check (DMA)
 
-Since Google's DMA compliance rollout (2024-2025), the map in EU search results is NOT clickable through to Google Maps and Google may not self-preference its local surfaces; in tests (Germany, Belgium, Estonia) rich local/hotel features were stripped entirely and directories/aggregators regained organic real estate. Consequences for a Belgian client: (1) never bet on the local pack alone — the organic local landing page must rank on its own merit; (2) ranking ON the directories (Gouden Gids, Tripadvisor, sector sites) is a first-class channel again; (3) verify per target query whether a pack even appears, instead of assuming it does.
+Since Google's DMA compliance rollout (2024-2025), the map in EU search results is NOT clickable through to Google Maps and Google may not self-preference its local surfaces; in tests (Germany, Belgium, Estonia) rich local/hotel features were stripped entirely and directories/aggregators regained organic real estate. Consequences for a business in the EU: (1) never bet on the local pack alone — the organic local landing page must rank on its own merit; (2) ranking ON the directories (national directories, Tripadvisor, sector sites) is a first-class channel again; (3) verify per target query whether a pack even appears, instead of assuming it does.
+
+## Market pack — Belgium (worked example)
+
+- NAP: the KBO/CBE register (Kruispuntbank van Ondernemingen) is scraped by Belgian directories, so it must match the canonical NAP. Address in bpost format (street nr box, postcode municipality); phone as +32 4xx xx xx xx.
+- Citations: goudengids.be / pagesdor.be (one backend, claim BOTH language sides), Infobel, Trendstop; sector: TheFork (restaurants), Immoweb (real estate), Doctena (healthcare), Salonkee (beauty).
+- Languages: NL/FR (Brussels and the language border need both), "loodgieter" vs "plombier" researched separately.
+- Links: Voka and UNIZO (Flemish side), UCM and BECI (French-speaking side), regional editions of HLN / Het Nieuwsblad.
+- Review law: the Omnibus rules are enforced by the FOD Economie.
 
 ## False-positive filters (don't flag / don't recommend)
 
@@ -6491,10 +6498,10 @@ Since Google's DMA compliance rollout (2024-2025), the map in EU search results 
 
 ## Output contract
 
-1. Snapshot: GBP status (claimed / category / reviews avg + count + recency / photos / last post) + the NAP matrix (site | GBP | schema | KBO | top directories) with mismatches highlighted.
+1. Snapshot: GBP status (claimed / category / reviews avg + count + recency / photos / last post) + the NAP matrix (site | GBP | schema | business register | top directories) with mismatches highlighted.
 2. Findings by severity, each with evidence (file:line for code/schema, URL for listings) and the concrete fix.
-3. Citation gap list: BE tier-1 + sector directories — present / absent / mismatched.
-4. Review playbook: the exact review link, a 2-sentence ask in NL and FR, and response templates (positive + negative).
+3. Citation gap list: tier-1 + national + sector directories for the market — present / absent / mismatched.
+4. Review playbook: the exact review link, a 2-sentence ask in each customer language, and response templates (positive + negative).
 5. Location-page verdict per page: keep / enrich (with what, specifically) / cull — judged against the 60%-unique gate.
 6. LocalBusiness JSON-LD ready to paste, matching the canonical NAP.
 7. Five concrete local link targets with the angle for each.
@@ -6506,7 +6513,7 @@ End with one line: LOCAL-DOMINANT / ON-THE-MAP / INVISIBLE, plus the single high
     id: "vibe-responsive",
     name: "VibeResponsive",
     description:
-      "Responsive/adaptieve layout-audit van 320px tot ultrawide. Systematische overflow-jacht (100vw-bug, min-content traps, fixed widths), content-driven breakpoints, container queries, fluid type met clamp(), intrinsieke grids, dvh/svh/lvh-quirks, srcset/sizes en WCAG-reflow op 400% zoom. Touch/gestures horen bij VibeMobiel, visuele polish bij VibeOntwerp. Trigger bij elke layout-wijziging, nieuwe pagina of component, 'het breekt op mobiel'-klachten, of voor elke oplevering.",
+      "Responsive layout audit from 320px to ultrawide: a systematic overflow hunt (the 100vw bug, min-content traps, fixed widths), content-driven breakpoints, container queries, fluid type with clamp(), intrinsic grids, dvh/svh/lvh quirks, srcset/sizes and WCAG reflow at 400% zoom. Touch and gestures belong to VibeMobile, visual polish to VibeDesign. Trigger for every layout change, new page or component, 'it breaks on mobile' complaints, or before any handover.",
     category: CAT.frontend,
     tags: ["frontend", "quality"],
     badge: "RESPONSIVE",
@@ -6514,7 +6521,7 @@ End with one line: LOCAL-DOMINANT / ON-THE-MAP / INVISIBLE, plus the single high
 
 ## Scope guard
 
-- This skill = layout behavior across widths and zoom. Touch targets, gestures, virtual keyboard, safe areas, device chrome → VibeMobiel. Visual polish / design taste → VibeOntwerp. Full a11y audit → VibeA11y (WCAG 1.4.10 reflow and 1.4.4 text resize stay HERE). Single-component interaction states → VibeUI.
+- This skill = layout behavior across widths and zoom. Touch targets, gestures, virtual keyboard, safe areas, device chrome → VibeMobile. Visual polish / design taste → VibeDesign. Full a11y audit → VibeA11y (WCAG 1.4.10 reflow and 1.4.4 text resize stay HERE). Single-component interaction states → VibeUI.
 - Skip non-rendered diffs. HTML email follows different rules entirely — say so and stop.
 
 ## Phase 1 — overflow bug hunt (first; finds 80% of breakage)
@@ -6544,7 +6551,7 @@ for (const el of document.querySelectorAll('*')) if (el.offsetWidth > document.d
 
 - Any component rendered in more than one context (card in sidebar AND main grid; widget on dashboard AND settings page) must respond to its CONTAINER: \`container-type: inline-size\` on the wrapper, \`@container (min-width: 24rem)\` in the component. Size container queries are Baseline since early 2023 — usable without fallback for evergreen targets.
 - Container query units \`cqi\` / \`cqw\` for container-relative sizing inside the component.
-- Style queries (\`@container style(--variant: compact)\`) remain Chromium-only in 2025 — progressive enhancement only, never load-bearing.
+- Style queries for custom properties (\`@container style(--variant: compact)\`) became Baseline newly available in May 2026 (Firefox 151) — fine for evergreen targets, but keep a sensible default for older browsers.
 - Rule of thumb: media queries for the page SHELL (nav, sidebar on/off, column count), container queries for COMPONENTS. A reusable component carrying its own viewport media queries is a smell — it breaks the moment it's dropped in a narrower slot.
 - container-type applies containment: the element can no longer size itself from its contents. Only mark deliberate query containers, don't sprinkle it.
 
@@ -6569,7 +6576,7 @@ for (const el of document.querySelectorAll('*')) if (el.offsetWidth > document.d
 - 100vh on mobile = LARGEST viewport (browser toolbar hidden) — 100vh heroes get cropped and bottom-anchored buttons hide behind the toolbar on load.
 - \`svh\` = smallest viewport (toolbar visible) — safe for "fill the first screen" heroes. \`lvh\` = largest. \`dvh\` = current, updates LIVE as the toolbar animates — right for bottom-anchored UI and chat, but anything sized in dvh reflows during scroll, so keep layout-expensive content off it.
 - All three Baseline since 2022 — no fallback needed for evergreen targets; otherwise write the 100vh line first, the dvh line second.
-- dvh does NOT reliably track the virtual keyboard — that's the visualViewport API's job (see VibeMobiel).
+- dvh does NOT reliably track the virtual keyboard — that's the visualViewport API's job (see VibeMobile).
 
 ## Phase 7 — responsive images
 
@@ -6589,7 +6596,7 @@ for (const el of document.querySelectorAll('*')) if (el.offsetWidth > document.d
 
 - Gate hover-only effects behind \`@media (hover: hover) and (pointer: fine)\` — touch devices report hover: none, making hover-revealed controls unreachable. NEVER infer touch from width: iPads report 1024px+, touch laptops exist, desktop windows get narrowed.
 - \`any-hover\` / \`any-pointer\` when a hybrid device (touchscreen laptop) should keep the mouse experience.
-- Anything functional behind hover needs a visible tap path — the touch interaction itself is VibeMobiel's turf.
+- Anything functional behind hover needs a visible tap path — the touch interaction itself is VibeMobile's turf.
 
 ## Phase 10 — zoom to 400% (WCAG 1.4.10 reflow)
 
@@ -6624,11 +6631,11 @@ End with one line: RESPONSIVE / BREAKS-AT-WIDTH / DESKTOP-ONLY, plus the narrowe
     id: "vibe-saas",
     name: "VibeSaaS",
     description:
-      "SaaS-businessmodel-mechanica in code: plan/entitlement-architectuur (één entitlements-module, plan als data — nooit verspreide if-plan-checks), trials en credit-card-tradeoffs, seat- vs usage-based metering met idempotente events, upgrade/downgrade + proration, billing-state machine (trialing/active/past_due/canceled), grandfathering, free-tier abuse guards, cancellation/win-back en admin-impersonation met audit log. Stripe-mechanics → VibeBetaling/VibeWebhook, tenant-isolatie → VibeMultiTenant. Trigger bij pricing- of planwijzigingen, nieuwe feature gates, trial- of metering-logica, of vóór een SaaS-launch.",
+      "SaaS business-model mechanics in code: plan/entitlement architecture (one entitlements module, plans as data — never scattered if-plan checks), trials and the credit-card trade-off, seat vs usage-based metering with idempotent events, upgrades/downgrades and proration, a billing state machine (trialing, active, past_due, canceled), grandfathering, free-tier abuse guards, cancellation/win-back and admin impersonation with an audit log. Stripe mechanics → VibePayments/VibeWebhook; tenant isolation → VibeMultiTenant. Trigger for pricing or plan changes, new feature gates, trial or metering logic, or before a SaaS launch.",
     category: CAT.backend,
     tags: ["backend", "app", "growth"],
     badge: "SAAS",
-    body: `Audit the SaaS business-model mechanics in this codebase: how plans, entitlements, trials, metering, and billing states are expressed in code. This is where revenue silently leaks — a feature gate that doesn't revoke, a usage event counted twice, a downgrade that keeps premium access. Scope guard: Stripe API calls, SCA, tax, and dunning schedules -> VibeBetaling; webhook signature/idempotency mechanics -> VibeWebhook; tenant data isolation -> VibeMultiTenant; activation flow -> VibeOnboarding. This skill audits the layer between billing events and what the app actually allows.
+    body: `Audit the SaaS business-model mechanics in this codebase: how plans, entitlements, trials, metering, and billing states are expressed in code. This is where revenue silently leaks — a feature gate that doesn't revoke, a usage event counted twice, a downgrade that keeps premium access. Scope guard: Stripe API calls, SCA, tax, and dunning schedules -> VibePayments; webhook signature/idempotency mechanics -> VibeWebhook; tenant data isolation -> VibeMultiTenant; activation flow -> VibeOnboarding. This skill audits the layer between billing events and what the app actually allows.
 
 ## Veto items (auto-fail)
 
@@ -6639,7 +6646,7 @@ End with one line: RESPONSIVE / BREAKS-AT-WIDTH / DESKTOP-ONLY, plus the narrowe
 
 ## Phase 1 — Entitlement architecture
 
-- Plan as DATA, not code: a plans table or single config object mapping plan -> feature set + numeric limits (buildings, units, seats, API calls). Adding a plan or changing a limit must be a data change, never a code hunt.
+- Plan as DATA, not code: a plans table or single config object mapping plan -> feature set + numeric limits (projects, seats, storage, API calls). Adding a plan or changing a limit must be a data change, never a code hunt.
 - One entitlements module with two calls the whole app uses: can(tenant, feature) and limit(tenant, resource). UI gating is cosmetic UX; the SERVER enforces on every mutating path.
 - Entitlement caching: cache per tenant with a short TTL (<= 60s) AND an explicit bust on every subscription webhook — instant revocation matters most on downgrade/cancel/past_due, the directions where stale cache = free product.
 - Grandfathering: legacy plans live as plan rows with their own entitlements, mapped per subscription. Never if (created_before date) logic — that is plan-as-code and it rots. A retired plan is just a row no longer offered.
@@ -6647,21 +6654,21 @@ End with one line: RESPONSIVE / BREAKS-AT-WIDTH / DESKTOP-ONLY, plus the narrowe
 ## Phase 2 — Billing-state machine
 
 - Enumerate the states your code actually distinguishes: trialing / active / past_due / canceled (+ paused/incomplete if used) and write down what each GATES in the app. The classic bug: past_due treated as canceled (angry paying customer locked out over a card hiccup) or as active forever (free product).
-- Sensible defaults: trialing = full or trial-limited access; active = full; past_due = keep read access + show fix-payment banner, block creating new billable objects, never destroy data (dunning schedule itself -> VibeBetaling); canceled = read-only export window (30-90 days), then scheduled deletion (GDPR overlap, see VibeGDPR).
+- Sensible defaults: trialing = full or trial-limited access; active = full; past_due = keep read access + show fix-payment banner, block creating new billable objects, never destroy data (dunning schedule itself -> VibePayments); canceled = read-only export window (30-90 days), then scheduled deletion (GDPR overlap, see VibeGDPR).
 - Transitions are driven ONLY by verified webhooks updating the local mirror (mechanics -> VibeWebhook); the mirror is the source of truth for every access decision. One reconciliation job compares mirror vs provider on a schedule.
 - Evidence: the state enum/type file:line, plus the access-check sites that branch on it.
 
 ## Phase 3 — Trials
 
 - Time-boxed: 14 days is the B2B default, 7 if time-to-value is fast (see VibeOnboarding); the expiry job must exist and be tested — a trial that never expires is the oldest revenue leak.
-- Card-or-not is a measured tradeoff, not taste: card-required roughly triples trial-to-paid conversion (~40-60% vs ~10-25%) but cuts trial starts 2-4x. For a niche B2B tool like syndic software (low traffic, high intent) no-card + human follow-up usually wins; decide and instrument both ends.
+- Card-or-not is a measured tradeoff, not taste: card-required roughly triples trial-to-paid conversion (~40-60% vs ~10-25%) but cuts trial starts 2-4x. For a niche B2B tool (low traffic, high intent) no-card + human follow-up usually wins; decide and instrument both ends.
 - Feature-limited vs time-limited: pick one primary axis. Also consider the reverse trial (start on premium, drop to free at expiry) — it shows full value, then loss-aversion sells the upgrade.
 - Trial expiry: downgrade to a defined state, keep data read-only for an export window, one-click resume, and a sales-touch event emitted for high-usage expiring trials.
 - Abuse: trial eligibility per company/domain/fingerprint, not per email — see Phase 6.
 
 ## Phase 4 — Metering (seats and usage)
 
-- Seats: define seat = invited vs activated (charge on activated is friendlier, charge on invited is simpler — pick and document). Seat count changes sync to the billing provider as a quantity update with EXPLICIT proration behavior (-> VibeBetaling), and removing a seat must actually revoke that user's access, not just decrement a number.
+- Seats: define seat = invited vs activated (charge on activated is friendlier, charge on invited is simpler — pick and document). Seat count changes sync to the billing provider as a quantity update with EXPLICIT proration behavior (-> VibePayments), and removing a seat must actually revoke that user's access, not just decrement a number.
 - Usage-based: every usage event carries a unique idempotency key (event id) and is deduped at write; aggregate into windows (hourly/daily rollups) and report the AGGREGATE to billing once per window — never stream raw events straight into the invoice path. Late/out-of-order events land in the correct window or a correction entry, never silently dropped.
 - Grace overage: warn in-app at 80% of limit, again at 100%, then either soft-cap (allow + bill overage) or hard-cap (block) — an unannounced hard cap at 100% is a churn machine; an unmetered soft cap is free product. Whichever you pick must be visible in the UI before the user hits it.
 - Evidence: the usage-event write path file:line, its unique constraint, and the rollup job.
@@ -6669,8 +6676,8 @@ End with one line: RESPONSIVE / BREAKS-AT-WIDTH / DESKTOP-ONLY, plus the narrowe
 ## Phase 5 — Plan changes, cancellation, win-back
 
 - Upgrade: immediate, prorated, entitlements flip the moment payment intent succeeds (webhook), cache busted.
-- Downgrade: end-of-period by default, and it MUST validate fit — tenant has 12 buildings, new plan allows 5: block, warn, or freeze the excess read-only, but pick one explicitly and show it BEFORE confirming. Silent data hiding after downgrade generates support fires.
-- Past_due blocks self-serve plan changes (no downgrading your way out of an unpaid invoice); dunning interplay -> VibeBetaling.
+- Downgrade: end-of-period by default, and it MUST validate fit — tenant has 12 projects, new plan allows 5: block, warn, or freeze the excess read-only, but pick one explicitly and show it BEFORE confirming. Silent data hiding after downgrade generates support fires.
+- Past_due blocks self-serve plan changes (no downgrading your way out of an unpaid invoice); dunning interplay -> VibePayments.
 - Cancellation flow: reason survey (one question), then a targeted save offer — pause subscription or downgrade-to-cheaper beats a blanket discount; if they still cancel: confirm end date, export path, deletion date. Win-back: one email near the end of the data-retention window ("your data is deleted on X — come back") converts better than discount spam.
 - Evidence: where cancel/downgrade is handled, and whether the fit-check exists.
 
@@ -6695,11 +6702,11 @@ End with one line: SAAS-SOLID / REVENUE-LEAKS / BROKEN-MODEL, plus the single mo
     id: "vibe-harden",
     name: "VibeHarden",
     description:
-      "Pre-launch security-hardening: de proactieve dichttimmer-pas vóór je live gaat — niet het reviewen van een diff (dat is VibeBeveiliging). Loopt de productie-aanvalsoppervlakte af: secrets/keys, HTTPS + security-headers + CSP, cookie-flags, CORS, rate-limiting + brute-force-bescherming, input-validatie aan de rand, dependency-audit en veilige Supabase-defaults. Geschreven zodat je zonder security-specialist een verdedigbare basis haalt. Trigger als je naar productie/launch gaat, een publiek endpoint blootlegt, of 'is dit veilig genoeg om live te zetten' vraagt.",
+      "Pre-launch security hardening: the proactive lock-down pass before going live — not a diff review (that is VibeSecurity). Walks the production attack surface: secrets and keys, HTTPS, security headers and CSP, cookie flags, CORS, rate limiting and brute-force protection, input validation at the edge, a dependency audit and safe Supabase defaults. Written so you reach a defensible baseline without a security specialist. Trigger when going to production, exposing a public endpoint, or asking 'is this safe enough to go live'.",
     category: CAT.backend,
     tags: ["security", "devops", "backend"],
     badge: "HARDEN",
-    body: `Harden the app's production surface BEFORE launch. This is the proactive lock-down pass, not a code review: VibeBeveiliging reviews a diff for exploitable bugs; this walks the deployment posture so a non-specialist reaches a defensible baseline. Work top to bottom. Each item has a what, a why-it-bites, and a concrete check. The deep cross-tenant data test is VibeTenantTest; the final go/no-go gate is VibeGoLive.
+    body: `Harden the app's production surface BEFORE launch. This is the proactive lock-down pass, not a code review: VibeSecurity reviews a diff for exploitable bugs; this walks the deployment posture so a non-specialist reaches a defensible baseline. Work top to bottom. Each item has a what, a why-it-bites, and a concrete check. The deep cross-tenant data test is VibeTenantTest; the final go/no-go gate is VibeGoLive.
 
 ## Veto items (auto-fail, fix before launch)
 
@@ -6777,21 +6784,21 @@ A prioritized list — P0 (exploitable now / blocks launch) / P1 / P2 — each w
     id: "vibe-tenant-test",
     name: "VibeTenantTest",
     description:
-      "Schrijft én draait de tests die tenant-isolatie en toegangscontrole bewíjzen — het complement van VibeMultiTenant (die audit de RLS-policies; deze valt ze aan). Maakt twee tenants (syndicus A en B) en probeert actief cross-tenant te lezen/schrijven, IDOR op id's, rol-escalatie, mutable-JWT-claims en de service_role-bypass. De test faalt als A iets van B ziet. Trigger als je tenant-isolatie wil bewijzen vóór launch, na een RLS- of permissie-wijziging, of als 'kan klant A bij de data van klant B' een open vraag is.",
+      "Writes and runs the tests that PROVE tenant isolation and access control — the counterpart of VibeMultiTenant (which audits the RLS policies; this one attacks them). Seeds two tenants and actively tries cross-tenant reads and writes, IDOR on ids, role escalation, mutable JWT claims and the service_role bypass. The test fails if tenant A can see anything of tenant B. Trigger to prove isolation before launch, after an RLS or permission change, or whenever 'can customer A reach customer B's data' is an open question.",
     category: CAT.quality,
     tags: ["security", "testing", "database", "backend"],
     badge: "ISO-TEST",
-    body: `Prove tenant isolation with tests that try to break it. VibeMultiTenant reads the policies; this skill writes the adversarial tests that attack them — because a policy you never tested is a policy you don't really have. The mindset: you are tenant A trying to steal tenant B's data through every door. Default to FAIL — a test that cannot fail on a broken policy proves nothing. For a syndic SaaS the data at stake is one syndicus's buildings, residents, and invoices.
+    body: `Prove tenant isolation with tests that try to break it. VibeMultiTenant reads the policies; this skill writes the adversarial tests that attack them — because a policy you never tested is a policy you don't really have. The mindset: you are tenant A trying to steal tenant B's data through every door. Default to FAIL — a test that cannot fail on a broken policy proves nothing. The data at stake is everything one customer organisation owns: its projects, members, documents, and invoices.
 
 ## Setup: the two-tenant fixture
 
 - Run against a REAL Postgres — a Supabase scratch/branch project or a local "supabase start" — never mocks. RLS only exists in the database; mocking it tests nothing.
-- Seed two tenants, syndicus A and syndicus B, each with its own user, building, unit, resident, and invoice.
+- Seed two tenants, org A and org B, each with its own admin, member, project, document, and invoice.
 - Build one authenticated client per user via signInWithPassword, so each request carries that user's real JWT — that token is exactly what RLS evaluates. Keep a service_role client ONLY for seed/teardown; it must never be the system under test (it bypasses RLS by design).
 
 ## The core matrix — for every tenant-scoped table
 
-For each table (buildings, units, residents, invoices, documents, ...), acting as user A:
+For each tenant-scoped table (projects, members, documents, invoices, ...), acting as user A:
 
 - READ across tenant: select B's rows with no filter, then by explicit B id. Expect 0 rows — RLS returns empty, not an error.
 - READ by guessed id (IDOR): fetch B's invoice straight by its UUID. Expect 0 rows.
@@ -6803,7 +6810,7 @@ Then assert the positive case still works: A can read/insert/update/delete A's O
 
 ## Beyond rows — the other doors
 
-- Role / permission escalation: a normal member of A cannot do admin-only actions (invite users, change billing, delete a building) for A; and a member of A is nobody in B.
+- Role / permission escalation: a normal member of A cannot do admin-only actions (invite users, change billing, delete a project) for A; and a member of A is nobody in B.
 - Mutable-claim attack: if tenant or role is read from the JWT, try editing user_metadata (user-editable) to claim another tenant or an admin role — it must grant nothing. Only server-set app_metadata or a memberships table may decide access.
 - RPC / Edge Functions / API routes: every server endpoint must re-derive the tenant from the session, never trust a tenant_id in the request body. Send A's session with B's id in the payload and expect denial. This is the single most common place isolation gets bypassed above the database.
 - Storage: A cannot download B's files by path or by a guessed object URL; buckets are private and signed URLs are scoped.
@@ -6834,7 +6841,7 @@ End with one line: ISOLATION-PROVEN / GAPS-FOUND / NOT-TESTED, plus the most dan
     id: "vibe-golive",
     name: "VibeGoLive",
     description:
-      "Go-live readiness-checklist: de finale go/no-go-poort vóór een launch die elk deeldomein afvinkt en doorverwijst naar de juiste diepe skill. Dekt security-hardening, tenant-isolatie, auth, backups + herstel, GDPR + juridische pagina's, monitoring/alerting, rollback-plan, billing (indien je int), performance-basis en een rooktest op productie. Eén overzicht voor wie zonder team live gaat. Trigger als een launch of eerste betalende klant nadert, bij 'zijn we klaar om live te gaan', of voor je de deur openzet.",
+      "Go-live readiness checklist: the final go/no-go gate before a launch, ticking off every domain and pointing to the right deep skill. Covers security hardening, tenant isolation, auth, backups and restore, GDPR and legal pages, monitoring/alerting, a rollback plan, billing (if you charge), a performance baseline and a production smoke test. One overview for anyone launching without a team. Trigger when a launch or the first paying customer is near, for 'are we ready to go live', or before opening the doors.",
     category: CAT.devops,
     tags: ["app", "devops", "security", "workflow"],
     badge: "GOLIVE",
@@ -6847,21 +6854,21 @@ End with one line: ISOLATION-PROVEN / GAPS-FOUND / NOT-TESTED, plus the most dan
 3. Auth solid — login / signup / reset / sessions reviewed, leaked-password protection and auth rate limits on. VibeAuth + VibeHarden.
 4. HTTPS + security headers live, scoring A on securityheaders.com. VibeHarden.
 5. Backups verified — automated database backups are ON and you have actually restored one to a scratch project. An untested backup is not a backup. (Supabase: daily backups / PITR depending on plan.)
-6. Billing correct IF you charge at launch — entitlements revoke on cancel, webhooks idempotent. VibeSaaS + VibeBetaling + VibeWebhook. (Skip if onboarding/billing is handled manually offline.)
+6. Billing correct IF you charge at launch — entitlements revoke on cancel, webhooks idempotent. VibeSaaS + VibePayments + VibeWebhook. (Skip if onboarding/billing is handled manually offline.)
 
-## Data protection & legal (EU / Belgium)
+## Data protection & legal
 
 - GDPR / AVG: processing mapped (RoPA), data-subject export and deletion technically possible, processor DPAs signed (Supabase, email provider, analytics). VibeGDPR.
 - Cookie/consent banner with Consent Mode v2 if you run analytics. VibeAnalytics.
-- Public pages present: privacy policy, terms of service, cookie policy, and Belgian company + VAT identification with a contact route.
+- Public pages present: privacy policy, terms of service, cookie policy, and the company identification your jurisdiction requires (e.g. EU: legal name, registered address, company/VAT number) with a contact route.
 - Retention known: how long you keep customer and invoice data and why (BE accounting retention is 10 years for invoices).
 - Accessibility: the European Accessibility Act applies to consumer-facing e-commerce and services placed on the EU market since 28 June 2025. If consumers can buy or subscribe, WCAG 2.2 AA is a legal exposure, not a nice-to-have. VibeA11y. (Verify the current scope and any micro-enterprise exemption for your case.)
-- Invoicing: if you invoice Belgian businesses, structured e-invoicing (Peppol BIS) is the domestic B2B default since 1 January 2026 — check that what you send qualifies. VibeFacturatie.
+- Invoicing: check whether your markets require structured e-invoicing (e.g. Belgium: Peppol BIS for domestic B2B since 1 January 2026) and that what you send qualifies. VibeInvoicing.
 
 ## AI features (skip if you ship none)
 
-- Prompt injection handled where untrusted text (user input, uploaded documents, scraped pages, inbound e-mail) reaches a model — output is validated before it triggers a tool, a write or a mail. VibeLLMVeiligheid.
-- A hard cost ceiling per tenant and per day, plus a max-token/max-turn cap. One loop or one abusive user should not be able to run up an unbounded bill. VibeKosten.
+- Prompt injection handled where untrusted text (user input, uploaded documents, scraped pages, inbound e-mail) reaches a model — output is validated before it triggers a tool, a write or a mail. VibeLLMSafety.
+- A hard cost ceiling per tenant and per day, plus a max-token/max-turn cap. One loop or one abusive user should not be able to run up an unbounded bill. VibeCost.
 - Personal data sent to the model is covered: DPA with the provider, no training on your data, mentioned in the privacy policy. VibeGDPR.
 - The model's output is labelled as AI-generated where a user could mistake it for a human/legal statement, and a human can correct it before it has effect.
 
@@ -6874,9 +6881,9 @@ End with one line: ISOLATION-PROVEN / GAPS-FOUND / NOT-TESTED, plus the most dan
 
 ## Performance & UX baseline
 
-- Core Web Vitals sane on the main flows — login, dashboard, first invoice run (LCP / INP). VibePrestatie.
-- The login and dashboard genuinely work on a phone. VibeMobiel + VibeResponsive.
-- Onboarding reaches the activation moment — one building set up with its units and something useful visible. VibeOnboarding.
+- Core Web Vitals sane on the main flows — login, dashboard, first invoice run (LCP / INP). VibePerformance.
+- The login and dashboard genuinely work on a phone. VibeMobile + VibeResponsive.
+- Onboarding reaches the activation moment — the first real outcome for a new user is reachable in minutes. VibeOnboarding.
 - Empty, loading, and error states exist for the first-run experience.
 
 ## Operability
@@ -6893,7 +6900,7 @@ A table: section -> PASS / FAIL / N/A -> owner -> the blocking item. End with on
     id: "vibe-next",
     name: "VibeNext",
     description:
-      "Next.js App Router-review: elke server action als publiek endpoint (eigen auth + ownership + schema-validatie), client/server-grens en secret-lekken, caching/revalidate-gedrag, async cookies/headers/params, middleware die géén autorisatie is, route handlers en runtime-keuze. Trigger bij wijzigingen in app/, een nieuwe server action of route handler, 'mijn data blijft stale', hydration- of redirect-fouten, of vóór een Next-upgrade.",
+      "Next.js App Router review: every server action treated as a public endpoint (its own auth, ownership check and schema validation), the client/server boundary and secret leaks, caching/revalidation behaviour, async cookies/headers/params, middleware that is not authorisation, route handlers and runtime choice. Trigger for changes in app/, a new server action or route handler, 'my data stays stale', hydration or redirect errors, or before a Next.js upgrade.",
     category: CAT.backend,
     tags: ["frontend", "backend", "security", "quality"],
     badge: "NEXT",
@@ -6903,7 +6910,7 @@ A table: section -> PASS / FAIL / N/A -> owner -> the blocking item. End with on
 
 - Only run when \`next\` is a dependency AND an \`app/\` directory exists. Pages Router only? Say so in one line and stop.
 - Read the installed major from \`package.json\` / \`node_modules/next/package.json\` FIRST and state it. Defaults changed between 13, 14 and 15 — a finding that assumes the wrong version is a false positive. When you are unsure about a default in the installed version, check that version's docs in \`node_modules/next/dist/docs\` if present, or say "verify" instead of asserting.
-- Don't duplicate siblings: generic bugs → VibeReview; OWASP sweep → VibeBeveiliging; RLS + Supabase clients → VibeSupabase; client-side fetching/cache libs → VibeData; deploy/rollback → VibeDeploy.
+- Don't duplicate siblings: generic bugs → VibeReview; OWASP sweep → VibeSecurity; RLS + Supabase clients → VibeSupabase; client-side fetching/cache libs → VibeData; deploy/rollback → VibeDeploy.
 
 ## Phase 0 — Map the surface
 
@@ -6987,7 +6994,7 @@ This is where "it works locally, it's stale in production" comes from. Verify th
    Mark each cell PASS / MISSING / N/A. A MISSING in the first three columns is a blocker.
 2. Findings by severity (blocker / major / minor), each with file:line, the concrete request an attacker or unlucky user makes, and the smallest fix.
 3. Cache verdict per changed route: static / dynamic / cached-with-tag — and whether that is what the author intended.
-4. Which sibling skill to run next (VibeSupabase, VibeWebhook, VibeBeveiliging, VibePrestatie) if something deeper surfaced.
+4. Which sibling skill to run next (VibeSupabase, VibeWebhook, VibeSecurity, VibePerformance) if something deeper surfaced.
 
 End with one line: SHIP / NEEDS WORK / BLOCK + the single worst boundary or cache issue, naming the file.`,
   },
@@ -6995,7 +7002,7 @@ End with one line: SHIP / NEEDS WORK / BLOCK + the single worst boundary or cach
     id: "vibe-relaunch",
     name: "VibeRelaunch",
     description:
-      "Website-migratie of redesign zonder verkeer- en rankingverlies: URL-inventaris, 1-op-1 redirect-map met 301's, content- en metadata-pariteit, staging-noindex die niet mee mag, DNS/SSL-cutover, analytics- en Search Console-continuïteit, en de monitoring van dag 1 tot dag 30. Trigger als een bestaande site vervangen, geherstructureerd of naar een nieuw domein/CMS verhuisd wordt.",
+      "Website migration or redesign without losing traffic or rankings: URL inventory, a 1-to-1 redirect map with 301s, content and metadata parity, a staging noindex that must not ship, DNS/SSL cutover, analytics and Search Console continuity, and monitoring from day 1 to day 30. Trigger when an existing site is replaced, restructured, or moved to a new domain or CMS.",
     category: CAT.growth,
     tags: ["growth", "content", "devops"],
     badge: "RELAUNCH",
@@ -7075,9 +7082,9 @@ End with one line: GO / GO-MET-RISICO / NO-GO + the single item that most threat
   },
   {
     id: "vibe-oplevering",
-    name: "VibeOplevering",
+    name: "VibeHandover",
     description:
-      "Bouwt het opleverpakket voor een klantproject: wat er geleverd is, wie welke toegang bezit (domein, DNS, hosting, repo, analytics, mailbox), een secrets- en env-inventaris, deploy/rollback-runbook, back-ups, een bewerkgids in klanttaal, openstaande punten en een onderhoudsvoorstel. Trigger bij oplevering aan een klant, einde van een project, overdracht aan een andere developer, of als iemand vraagt 'wat krijgt de klant nu precies'.",
+      "Builds the handover package for a client project: what was delivered, who owns which access (domain, DNS, hosting, repo, analytics, mailbox), a secrets and env inventory, a deploy/rollback runbook, backups, an editing guide in the client's language, open items and a maintenance proposal. Trigger when handing over to a client, at the end of a project, when passing work to another developer, or when someone asks 'what exactly does the client get'.",
     category: CAT.workflow,
     tags: ["workflow", "content", "devops"],
     badge: "HANDOVER",
@@ -7144,22 +7151,22 @@ Short, screenshot-free, task-shaped. Only the things they will really do:
 2. A short Dutch e-mail to the client (max 200 words) that says what is live, what they now own, what is still open, and what the maintenance proposal is.
 3. A findings list of everything you could NOT verify from the repo (missing env docs, unknown DNS owner, untested backup) — each with the one question that resolves it.
 
-End with one line: KLAAR VOOR OVERDRACHT / NOG NIET + the single item that would leave the client stuck.`,
+End with one line: READY FOR HANDOVER / NOT YET + the single item that would leave the client stuck.`,
   },
   {
     id: "vibe-facturatie",
-    name: "VibeFacturatie",
+    name: "VibeInvoicing",
     description:
-      "Facturatie-logica in code getoetst aan Belgische/EU-regels: onderbroken-vrije nummering, onwijzigbaarheid na verzending (creditnota i.p.v. edit), verplichte factuurvermeldingen, btw-tarieven en verlegging, afronding in hele centen, gestructureerde mededeling (mod 97), Peppol/e-invoicing, bewaartermijn en aanmaningen. Trigger bij facturen, creditnota's, btw-berekening, abonnementsfacturatie of boekhoudkoppelingen.",
+      "Invoicing logic in code, checked against the rules that hold everywhere and the ones that differ per country: gap-free numbering, immutability after sending (credit notes instead of edits), mandatory invoice content, VAT rates and reverse charge, rounding in whole cents, structured payment references, e-invoicing (e.g. Peppol), retention periods and dunning. Uses EU/Belgium as the worked example. Trigger for invoices, credit notes, VAT calculation, subscription billing or accounting integrations.",
     category: CAT.backend,
     tags: ["backend", "app", "quality"],
     badge: "INVOICE",
-    body: `Audit how this codebase creates, numbers, calculates and stores invoices. Invoicing bugs are expensive twice: the customer notices the wrong amount, and the accountant notices the wrong record — months later, when it is hard to fix. This is engineering guidance for a Belgian/EU context, not tax advice: verify the current rules with the client's accountant or FOD Financiën before you rely on a number in this list.
+    body: `Audit how this codebase creates, numbers, calculates and stores invoices. Invoicing bugs are expensive twice: the customer notices the wrong amount, and the accountant notices the wrong record — months later, when it is hard to fix. This is engineering guidance, not tax advice. The principles (gap-free numbering, immutability, integer money, derived tax treatment) hold everywhere; the mandatory content, rates and e-invoicing rules are per country. Name the jurisdiction(s) first, and verify current rules with the client's accountant or tax authority before relying on a number. EU/Belgium details are given as the worked example.
 
 ## Scope guard
 
 - Run when the diff or the module touches invoices, credit notes, VAT, subscription billing, dunning, or an accounting/e-invoicing integration.
-- Stripe/PSP mechanics (webhooks, idempotency, disputes) → VibeBetaling and VibeWebhook. Plans and entitlements → VibeSaaS. This skill owns the *document* and the *numbers*.
+- Stripe/PSP mechanics (webhooks, idempotency, disputes) → VibePayments and VibeWebhook. Plans and entitlements → VibeSaaS. This skill owns the *document* and the *numbers*.
 - If the app only takes payments and never issues its own invoices, say so and stop — but check first that the provider is genuinely issuing compliant invoices in the client's name.
 
 ## Phase 1 — Numbering and immutability (the two rules an auditor checks first)
@@ -7173,13 +7180,13 @@ End with one line: KLAAR VOOR OVERDRACHT / NOG NIET + the single item that would
 
 Check the template renders all of it, for both the client's and the customer's side:
 
-- The word "Factuur"/"Invoice", the invoice number, the invoice date, and the delivery/performance date when it differs.
-- Supplier: legal name, address, company number / BTW-nummer (BE0xxx.xxx.xxx format), and — if it is on invoices at all — bank details as IBAN + BIC.
-- Customer: name, address, and VAT number for B2B (validate it against VIES at capture time, store the validation result and timestamp).
+- The word "Invoice" (in the document's language), the invoice number, the invoice date, and the delivery/performance date when it differs.
+- Supplier: legal name, address, company / VAT number in the national format (e.g. Belgium: BE0xxx.xxx.xxx), and — if it is on invoices at all — bank details (IBAN + BIC in SEPA countries).
+- Customer: name, address, and VAT/tax number for B2B (in the EU, validate it against VIES at capture time and store the validation result and timestamp).
 - Per line: description, quantity, unit price excl. VAT, discount, VAT rate, VAT amount.
 - Totals: subtotal excl. VAT, VAT per rate (grouped, not one blob), total incl. VAT, and any prepayment/deduction.
 - Due date and payment terms; for B2B late payment the legal interest/compensation wording if you claim it.
-- The **reason for exemption or reverse charge**, spelled out, whenever VAT is not charged (intra-EU B2B, export, art. 44 exemption, small-business regime). "0%" without a reason on the document is a finding.
+- The **reason for exemption or reverse charge**, spelled out, whenever VAT is not charged (intra-EU B2B, export, a statutory exemption, small-business regime). "0%" without a reason on the document is a finding.
 
 ## Phase 3 — VAT and money arithmetic
 
@@ -7192,7 +7199,7 @@ Check the template renders all of it, for both the client's and the customer's s
 
 ## Phase 4 — Payment, delivery and follow-up
 
-- **Structured communication** (gestructureerde mededeling): if used, generate \`+++xxx/xxxx/xxxxx+++\` with the mod-97 check digits (remainder 0 → 97) and test it against known-good samples. A wrong check digit means the bank rejects it and reconciliation dies.
+- **Structured payment references**: if the market uses them, generate them with their check digits and test against known-good samples (e.g. Belgium's \`+++xxx/xxxx/xxxxx+++\` with mod-97, remainder 0 → 97; the international ISO 11649 RF creditor reference). A wrong check digit means the bank rejects it and reconciliation dies.
 - Reconciliation: how a payment is matched back (structured reference, PSP webhook, manual). Partial payments and overpayments have defined behaviour.
 - Delivery: sending is logged, failures are visible (bounce handling), and a resend does not create a second invoice number. SPF/DKIM/DMARC on the sending domain — VibeEmail.
 - Dunning: reminder schedule, escalating wording, and any interest/indemnity applied consistently with what the terms say. Never dun an invoice that was already paid or credited — check the state at send time, not at schedule time.
@@ -7200,8 +7207,8 @@ Check the template renders all of it, for both the client's and the customer's s
 
 ## Phase 5 — E-invoicing, storage and retention
 
-- **Structured e-invoicing**: Belgium made structured electronic invoicing the default for domestic B2B from 1 January 2026 (Peppol BIS / BIS 3.0 over the Peppol network); B2G was already required. If this app invoices Belgian businesses, check what it actually sends: a PDF by e-mail is not a structured invoice. Note the client's access point / provider, the participant identifier, and what happens when transmission fails (queue, retry, alert — a silently failed invoice is unpaid revenue). Confirm the current scope and any exemptions for the client's situation before asserting compliance.
-- Retention: invoices and their books are kept for the Belgian statutory term (currently 10 years) in a readable, unaltered form, including the exact document that was sent. Check the storage bucket's lifecycle rules do not delete them, and that a data-deletion request (GDPR) does not wipe records the law requires you to keep — legal obligation beats erasure, and the privacy policy must say so. VibeGDPR.
+- **Structured e-invoicing**: more and more countries require structured electronic invoices (XML such as UBL/Peppol BIS, not a PDF) for B2B, and most already do for B2G. Check the rules for every country the app invoices into (e.g. Belgium: Peppol BIS for domestic B2B since 1 January 2026), and check what the app actually sends: a PDF by e-mail is not a structured invoice. Note the client's access point / provider, the participant identifier, and what happens when transmission fails (queue, retry, alert — a silently failed invoice is unpaid revenue). Confirm the current scope and any exemptions for the client's situation before asserting compliance.
+- Retention: invoices and their books are kept for the statutory term of each jurisdiction (typically 5-10 years; e.g. Belgium: 10 years) in a readable, unaltered form, including the exact document that was sent. Check the storage bucket's lifecycle rules do not delete them, and that a data-deletion request (GDPR) does not wipe records the law requires you to keep — legal obligation beats erasure, and the privacy policy must say so. VibeGDPR.
 - Export: the accountant can get a usable export (CSV/UBL/accounting-package format) without a developer.
 - Backups of the invoice store are covered by the same restore test as the rest of the data — VibeGoLive.
 
@@ -7212,6 +7219,6 @@ Check the template renders all of it, for both the client's and the customer's s
 3. The rounding test cases you would add, with expected values.
 4. A one-paragraph compliance note listing what must be verified with the accountant rather than in code.
 
-End with one line: FACTUURKLAAR / NIET FACTUURKLAAR + the single worst issue and what it costs if it ships.`,
+End with one line: INVOICE-READY / NOT INVOICE-READY + the single worst issue and what it costs if it ships.`,
   },
 ];

@@ -30,19 +30,19 @@ export const FLOW_STEP_LABELS: Record<FlowStep["kind"], string> = {
 export const DEFAULT_FLOWS: Flow[] = [
   {
     id: "flow-vibe-lus",
-    name: "Vibe-lus",
+    name: "Vibe loop",
     description:
-      "De standaardlus voor niet-triviaal werk: eerst een plan, jij keurt goed, dan bouwen, dan pas de build en de review. Trigger bij elke feature die meer dan één bestand raakt.",
+      "The standard loop for non-trivial work: a plan first, you approve it, then the build, and only then the build check and review. Trigger for any feature that touches more than one file.",
     badge: "LUS",
     tags: ["workflow", "quality"],
     builtin: true,
     steps: [
-      { id: "lus-plan", kind: "skill", ref: "vibe-architect", label: "Plannen", target: "same" },
-      { id: "lus-gate", kind: "gate", label: "Plan goedkeuren", target: "same" },
+      { id: "lus-plan", kind: "skill", ref: "vibe-architect", label: "Plan", target: "same" },
+      { id: "lus-gate", kind: "gate", label: "Approve plan", target: "same" },
       {
         id: "lus-bouw",
         kind: "prompt",
-        label: "Bouwen",
+        label: "Build",
         target: "same",
         prompt:
           "Implement the plan you just produced. Work in small, verifiable steps. Do not refactor anything the plan did not call for. When you are done, list every file you changed with a one-line reason.",
@@ -54,25 +54,25 @@ export const DEFAULT_FLOWS: Flow[] = [
         target: "same",
         requirePass: true,
       },
-      { id: "lus-review", kind: "skill", ref: "vibe-review", label: "Reviewen", target: "same" },
+      { id: "lus-review", kind: "skill", ref: "vibe-review", label: "Review", target: "same" },
     ],
   },
   {
     id: "flow-feature",
     name: "Feature end-to-end",
     description:
-      "Van idee tot gereviewde code, met een poort na het plan en een groene build vóór de review. Trigger bij het begin van een feature die je in één zitting wil afmaken.",
+      "From idea to reviewed code, with a gate after the plan and a green build before the review. Trigger at the start of a feature you want to finish in one session.",
     badge: "FEATURE",
     tags: ["workflow", "app"],
     builtin: true,
     steps: [
-      { id: "feat-prd", kind: "skill", ref: "vibe-prd", label: "Scope scherpstellen", target: "same" },
-      { id: "feat-plan", kind: "skill", ref: "vibe-architect", label: "Plannen", target: "same" },
-      { id: "feat-gate", kind: "gate", label: "Plan goedkeuren", target: "same" },
+      { id: "feat-prd", kind: "skill", ref: "vibe-prd", label: "Sharpen scope", target: "same" },
+      { id: "feat-plan", kind: "skill", ref: "vibe-architect", label: "Plan", target: "same" },
+      { id: "feat-gate", kind: "gate", label: "Approve plan", target: "same" },
       {
         id: "feat-bouw",
         kind: "prompt",
-        label: "Bouwen",
+        label: "Build",
         target: "same",
         prompt:
           "Implement the approved plan. Keep each commit-sized change coherent. Stop and ask if the plan turns out to be wrong rather than improvising a different design.",
@@ -89,22 +89,22 @@ export const DEFAULT_FLOWS: Flow[] = [
         id: "feat-guard",
         kind: "skill",
         ref: "vibe-ultraguard",
-        label: "Diepe review",
+        label: "Deep review",
         target: "same",
       },
     ],
   },
   {
     id: "flow-incident",
-    name: "Incident & nazorg",
+    name: "Incident & follow-up",
     description:
-      "Eerst stabiliseren, dan pas begrijpen: stabiliseren → diagnose → monitoring → postmortem. Trigger tijdens of vlak na een storing.",
+      "Stabilise first, understand later: stabilise → diagnose → monitoring → postmortem. Trigger during or right after an outage.",
     badge: "INCIDENT",
     tags: ["devops", "workflow"],
     builtin: true,
     steps: [
-      { id: "inc-stab", kind: "skill", ref: "vibe-incident", label: "Stabiliseren", target: "same" },
-      { id: "inc-gate", kind: "gate", label: "Is het gestabiliseerd?", target: "same" },
+      { id: "inc-stab", kind: "skill", ref: "vibe-incident", label: "Stabilise", target: "same" },
+      { id: "inc-gate", kind: "gate", label: "Is it stable?", target: "same" },
       { id: "inc-diag", kind: "skill", ref: "vibe-debug", label: "Diagnose", target: "same" },
       { id: "inc-check", kind: "check", label: "Build + types", target: "same" },
       {
@@ -125,9 +125,9 @@ export const DEFAULT_FLOWS: Flow[] = [
   },
   {
     id: "flow-prelaunch",
-    name: "Pre-launch (stappen)",
+    name: "Pre-launch (steps)",
     description:
-      "De pre-launch-controle als volgorde in plaats van één mega-prompt, met een groene build als poort. Trigger vlak vóór een launch of de eerste betalende klant.",
+      "The pre-launch check as a sequence instead of one mega-prompt, with a green build as a gate. Trigger right before a launch or the first paying customer.",
     badge: "LAUNCH",
     tags: ["app", "security", "devops"],
     builtin: true,
@@ -136,10 +136,10 @@ export const DEFAULT_FLOWS: Flow[] = [
         id: "pre-golive",
         kind: "skill",
         ref: "vibe-golive",
-        label: "Go/no-go-checklist",
+        label: "Go/no-go checklist",
         target: "same",
       },
-      { id: "pre-sec", kind: "skill", ref: "vibe-security", label: "Beveiliging", target: "same" },
+      { id: "pre-sec", kind: "skill", ref: "vibe-security", label: "Security", target: "same" },
       { id: "pre-harden", kind: "skill", ref: "vibe-harden", label: "Hardening", target: "same" },
       {
         id: "pre-check",
@@ -148,8 +148,8 @@ export const DEFAULT_FLOWS: Flow[] = [
         target: "same",
         requirePass: true,
       },
-      { id: "pre-gate", kind: "gate", label: "Blokkers opgelost?", target: "same" },
-      { id: "pre-deploy", kind: "skill", ref: "vibe-deploy", label: "Deploy-plan", target: "same" },
+      { id: "pre-gate", kind: "gate", label: "Blockers fixed?", target: "same" },
+      { id: "pre-deploy", kind: "skill", ref: "vibe-deploy", label: "Deploy plan", target: "same" },
     ],
   },
 ];
@@ -177,20 +177,20 @@ export function flowFromBundle(bundle: Bundle, skills: Skill[]): Flow {
     steps.splice(1, 0, {
       id: "s-gate",
       kind: "gate",
-      label: "Eerste stap goedkeuren",
+      label: "Approve first step",
       target: "same",
     });
   }
   steps.push({
     id: "s-synthese",
     kind: "prompt",
-    label: "Synthese",
+    label: "Synthesis",
     target: "same",
     prompt: SYNTHESIS_PROMPT,
   });
   return {
     id: `flow-from-${bundle.id}`,
-    name: `${bundle.name} (stappen)`,
+    name: `${bundle.name} (steps)`,
     description: bundle.description,
     badge: bundle.badge,
     tags: bundle.tags,
