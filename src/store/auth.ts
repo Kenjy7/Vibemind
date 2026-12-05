@@ -6,8 +6,6 @@ import type { Session, User } from "@supabase/supabase-js";
 
 import { appendApiKey, supabase } from "../lib/supabase";
 import { setCredentialScope } from "../lib/accounts";
-import { isDemo } from "../lib/demo";
-import { DEMO_USER_ID } from "../lib/demo/seed";
 
 export type AuthStatus =
   | "loading"
@@ -68,26 +66,6 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
   accessGrantedAt: null,
 
   bootstrap: async () => {
-    // Demo-modus (productvideo's): meteen ingelogd met geldige toegang, zonder
-    // Supabase/OAuth. session blijft null zodat de cloud-sync vanzelf uitvalt.
-    if (isDemo()) {
-      set({
-        status: "signed-in",
-        user: {
-          id: DEMO_USER_ID,
-          email: "demo@vibemind.app",
-          user_metadata: { user_name: "demo", claude_linked: "login" },
-        } as unknown as User,
-        session: null,
-        teams: [{ id: "demo-team", name: "Demo", role: "owner" }],
-        currentTeamId: "demo-team",
-        hasAccess: true,
-        accessExpiresAt: null,
-        accessType: "license",
-        accessGrantedAt: new Date().toISOString(),
-      });
-      return;
-    }
     if (!supabase) {
       set({
         status: "error",
@@ -167,7 +145,6 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       // Inject apikey param — required by /auth/v1/authorize when the project
       // uses the new sb_publishable_ key format.
       const oauthUrl = appendApiKey(data.url);
-      console.log("[auth] opening OAuth URL");
       await openUrl(oauthUrl);
 
       const code = await codePromise;

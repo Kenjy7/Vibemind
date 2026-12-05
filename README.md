@@ -54,7 +54,6 @@ docs/           Setup-handleidingen en ontwerpdocumenten
 - [SKILLS.md](./SKILLS.md): catalogus van de ingebouwde skills
 - [BUNDLES.md](./BUNDLES.md): de bundels
 - [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md): Supabase instellen
-- [docs/MULTIUSER_PLAN.md](./docs/MULTIUSER_PLAN.md): plan voor de teamversie
 
 ## MCP-server
 

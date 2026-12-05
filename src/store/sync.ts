@@ -396,7 +396,6 @@ async function uploadLocalOnlyMembers(
     console.error("[sync] upload local-only members failed", error);
     return [];
   }
-  console.log(`[sync] uploaded ${localOnly.length} local-only members`);
   return localOnly;
 }
 
@@ -407,9 +406,6 @@ async function migrateLocalToServer(
   members: Member[]
 ): Promise<void> {
   if (!supabase) return;
-  console.log(
-    `[sync] migrating ${workspaces.length} workspaces + ${members.length} members + ${tasks.length} tasks to team ${teamId}`
-  );
   const wsRows = workspaces.map((w) => localToServerWorkspace(w, teamId));
   const { error: wsErr } = await supabase.from("workspaces").upsert(wsRows);
   if (wsErr) {

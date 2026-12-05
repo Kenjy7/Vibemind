@@ -33,7 +33,6 @@ function pickMimeType(): string {
   ];
   for (const c of candidates) {
     if (MediaRecorder.isTypeSupported(c)) {
-      console.log("[voice] using mime type:", c);
       return c;
     }
   }
@@ -58,7 +57,6 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
   const chunks: Blob[] = [];
 
   recorder.ondataavailable = (e) => {
-    console.log("[voice] chunk", e.data?.size ?? 0, "bytes");
     if (e.data && e.data.size > 0) chunks.push(e.data);
   };
 
@@ -88,13 +86,6 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
         recorder.onstop = async () => {
           cleanup();
           const blob = new Blob(chunks, { type: recorder.mimeType });
-          console.log(
-            "[voice] total bytes:",
-            blob.size,
-            "across",
-            chunks.length,
-            "chunks"
-          );
           if (blob.size < MIN_AUDIO_BYTES) {
             reject(
               new Error(
