@@ -4,7 +4,9 @@ Desktop-app om meerdere Claude Code-sessies naast elkaar te laten werken en ze i
 
 Wie met AI-agents bouwt, heeft al snel drie of vier terminals open en verliest het overzicht: welke sessie wacht op input, wat heeft ze veranderd, en hoe draai je het terug als het misloopt? Vibemind zet al die sessies in één venster en houdt bij wat elke sessie gedaan heeft.
 
-<!-- Voeg hier een screenshot of GIF toe, bv. docs/screenshot.png -->
+![Twee Claude Code-sessies die tegelijk werken in Vibemind](docs/demo.gif)
+
+*Twee sessies in verschillende projecten werken tegelijk; rechts staan de skills en flows die je op een sessie kunt slepen. De getoonde uitvoer is voorbeelddata.*
 
 ## Wat het doet
 
@@ -15,6 +17,8 @@ Wie met AI-agents bouwt, heeft al snel drie of vier terminals open en verliest h
 - **Flows:** skills achter elkaar als pipeline, met goedkeuringsmomenten ertussen.
 - **Eigen MCP-server:** Claude Code kan zelf lezen welke taken, panes en runs er open staan, en taken aanmaken of toewijzen.
 - **Extra's:** spraakinvoer, bestandsverkenner met editor, meerdere accounts, en een web-versie van het kanbanbord die realtime synchroniseert.
+
+![Vibemind met twee afgewerkte sessies en de skillbibliotheek](docs/screenshot.png)
 
 ## Stack
 
