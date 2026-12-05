@@ -1,30 +1,70 @@
 # Vibemind
 
-Parallel Claude Code orchestration. Spawn meerdere Claude-sessies in panes, sleep skills/taken erin, en zie in één oogopslag welke wachten op input.
+Desktop-app om meerdere Claude Code-sessies naast elkaar te laten werken en ze in één oogopslag op te volgen.
 
-Elke geïnjecteerde prompt wordt een **run**: vastgelegd in een journaal, met een
-git-terugdraaipunt van vlak ervoor, de uitvoer van de agent, en — als je dat
-aanzet — het resultaat van je build erna. **Flows** draaien skills als echte
-stap-pipeline met goedkeuringspoorten ertussen. Zie [RUNS.md](./RUNS.md) voor het
-ontwerp, [SKILLS.md](./SKILLS.md) voor de catalogus en [BUNDLES.md](./BUNDLES.md)
-voor de bundels.
+Wie met AI-agents bouwt, heeft al snel drie of vier terminals open en verliest het overzicht: welke sessie wacht op input, wat heeft ze veranderd, en hoe draai je het terug als het misloopt? Vibemind zet al die sessies in één venster en houdt bij wat elke sessie gedaan heeft.
 
-## Development
+<!-- Voeg hier een screenshot of GIF toe, bv. docs/screenshot.png -->
+
+## Wat het doet
+
+- **Panes naast elkaar:** start meerdere Claude Code- en shell-sessies in een raster en zie meteen welke wacht op input. Optioneel een melding op je bureaublad.
+- **Skills en taken slepen:** sleep een herbruikbare prompt (skill), een bundel van skills of een taak van het kanbanbord op een pane, en die wordt uitgevoerd.
+- **Runs met terugdraaipunt:** elke prompt wordt een *run* in een journaal, met een git-checkpoint van vlak ervoor, de uitvoer van de agent en een diff van wat er veranderde. Eén klik zet alles terug.
+- **Automatische controles:** na een run kan Vibemind je build of tests draaien. Faalt dat, dan stuurt het de fout terug naar de agent om te herstellen.
+- **Flows:** skills achter elkaar als pipeline, met goedkeuringsmomenten ertussen.
+- **Eigen MCP-server:** Claude Code kan zelf lezen welke taken, panes en runs er open staan, en taken aanmaken of toewijzen.
+- **Extra's:** spraakinvoer, bestandsverkenner met editor, meerdere accounts, en een web-versie van het kanbanbord die realtime synchroniseert.
+
+## Stack
+
+| Laag | Technologie |
+|---|---|
+| Desktop-shell | Tauri 2 (Rust) |
+| Interface | React, TypeScript, Vite, Zustand |
+| Terminals | xterm.js met een PTY in Rust |
+| Editor | CodeMirror |
+| Sync en login | Supabase (Postgres, Auth, Realtime, RLS) |
+| MCP-server | Rust, meegebundeld als sidecar |
+| Releases | GitHub Actions voor macOS (Intel en Apple Silicon) en Windows |
+
+## Aan de slag
+
+Vereisten: Node 20+, pnpm, de Rust-toolchain en de [Claude Code CLI](https://docs.claude.com/en/docs/claude-code).
 
 ```bash
 pnpm install
+cp .env.example .env   # optioneel: vul je Supabase-gegevens in voor sync
 pnpm tauri dev
 ```
 
-## MCP server
+## Projectstructuur
 
-Vibemind ships met een MCP-server zodat Claude Code (en andere MCP-clients) live kunnen lezen welke workspaces, taken en panes je open hebt staan.
+```
+src/            React-interface (componenten, store, runner, flows)
+src-tauri/      Rust: PTY's, git-checkpoints, bestandstoegang, MCP-server
+web/            Web-versie van het kanbanbord (PWA)
+supabase/       Databasemigraties met RLS-policies
+docs/           Setup-handleidingen en ontwerpdocumenten
+```
+
+## Documentatie
+
+- [RUNS.md](./RUNS.md): ontwerp van runs, checkpoints, controles en flows
+- [SKILLS.md](./SKILLS.md): catalogus van de ingebouwde skills
+- [BUNDLES.md](./BUNDLES.md): de bundels
+- [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md): Supabase instellen
+- [docs/MULTIUSER_PLAN.md](./docs/MULTIUSER_PLAN.md): plan voor de teamversie
+
+## MCP-server
+
+Vibemind heeft een eigen MCP-server, zodat Claude Code (en andere MCP-clients) live kan lezen welke workspaces, taken en panes je open hebt staan.
 
 ### Koppelen aan Claude Code
 
-**Instellingen → MCP-servers → "Koppel aan Claude Code"** — klaar. De binary wordt als sidecar met de app meegebundeld (`scripts/build-mcp.mjs` + `externalBin`), dus er valt niets handmatig te bouwen of kopiëren.
+**Instellingen → MCP-servers → "Koppel aan Claude Code"**. De binary wordt als sidecar met de app meegebundeld (`scripts/build-mcp.mjs` + `externalBin`), dus er valt niets handmatig te bouwen.
 
-Handmatig koppelen kan nog steeds (de instellingen-sectie toont het exacte commando als de `claude` CLI niet gevonden wordt):
+Handmatig koppelen kan ook (de instellingen tonen het exacte commando als de `claude` CLI niet gevonden wordt):
 
 ```bash
 claude mcp add --scope user vibemind "<pad-naar-vibemind-mcp>"
@@ -35,45 +75,37 @@ claude mcp add --scope user vibemind "<pad-naar-vibemind-mcp>"
 | Tool | Beschrijving |
 |------|---|
 | `list_tasks` | Alle taken (optioneel filter `workspaceId`) |
-| `list_workspaces` | Alle Vibemind-workspaces met cwd, naam, kleur |
-| `list_panes` | Lopende panes, verrijkt met `currentTask` (de doing-task aan die pane) |
-| `update_task_status` | Verplaats een taak naar `todo` / `doing` / `done`. Bij `done` wordt de pane-assign opgeruimd. |
-| `create_task` | Maak een nieuwe taak aan in een workspace. |
-| `assign_task_to_pane` | Koppel taak aan een lopende pane. GUI auto-injecteert de body in die pane. |
-| `read_pane_output` | Lees gerenderde tekst (geen ANSI) van een pane. Optioneel `maxLines` voor tail. |
-| `list_skills` | Lijst van alle skills met body — om bv. via `create_task` als prompt te hergebruiken. |
-| `list_runs` | Het runjournaal: elke geïnjecteerde prompt met verify-uitslag, diff-stat en checkpoint. Zo ziet de agent in pane 1 wat pane 2 al deed. |
-| `read_run_output` | De vastgelegde uitvoer (of de prompt) van één run. |
-| `list_flows` | De stap-pipelines die deze install kent. |
+| `list_workspaces` | Alle workspaces met map, naam en kleur |
+| `list_panes` | Lopende panes, met de taak die eraan gekoppeld is |
+| `update_task_status` | Zet een taak op `todo`, `doing` of `done` |
+| `create_task` | Maak een nieuwe taak aan in een workspace |
+| `assign_task_to_pane` | Koppel een taak aan een pane; de app injecteert ze meteen |
+| `read_pane_output` | Lees de tekst van een pane (zonder ANSI), optioneel enkel de laatste regels |
+| `list_skills` | Alle skills met hun inhoud |
+| `list_runs` | Het runjournaal met controle-uitslag, diff en checkpoint |
+| `read_run_output` | De uitvoer (of de prompt) van één run |
+| `list_flows` | De beschikbare pipelines |
 
-De drie run-tools zijn **alleen-lezen**. Een write-tool die een flow kan starten
-zou een model prompts laten versturen in andere sessies; dat is bewust niet
-beschikbaar.
+De run-tools zijn bewust **alleen-lezen**: een tool die flows kan starten, zou een model prompts laten versturen in andere sessies.
 
-Mutaties via MCP zijn file-locked (`tasks.json.lock`) en de GUI ziet ze live via een fs-watcher (~250ms latency). De GUI dump't ook elke 5s de gerenderde tekst van elke pane naar `<config>/panes/<paneId>.txt` zodat `read_pane_output` actuele output kan teruggeven.
-
-**Pane injection via MCP** werkt zo: roep `assign_task_to_pane(taskId, paneId)` aan, de GUI's fs-watcher pikt de wijziging op en injecteert de task body in de PTY. Voor een ad-hoc prompt zonder bestaande task: `create_task` → `assign_task_to_pane`.
-
-### Voorbeeld-vragen aan Claude (na connect)
-
-- "Welke Vibemind-taken staan er nog open?"
-- "Welke andere panes werken er aan dit project?"
-- "Geef me de taken in workspace `syndicus`."
-
-De server leest direct uit de config-map van de app (`tasks.json`, `vibemind.json`), dus elke call is altijd verse data:
+Wijzigingen via MCP gebruiken een file-lock (`tasks.json.lock`), en de app ziet ze live via een file-watcher (ongeveer 250 ms vertraging). De server leest rechtstreeks uit de config-map van de app:
 
 - macOS: `~/Library/Application Support/be.jukecoding.vibemind/`
 - Windows: `%APPDATA%\be.jukecoding.vibemind\`
 
-## Keyboard shortcuts
+## Sneltoetsen
 
-| Shortcut (Ctrl op Windows) | Actie |
+| Sneltoets (Ctrl op Windows) | Actie |
 |---|---|
-| `Cmd+T` | Nieuwe Claude pane |
-| `Cmd+Shift+T` | Nieuwe shell pane |
-| `Cmd+W` | Sluit focused pane |
-| `Cmd+1..9` | Switch workspace |
-| `Cmd+J` | Lade openen (Taken · Runs · Wijzigingen) |
-| `Cmd+[` / `Cmd+]` | Focus vorige/volgende pane |
-| `Cmd+P` | Skill picker |
-| `Cmd+M` | Voice input |
+| `Cmd+T` | Nieuwe Claude-pane |
+| `Cmd+Shift+T` | Nieuwe shell-pane |
+| `Cmd+W` | Pane sluiten |
+| `Cmd+1..9` | Andere workspace |
+| `Cmd+J` | Lade openen (taken, runs, wijzigingen) |
+| `Cmd+[` / `Cmd+]` | Vorige of volgende pane |
+| `Cmd+P` | Skill kiezen |
+| `Cmd+M` | Spraakinvoer |
+
+## Status
+
+Versie 0.1, in actieve ontwikkeling. Gebouwd door [Kenjy Parent](https://github.com/Kenjy7).
