@@ -56,7 +56,7 @@ export function FlowEditor({ flow, onClose }: Props) {
       {
         id: nanoid(6),
         kind: "skill",
-        label: "Nieuwe stap",
+        label: "New step",
         target: "same",
       },
     ]);
@@ -76,11 +76,11 @@ export function FlowEditor({ flow, onClose }: Props) {
     e.preventDefault();
     if (saving || readOnly) return;
     if (!name.trim()) {
-      setError("Geef de flow een naam.");
+      setError("Give the flow a name.");
       return;
     }
     if (steps.length === 0) {
-      setError("Een flow zonder stappen doet niets.");
+      setError("A flow without steps does nothing.");
       return;
     }
     setSaving(true);
@@ -108,7 +108,7 @@ export function FlowEditor({ flow, onClose }: Props) {
     setSaving(true);
     try {
       await addFlow({
-        name: `${name} (kopie)`,
+        name: `${name} (copy)`,
         description,
         badge: badge || undefined,
         steps: steps.map((s) => ({ ...s, id: nanoid(6) })),
@@ -129,9 +129,9 @@ export function FlowEditor({ flow, onClose }: Props) {
       >
         <div className="modal__header">
           <h2 className="modal__title">
-            {flow ? (readOnly ? `${flow.name} (ingebouwd)` : "Flow aanpassen") : "Nieuwe flow"}
+            {flow ? (readOnly ? `${flow.name} (built-in)` : "Edit flow") : "New flow"}
           </h2>
-          <button type="button" className="modal__close" onClick={onClose} title="Sluiten">
+          <button type="button" className="modal__close" onClick={onClose} title="Close">
             ×
           </button>
         </div>
@@ -139,19 +139,18 @@ export function FlowEditor({ flow, onClose }: Props) {
         <div className="modal__body">
           {readOnly && (
             <p className="field__hint">
-              Ingebouwde flows worden bij een update overschreven, dus ze zijn
-              alleen-lezen. Dupliceer hem om je eigen stappen te zetten.
+              Built-in flows are overwritten on update, so they are read-only. Duplicate it to set your own steps.
             </p>
           )}
 
           <div className="field-row">
             <label className="field">
-              <span className="field__label">Naam</span>
+              <span className="field__label">Name</span>
               <input
                 className="field__input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Mijn pipeline"
+                placeholder="My pipeline"
                 disabled={readOnly}
                 autoFocus
               />
@@ -169,24 +168,24 @@ export function FlowEditor({ flow, onClose }: Props) {
           </div>
 
           <label className="field">
-            <span className="field__label">Wanneer inzetten</span>
+            <span className="field__label">When to use</span>
             <input
               className="field__input"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Trigger bij…"
+              placeholder="Trigger when…"
               disabled={readOnly}
             />
           </label>
 
           <div className="field">
             <span className="field__label">
-              Stappen ({steps.length})
+              Steps ({steps.length})
               {!readOnly && (
                 <button
                   type="button"
                   className="skills-group__add"
-                  title="Stap toevoegen"
+                  title="Add step"
                   onClick={addStep}
                 >
                   +
@@ -225,7 +224,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                       disabled={readOnly}
                       onChange={(e) => patchStep(s.id, { ref: e.target.value })}
                     >
-                      <option value="">— kies een skill —</option>
+                      <option value="">— pick a skill —</option>
                       {skills.map((k) => (
                         <option key={k.id} value={k.id}>
                           {k.name}
@@ -240,7 +239,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                       disabled={readOnly}
                       onChange={(e) => patchStep(s.id, { checkId: e.target.value })}
                     >
-                      <option value="">alle aangezette controles</option>
+                      <option value="">all enabled checks</option>
                       {checks.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.label}
@@ -253,13 +252,13 @@ export function FlowEditor({ flow, onClose }: Props) {
                       className="field__input field__input--small"
                       rows={2}
                       value={s.prompt ?? ""}
-                      placeholder="Prompt (Engels — de agent leest dit)"
+                      placeholder="Prompt (in English, the agent reads this)"
                       disabled={readOnly}
                       onChange={(e) => patchStep(s.id, { prompt: e.target.value })}
                     />
                   )}
                   {s.kind === "check" && (
-                    <label className="flow-step__toggle" title="Alleen doorgaan bij groen">
+                    <label className="flow-step__toggle" title="Only continue when green">
                       <input
                         type="checkbox"
                         checked={s.requirePass ?? false}
@@ -268,11 +267,11 @@ export function FlowEditor({ flow, onClose }: Props) {
                           patchStep(s.id, { requirePass: e.target.checked })
                         }
                       />
-                      moet groen
+                      must be green
                     </label>
                   )}
                   {s.kind !== "gate" && s.kind !== "check" && (
-                    <label className="flow-step__toggle" title="In een verse pane draaien">
+                    <label className="flow-step__toggle" title="Run in a fresh pane">
                       <input
                         type="checkbox"
                         checked={s.target === "new"}
@@ -283,7 +282,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                           })
                         }
                       />
-                      nieuwe pane
+                      new pane
                     </label>
                   )}
                   {!readOnly && (
@@ -291,7 +290,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                       <button
                         type="button"
                         className="skill__action"
-                        title="Omhoog"
+                        title="Move up"
                         onClick={() => move(i, -1)}
                       >
                         ↑
@@ -299,7 +298,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                       <button
                         type="button"
                         className="skill__action"
-                        title="Omlaag"
+                        title="Move down"
                         onClick={() => move(i, 1)}
                       >
                         ↓
@@ -307,7 +306,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                       <button
                         type="button"
                         className="skill__action skill__action--danger"
-                        title="Stap verwijderen"
+                        title="Remove step"
                         onClick={() =>
                           setSteps((prev) => prev.filter((x) => x.id !== s.id))
                         }
@@ -319,7 +318,7 @@ export function FlowEditor({ flow, onClose }: Props) {
                 </div>
               ))}
               {steps.length === 0 && (
-                <p className="field__hint">Nog geen stappen.</p>
+                <p className="field__hint">No steps yet.</p>
               )}
             </div>
           </div>
@@ -329,7 +328,7 @@ export function FlowEditor({ flow, onClose }: Props) {
 
         <div className="modal__footer">
           <button type="button" className="btn btn--ghost" onClick={onClose}>
-            Sluiten
+            Close
           </button>
           {readOnly ? (
             <button
@@ -338,11 +337,11 @@ export function FlowEditor({ flow, onClose }: Props) {
               disabled={saving}
               onClick={() => void duplicate()}
             >
-              Dupliceer om aan te passen
+              Duplicate to edit
             </button>
           ) : (
             <button type="submit" className="btn btn--cta" disabled={saving}>
-              {saving ? "Opslaan…" : "Opslaan"}
+              {saving ? "Saving…" : "Save"}
             </button>
           )}
         </div>

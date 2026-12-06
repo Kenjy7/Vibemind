@@ -88,21 +88,21 @@ export function DiffTab({ runId }: Props) {
   if (!run) {
     return (
       <div className="task-drawer__empty">
-        Kies een run in het Runs-tabblad om te zien wat er veranderde.
+        Pick a run in the Runs tab to see what changed.
       </div>
     );
   }
   if (!run.checkpoint) {
     return (
       <div className="task-drawer__empty">
-        Deze run heeft geen terugdraaipunt{run.note ? ` — ${run.note}` : ""}.
+        This run has no restore point{run.note ? ` — ${run.note}` : ""}.
       </div>
     );
   }
   if (!ws?.cwd) {
     return (
       <div className="task-drawer__empty">
-        Deze workspace heeft geen projectmap meer.
+        This workspace no longer has a project folder.
       </div>
     );
   }
@@ -114,8 +114,8 @@ export function DiffTab({ runId }: Props) {
       const plan = await restorePlan(ws.cwd, run.checkpoint);
       if (plan.restore.length === 0 && plan.delete.length === 0) {
         await confirm({
-          title: "Niets te doen",
-          message: "De werkmap is al gelijk aan dit checkpoint.",
+          title: "Nothing to do",
+          message: "The working folder already matches this checkpoint.",
           confirmLabel: "Ok",
         });
         return;
@@ -123,38 +123,38 @@ export function DiffTab({ runId }: Props) {
       const lines: string[] = [];
       if (plan.restore.length > 0) {
         lines.push(
-          `${plan.restore.length} bestand(en) worden teruggezet naar de versie van vóór deze run.`
+          `${plan.restore.length} file(s) will be restored to the version from before this run.`
         );
       }
       if (plan.delete.length > 0) {
         lines.push(
           "",
-          `⚠ ${plan.delete.length} bestand(en) zijn ná het checkpoint ontstaan en worden VERWIJDERD:`,
+          `⚠ ${plan.delete.length} file(s) were created after the checkpoint and will be DELETED:`,
           ...plan.delete.slice(0, 20).map((p) => `  • ${p}`),
-          plan.delete.length > 20 ? `  … en ${plan.delete.length - 20} meer` : ""
+          plan.delete.length > 20 ? `  … and ${plan.delete.length - 20} more` : ""
         );
       }
       lines.push(
         "",
-        "Vlak vóór het terugdraaien wordt er een nieuw checkpoint gemaakt, dus dit is zelf ook omkeerbaar."
+        "A new checkpoint is made right before restoring, so this itself can be undone too."
       );
       const ok = await confirm({
-        title: "Terugdraaien naar vóór deze run",
+        title: "Restore to before this run",
         message: lines.filter(Boolean).join("\n"),
-        confirmLabel: "Terugdraaien",
+        confirmLabel: "Restore",
         destructive: true,
       });
       if (!ok) return;
       const result = await restore(ws.cwd, run.checkpoint);
       await load();
       await confirm({
-        title: "Teruggedraaid",
-        message: `${result.restored.length} teruggezet, ${result.deleted.length} verwijderd. Nieuw veiligheidscheckpoint: ${result.safetySha.slice(0, 7)}.`,
+        title: "Restored",
+        message: `${result.restored.length} restored, ${result.deleted.length} deleted. New safety checkpoint: ${result.safetySha.slice(0, 7)}.`,
         confirmLabel: "Ok",
       });
     } catch (err) {
       await confirm({
-        title: "Terugdraaien mislukt",
+        title: "Restore failed",
         message: String(err),
         confirmLabel: "Ok",
       });
@@ -167,11 +167,11 @@ export function DiffTab({ runId }: Props) {
     if (!run?.checkpoint || !ws?.cwd) return;
     const willDelete = file.status === "A";
     const ok = await confirm({
-      title: willDelete ? "Bestand verwijderen" : "Bestand terugzetten",
+      title: willDelete ? "Delete file" : "Restore file",
       message: willDelete
-        ? `"${file.path}" is ná het checkpoint gemaakt en wordt VERWIJDERD.`
-        : `"${file.path}" gaat terug naar de versie van vóór deze run. Wijzigingen in dit bestand gaan verloren.`,
-      confirmLabel: willDelete ? "Verwijderen" : "Terugzetten",
+        ? `"${file.path}" was created after the checkpoint and will be DELETED.`
+        : `"${file.path}" goes back to the version from before this run. Changes in this file are lost.`,
+      confirmLabel: willDelete ? "Delete" : "Restore",
       destructive: true,
     });
     if (!ok) return;
@@ -182,7 +182,7 @@ export function DiffTab({ runId }: Props) {
       await load();
     } catch (err) {
       await confirm({
-        title: "Mislukt",
+        title: "Failed",
         message: String(err),
         confirmLabel: "Ok",
       });
@@ -196,25 +196,25 @@ export function DiffTab({ runId }: Props) {
       <div className="diff__bar">
         <span className="diff__title">{run.label}</span>
         <span className="runs__count">
-          {files.length} gewijzigd · checkpoint {run.checkpoint.slice(0, 7)}
+          {files.length} changed · checkpoint {run.checkpoint.slice(0, 7)}
         </span>
         {endSha && (
-          <div className="diff__scope" role="group" aria-label="Vergelijken">
+          <div className="diff__scope" role="group" aria-label="Compare">
             <button
               type="button"
               className={`diff__scopebtn ${scope === "run" ? "diff__scopebtn--on" : ""}`}
-              title="Alleen wat deze run veranderde (start → einde van de run)"
+              title="Only what this run changed (start → end of the run)"
               onClick={() => setScope("run")}
             >
-              Deze run
+              This run
             </button>
             <button
               type="button"
               className={`diff__scopebtn ${scope === "now" ? "diff__scopebtn--on" : ""}`}
-              title="Alles sinds de start van deze run, tot de werkmap van nu"
+              title="Everything since the start of this run, up to the working folder now"
               onClick={() => setScope("now")}
             >
-              Tot nu
+              Until now
             </button>
           </div>
         )}
@@ -233,7 +233,7 @@ export function DiffTab({ runId }: Props) {
           disabled={busy || files.length === 0}
           onClick={() => void revertAll()}
         >
-          Alles terugdraaien
+          Restore everything
         </button>
       </div>
 
@@ -242,11 +242,11 @@ export function DiffTab({ runId }: Props) {
       <div className="diff__body">
         <div className="diff__files">
           {loading && files.length === 0 && (
-            <p className="run__note">Verschillen ophalen…</p>
+            <p className="run__note">Loading differences…</p>
           )}
           {!loading && files.length === 0 && (
             <p className="run__note">
-              Niets veranderd sinds deze run begon.
+              Nothing changed since this run started.
             </p>
           )}
           {files.map((f) => (
@@ -272,13 +272,13 @@ export function DiffTab({ runId }: Props) {
                 className="skill__action skill__action--danger"
                 title={
                   f.status === "A"
-                    ? "Dit nieuwe bestand verwijderen"
-                    : "Dit bestand terugzetten"
+                    ? "Delete this new file"
+                    : "Restore this file"
                 }
                 disabled={busy}
                 onClick={() => void revertFile(f)}
               >
-                {f.status === "A" ? "verwijder" : "terug"}
+                {f.status === "A" ? "delete" : "restore"}
               </button>
             </div>
           ))}
@@ -296,7 +296,7 @@ export function DiffTab({ runId }: Props) {
             </pre>
           ) : (
             <p className="run__note">
-              {files.length === 0 ? "" : "Verschillen ophalen…"}
+              {files.length === 0 ? "" : "Loading differences…"}
             </p>
           )}
         </div>

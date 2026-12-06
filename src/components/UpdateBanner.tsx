@@ -16,14 +16,14 @@ export function UpdateBanner() {
     <div className="update-banner" role="status">
       <span className="update-banner__dot" />
       <span className="update-banner__text">
-        Nieuwe versie {version} beschikbaar
+        New version {version} available
         {notes.length > 0 && (
           <button
             type="button"
             className="update-banner__more"
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? "verberg" : "wat is er nieuw"}
+            {open ? "hide" : "what's new"}
           </button>
         )}
       </span>
@@ -37,7 +37,7 @@ export function UpdateBanner() {
       <button
         type="button"
         className="update-banner__close"
-        title="Verberg tot volgende keer"
+        title="Hide until next time"
         onClick={() => setDismissed(true)}
       >
         ×

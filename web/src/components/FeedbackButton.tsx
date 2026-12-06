@@ -61,7 +61,7 @@ export function FeedbackButton() {
             <h2 className="text-base font-semibold">Feedback</h2>
             {done ? (
               <p className="text-sm text-[var(--color-text-muted)]">
-                Bedankt! Je feedback is verstuurd. 🙏
+                Thanks! Your feedback has been sent. 🙏
               </p>
             ) : (
               <>
@@ -70,13 +70,13 @@ export function FeedbackButton() {
                   onChange={(e) => setMessage(e.target.value)}
                   rows={6}
                   autoFocus
-                  placeholder="Bug, idee, wat je mist…"
+                  placeholder="Bug, idea, something you miss…"
                   className={inputCls}
                 />
                 <input
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="E-mail (optioneel, voor terugkoppeling)"
+                  placeholder="Email (optional, so we can get back to you)"
                   className={inputCls}
                 />
               </>
@@ -93,7 +93,7 @@ export function FeedbackButton() {
                   onClick={close}
                   className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#062018]"
                 >
-                  Sluiten
+                  Close
                 </button>
               ) : (
                 <button
@@ -101,7 +101,7 @@ export function FeedbackButton() {
                   disabled={!message.trim() || busy}
                   className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[#062018] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {busy ? "Versturen…" : "Versturen"}
+                  {busy ? "Sending…" : "Send"}
                 </button>
               )}
             </div>

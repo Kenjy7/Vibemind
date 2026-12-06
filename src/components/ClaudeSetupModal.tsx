@@ -12,7 +12,7 @@ import { useStore } from "../store";
 
 interface Props {
   onClose: () => void;
-  // Opent Instellingen → API-keys & accounts voor de API-key-route.
+  // Opent Instellingen → API keys & accounts voor de API-key-route.
   onOpenSettings: () => void;
 }
 
@@ -45,7 +45,7 @@ export function ClaudeSetupModal({ onClose, onOpenSettings }: Props) {
     setError(null);
     try {
       // Eerste Anthropic-account van deze gebruiker → wordt meteen actief.
-      await add("anthropic", "Mijn Claude", "login");
+      await add("anthropic", "My Claude", "login");
       addPane(activeWorkspaceId, {
         command: "claude",
         title: "login · Claude",
@@ -63,16 +63,14 @@ export function ClaudeSetupModal({ onClose, onOpenSettings }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal__header">
-          <h2 className="modal__title">Koppel je Claude-account</h2>
+          <h2 className="modal__title">Connect your Claude account</h2>
           <button type="button" className="modal__close" onClick={onClose}>
             ×
           </button>
         </div>
         <p className="settings__section-sub">
-          {userName ? `Hoi ${userName}! ` : ""}
-          Koppel eenmalig je eigen Claude-account aan je Vibemind-profiel.
-          Accounts en keys worden per gebruiker gescheiden bewaard — iemand
-          anders die deze app gebruikt, werkt dus nooit via jouw account.
+          {userName ? `Hi ${userName}! ` : ""}
+          Connect your own Claude account to your Vibemind profile once. Accounts and keys are stored separately per user, so someone else using this app never works through your account.
         </p>
         <div className="claude-setup__actions">
           <button
@@ -81,7 +79,7 @@ export function ClaudeSetupModal({ onClose, onOpenSettings }: Props) {
             disabled={busy || !activeWorkspaceId}
             onClick={() => void loginWithSubscription()}
           >
-            {busy ? "Bezig…" : "Inloggen met Claude-abonnement"}
+            {busy ? "Working…" : "Sign in with Claude subscription"}
           </button>
           <button
             type="button"
@@ -91,16 +89,14 @@ export function ClaudeSetupModal({ onClose, onOpenSettings }: Props) {
               onOpenSettings();
             }}
           >
-            Ik gebruik een API-key
+            I use an API key
           </button>
           <button type="button" className="btn btn--ghost" onClick={onClose}>
             Later
           </button>
         </div>
         <p className="settings__key-hint">
-          Bij "Inloggen met Claude-abonnement" opent een terminal-pane — run
-          daar <code>/login</code> en volg de stappen. Je login wordt bewaard;
-          de volgende keer hoef je niets meer te doen.
+          With "Sign in with Claude subscription" a terminal pane opens. Run <code>/login</code> there and follow the steps. Your login is saved, so next time you do not have to do anything.
         </p>
         {error && <div className="modal__error">{error}</div>}
       </div>

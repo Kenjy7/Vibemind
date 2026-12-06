@@ -1,99 +1,114 @@
-# Supabase setup voor Vibemind multi-user
+# Supabase setup for team sync (optional)
 
-Eenmalige setup-stappen. Verwacht ~30 minuten.
+Vibemind works fully locally without an account. You only need this if you want to
+share workspaces, tasks and custom skills with a team. It takes about 30 minutes,
+once.
 
-## 1. Nieuw Supabase-project
+## Fast: let an AI assistant do it
 
-1. Ga naar [app.supabase.com](https://app.supabase.com) en log in
+Open this repo in a coding agent that can run commands (Claude Code, Cursor,
+Codex, ...) and paste this prompt:
+
+```text
+You are setting up optional team sync for Vibemind (a Tauri + React app) with a
+Supabase project. Run commands yourself and stop to ask me only for values only I
+can give. Never print secret values back to me and never commit .env files.
+
+1. Ask me whether I already have a Supabase project. If not, tell me to create a
+   free one at https://supabase.com/dashboard (region close to me) and wait.
+2. Apply every SQL file in supabase/migrations in filename order. Prefer the
+   Supabase CLI (`npx supabase link` then `npx supabase db push`); if that is not
+   possible, tell me to paste each file in the SQL Editor in order and wait for my
+   "done" after each one.
+3. Tell me to create a GitHub OAuth app at https://github.com/settings/developers
+   with callback URL https://<project-ref>.supabase.co/auth/v1/callback, then to
+   enable the GitHub provider in Supabase > Authentication > Providers with that
+   client id and secret. Wait for my "done".
+4. Ask me for the Project URL and the publishable (anon) key from
+   Project Settings > API. Never use the secret/service_role key. Copy
+   .env.example to .env and web/.env.example to web/.env and fill in
+   VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in both.
+5. Run `pnpm install` and `pnpm build` to check everything compiles.
+6. Tell me to start the app (`pnpm tauri dev`), open Settings > Account and click
+   "Sign in with GitHub". A team is created automatically on first sign-in.
+7. Finish with a short summary of what is configured.
+```
+
+## Manual
+
+### 1. New Supabase project
+
+1. Go to [supabase.com/dashboard](https://supabase.com/dashboard) and sign in.
 2. New project:
    - **Name**: `vibemind`
-   - **Database password**: genereer een sterk wachtwoord en **bewaar in 1Password** (geen recovery mogelijk!)
-   - **Region**: `West EU (Frankfurt)` of `West EU (Ireland)` — dichtstbij voor BE
+   - **Database password**: generate a strong password and store it in a password
+     manager (it cannot be recovered).
+   - **Region**: the one closest to you.
    - **Pricing plan**: Free
-3. Wacht ~2 min tot het project klaarstaat
+3. Wait about 2 minutes until the project is ready.
 
-## 2. Schema toepassen
+### 2. Apply the schema
 
-1. Open **SQL Editor** (linker sidebar)
-2. New query
-3. Plak de volledige inhoud van `supabase/migrations/0001_initial.sql`
-4. Run (Cmd+Enter)
-5. Check op errors. Bij `relation already exists`: schema is al toegepast (idempotent).
+Apply every file in `supabase/migrations/` in filename order (0001, 0002, ...).
+Either with the Supabase CLI:
 
-Verifieer in **Table Editor**: je moet zien staan:
-- `teams`
-- `team_members`
-- `team_invites`
-- `workspaces`
-- `tasks`
+```bash
+npx supabase link --project-ref <project-ref>
+npx supabase db push
+```
 
-En in **Database → Publications** → `supabase_realtime`: `tasks` en `workspaces` moeten aangevinkt staan.
+or by pasting each file in the **SQL Editor** and running it, in order.
 
-## 3. GitHub OAuth App aanmaken
+Check in the **Table Editor** that at least `teams`, `team_members`,
+`team_invites`, `workspaces`, `tasks` and `skills` exist, and in
+**Database → Publications → `supabase_realtime`** that `tasks` and `workspaces`
+are enabled.
 
-Op GitHub (niet Supabase):
+### 3. Create a GitHub OAuth app
 
-1. [github.com/settings/developers](https://github.com/settings/developers) → New OAuth App
-2. Invullen:
+On GitHub (not Supabase):
+
+1. [github.com/settings/developers](https://github.com/settings/developers) → New
+   OAuth App
+2. Fill in:
    - **Application name**: `Vibemind`
-   - **Homepage URL**: `https://github.com/<jij>/vibemind` (of je toekomstige PWA-domein)
-   - **Authorization callback URL**: `https://<project-ref>.supabase.co/auth/v1/callback`
-     - `<project-ref>` vind je in Supabase → Project Settings → General → Reference ID
-3. Register application
-4. **Client ID**: kopieer
-5. **Generate a new client secret**: kopieer (zie je maar één keer!)
+   - **Homepage URL**: your fork's URL or your own domain
+   - **Authorization callback URL**:
+     `https://<project-ref>.supabase.co/auth/v1/callback` (the project ref is in
+     Supabase → Project Settings → General → Reference ID)
+3. Register the application.
+4. Copy the **Client ID**.
+5. **Generate a new client secret** and copy it (you only see it once).
 
-## 4. GitHub provider in Supabase aanzetten
+### 4. Enable the GitHub provider in Supabase
 
 1. Supabase → Authentication → Providers → **GitHub**
-2. Enabled aanvinken
-3. **Client ID**: plak in
-4. **Client Secret**: plak in
-5. **Redirect URL** (read-only) = wat je net in GitHub hebt ingevuld
-6. Save
+2. Enable it.
+3. Paste the **Client ID** and **Client Secret**.
+4. The **Redirect URL** (read-only) matches what you entered on GitHub.
+5. Save.
 
-## 5. Lokale env-vars
+### 5. Local env vars
 
-In de Vibemind-repo:
+In the Vibemind repo:
 
 ```bash
 cp .env.example .env
+cp web/.env.example web/.env
 ```
 
-Bewerk `.env` en vul in:
+Fill in both files:
 
-- `VITE_SUPABASE_URL`: vind in Supabase → Project Settings → API → Project URL
-  - Vorm: `https://<project-ref>.supabase.co`
-- `VITE_SUPABASE_ANON_KEY`: zelfde scherm → `anon public` key (lang JWT)
-  - **Niet** de `service_role` key gebruiken — die hoort nooit in de client
+- `VITE_SUPABASE_URL`: Supabase → Project Settings → API → Project URL
+  (`https://<project-ref>.supabase.co`, no `/rest/v1/` suffix)
+- `VITE_SUPABASE_ANON_KEY`: same screen, the publishable (anon) key. **Never** use
+  the secret/service_role key; it bypasses RLS and does not belong in a client.
 
-`.env` staat in `.gitignore`, dus deze waarden raken niet in git.
+`.env` files are in `.gitignore`, so these values never end up in git.
 
-## 6. Verifieer connectie (optioneel)
+### 6. Sign in
 
-In een Vibemind dev-build:
-
-```ts
-import { supabase } from "./lib/supabase";
-const { data, error } = await supabase.auth.getSession();
-console.log({ data, error });
-```
-
-Verwacht: `{ data: { session: null }, error: null }` (nog niet ingelogd, maar wel reachable).
-
-## 7. Eerste team handmatig zaaien (voor dev)
-
-Voor dev-test maak je via SQL editor een team:
-
-```sql
--- Vervang door je eigen auth user id (te vinden via Authentication → Users
--- nadat je éénmaal hebt ingelogd via GitHub).
-insert into public.teams (name, created_by)
-values ('Mijn team', '<jouw-auth-user-id>');
-```
-
-De `teams_creator_owner` trigger zet jou automatisch als `owner`-member.
-
-## Klaar
-
-Na deze stappen kan fase 2 (desktop sync layer) beginnen.
+Start the app (`pnpm tauri dev`), open **Settings → Account** and click **Sign in
+with GitHub**. On first sign-in a team is created for you automatically
+(`0006_auto_team.sql`), and you become its owner. Invite teammates from the web
+app with a one-time link.

@@ -30,23 +30,23 @@ export const PROVIDERS: Record<Provider, ProviderInfo> = {
   anthropic: {
     label: "Anthropic",
     canonicalEnv: "ANTHROPIC_API_KEY",
-    hint: "Voor Claude Code-agents. console.anthropic.com → API keys.",
+    hint: "For Claude Code agents. console.anthropic.com → API keys.",
     supportsLogin: true,
     loginCommand: "claude",
-    loginHint: "Run /login in de pane om dit Claude-abonnement te koppelen.",
+    loginHint: "Run /login in the pane to connect this Claude subscription.",
   },
   openai: {
     label: "OpenAI",
     canonicalEnv: "OPENAI_API_KEY",
-    hint: "Voor Aider en spraak-invoer. platform.openai.com → API keys.",
+    hint: "For Aider and voice input. platform.openai.com → API keys.",
     supportsLogin: true,
     loginCommand: "codex login",
-    loginHint: "Codex logt in via je ChatGPT-account in de browser.",
+    loginHint: "Codex signs in through your ChatGPT account in the browser.",
   },
   deepseek: {
     label: "DeepSeek",
     canonicalEnv: "DEEPSEEK_API_KEY",
-    hint: "Voor Aider · DeepSeek. platform.deepseek.com → API keys.",
+    hint: "For Aider · DeepSeek. platform.deepseek.com → API keys.",
     supportsLogin: false,
   },
 };

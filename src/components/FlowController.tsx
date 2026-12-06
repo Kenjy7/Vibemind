@@ -59,7 +59,7 @@ export function FlowController() {
               {total > 0 && (
                 <span className="update-banner__detail">
                   {" "}
-                  · stap {step}/{total}
+                  · step {step}/{total}
                 </span>
               )}
               {" — "}
@@ -67,7 +67,7 @@ export function FlowController() {
               {w.nextLabel && (
                 <span className="update-banner__detail">
                   {" "}
-                  · volgende: {w.nextLabel}
+                  · next: {w.nextLabel}
                 </span>
               )}
             </span>
@@ -77,7 +77,7 @@ export function FlowController() {
                 className="btn btn--cta btn--small"
                 onClick={() => void advance(w.flowRunId)}
               >
-                {failed ? "Toch doorgaan" : "Ga door"}
+                {failed ? "Continue anyway" : "Continue"}
               </button>
             ) : (
               <button
@@ -85,23 +85,23 @@ export function FlowController() {
                 className="btn btn--cta btn--small"
                 onClick={() => void advance(w.flowRunId)}
               >
-                Afronden
+                Finish
               </button>
             )}
             {w.reason !== "gate" && w.nextLabel && (
               <button
                 type="button"
                 className="btn btn--ghost btn--small"
-                title="Deze stap overslaan"
+                title="Skip this step"
                 onClick={() => void skipStep(w.flowRunId)}
               >
-                Sla over
+                Skip
               </button>
             )}
             <button
               type="button"
               className="btn btn--ghost btn--small"
-              title="Stop de flow — panes en processen blijven staan"
+              title="Stop the flow; panes and processes stay open"
               onClick={() => cancelFlow(w.flowRunId)}
             >
               Stop

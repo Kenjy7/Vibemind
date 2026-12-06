@@ -8,14 +8,13 @@ export function NotificationsSection() {
 
   return (
     <>
-      <h3 className="settings__section-title">Notificaties</h3>
+      <h3 className="settings__section-title">Notifications</h3>
       <p className="settings__section-sub">
-        Desktopmeldingen verschijnen alleen wanneer Vibemind niet de focus
-        heeft.
+        Desktop notifications only appear when Vibemind is not focused.
       </p>
 
       <div className="settings__kv">
-        <span className="settings__kv-key">Meldingen</span>
+        <span className="settings__kv-key">Notifications</span>
         <span className="settings__kv-value">
           <Switch
             checked={notifications.master}
@@ -25,7 +24,7 @@ export function NotificationsSection() {
       </div>
 
       <div className="settings__kv" style={childStyle}>
-        <span className="settings__kv-key">Pane klaar voor invoer</span>
+        <span className="settings__kv-key">Pane ready for input</span>
         <span className="settings__kv-value">
           <Switch
             checked={notifications.paneReady}
@@ -36,7 +35,7 @@ export function NotificationsSection() {
       </div>
 
       <div className="settings__kv" style={childStyle}>
-        <span className="settings__kv-key">Gebruikslimiet bereikt</span>
+        <span className="settings__kv-key">Usage limit reached</span>
         <span className="settings__kv-value">
           <Switch
             checked={notifications.limit}
@@ -47,9 +46,7 @@ export function NotificationsSection() {
       </div>
 
       <p className="settings__footer-note">
-        De limiet-melding vult de banner in de app aan. Staat het
-        limiet-gedrag op "Uit" (API-keys & accounts), dan komt er ook geen
-        melding.
+        The limit notification adds to the banner in the app. If the limit behaviour is set to "Off" (API keys &amp; accounts), there is no notification either.
       </p>
     </>
   );

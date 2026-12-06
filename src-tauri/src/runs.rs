@@ -55,7 +55,7 @@ fn sanitize_id(id: &str) -> Result<String, String> {
         .take(64)
         .collect();
     if cleaned.is_empty() {
-        return Err("ongeldig run-id".to_string());
+        return Err("invalid run id".to_string());
     }
     Ok(cleaned)
 }
@@ -150,7 +150,7 @@ fn run_text_filename(run_id: &str, kind: &str) -> Result<String, String> {
     match kind {
         "prompt" => Ok(format!("{id}.prompt.txt")),
         "output" => Ok(format!("{id}.txt")),
-        other => Err(format!("onbekend run-tekstsoort: {other}")),
+        other => Err(format!("unknown run text kind: {other}")),
     }
 }
 
@@ -234,7 +234,7 @@ pub fn run_check(
 ) -> Result<CheckResult, String> {
     let dir = resolve_within_roots(&cwd, &state)?;
     if command.trim().is_empty() {
-        return Err("leeg commando".to_string());
+        return Err("empty command".to_string());
     }
 
     let mut cmd = shell_command(command.trim());

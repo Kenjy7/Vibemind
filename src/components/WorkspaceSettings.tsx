@@ -54,13 +54,13 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
   // Laat zien of er een terugdraaipunt gemaakt kan worden voor dit project.
   useEffect(() => {
     if (!workspace?.cwd) {
-      setRepo("Geen projectmap gekoppeld — geen checkpoints, geen controles.");
+      setRepo("No project folder connected: no checkpoints, no checks.");
       return;
     }
     let cancelled = false;
     void (async () => {
       if (!(await gitAvailable())) {
-        if (!cancelled) setRepo("git niet gevonden — geen terugdraaipunten.");
+        if (!cancelled) setRepo("git not found: no restore points.");
         return;
       }
       try {
@@ -68,8 +68,8 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
         if (cancelled) return;
         setRepo(
           info.isRepo
-            ? `git-repo op ${info.branch ?? "onbekende branch"}${info.dirty ? " (met wijzigingen)" : ""}`
-            : "Geen git-repo — runs krijgen geen terugdraaipunt."
+            ? `git repo on ${info.branch ?? "unknown branch"}${info.dirty ? " (with changes)" : ""}`
+            : "No git repo: runs get no restore point."
         );
       } catch {
         if (!cancelled) setRepo(null);
@@ -99,7 +99,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
     try {
       const found = await detectChecks(workspace!.cwd);
       if (found.length === 0) {
-        setNote("Niets gevonden om voor te stellen (geen package.json of Cargo.toml).");
+        setNote("Nothing found to suggest (no package.json or Cargo.toml).");
         return;
       }
       // Bestaande commando's niet dubbel toevoegen.
@@ -107,7 +107,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
       const merged = [...checks, ...found.filter((f) => !have.has(f.command))];
       setLocalChecks(merged);
       persist({ checks: merged });
-      setNote(`${merged.length - checks.length} controle(s) voorgesteld.`);
+      setNote(`${merged.length - checks.length} check(s) suggested.`);
     } finally {
       setBusy(null);
     }
@@ -131,9 +131,9 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
         next = existing.trim() ? `${existing.trim()}\n\n${block}\n` : `${block}\n`;
       }
       await writeTextFile(path, next);
-      setNote("Naar CLAUDE.md geschreven (de rest van het bestand bleef staan).");
+      setNote("Written to CLAUDE.md (the rest of the file was left alone).");
     } catch (err) {
-      setNote(`Schrijven mislukt: ${err}`);
+      setNote(`Writing failed: ${err}`);
     } finally {
       setBusy(null);
     }
@@ -154,11 +154,11 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
       persist({ briefing: body });
       setNote(
         start === -1
-          ? "Hele CLAUDE.md ingelezen — knip er zelf uit wat je niet wil meesturen."
-          : "Vibemind-blok uit CLAUDE.md ingelezen."
+          ? "Read the whole CLAUDE.md. Cut out what you do not want to send along."
+          : "Read the Vibemind block from CLAUDE.md."
       );
     } catch (err) {
-      setNote(`Lezen mislukt: ${err}`);
+      setNote(`Reading failed: ${err}`);
     } finally {
       setBusy(null);
     }
@@ -169,7 +169,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
       <div className="modal modal--flow" onClick={(e) => e.stopPropagation()}>
         <div className="modal__header">
           <h2 className="modal__title">Project: {workspace.name}</h2>
-          <button type="button" className="modal__close" onClick={onClose} title="Sluiten">
+          <button type="button" className="modal__close" onClick={onClose} title="Close">
             ×
           </button>
         </div>
@@ -178,7 +178,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
           {repo && <p className="field__hint">{repo}</p>}
 
           <div className="settings__kv">
-            <span className="settings__key">Briefing meesturen</span>
+            <span className="settings__key">Send briefing</span>
             <Switch
               checked={enabled}
               onChange={(on) => {
@@ -190,7 +190,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
 
           <label className="field">
             <span className="field__label">
-              Projectbriefing — stack, conventies, do-nots
+              Project briefing: stack, conventions, do-nots
             </span>
             <textarea
               className="field__input field__input--mono"
@@ -203,9 +203,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
               onBlur={() => persist({ briefing: text })}
             />
             <span className="field__hint">
-              Schrijf dit in het Engels — de agent leest het. Gaat vóór elke
-              geïnjecteerde prompt mee, zo vaak als de instelling "Runs &amp;
-              veiligheidsnet" zegt.
+              Write this in English, the agent reads it. It is sent before every injected prompt, as often as the "Runs &amp; safety net" setting says.
             </span>
           </label>
 
@@ -216,7 +214,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
               disabled={!workspace.cwd || busy !== null}
               onClick={() => void importClaudeMd()}
             >
-              {busy === "import" ? "…" : "Lees CLAUDE.md"}
+              {busy === "import" ? "…" : "Read CLAUDE.md"}
             </button>
             <button
               type="button"
@@ -224,21 +222,21 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
               disabled={!workspace.cwd || busy !== null}
               onClick={() => void exportClaudeMd()}
             >
-              {busy === "export" ? "…" : "Schrijf naar CLAUDE.md"}
+              {busy === "export" ? "…" : "Write to CLAUDE.md"}
             </button>
           </div>
 
           <div className="field">
             <span className="field__label">
-              Controles na een run
+              Checks after a run
               <button
                 type="button"
                 className="skills-group__add"
-                title="Controle toevoegen"
+                title="Add check"
                 onClick={() => {
                   const next = [
                     ...checks,
-                    { id: nanoid(6), label: "Nieuw", command: "", enabled: true },
+                    { id: nanoid(6), label: "New", command: "", enabled: true },
                   ];
                   setLocalChecks(next);
                   persist({ checks: next });
@@ -253,7 +251,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
                   <input
                     type="checkbox"
                     checked={c.enabled}
-                    title="Meedraaien"
+                    title="Included"
                     onChange={(e) => {
                       const next = checks.map((x) =>
                         x.id === c.id ? { ...x, enabled: e.target.checked } : x
@@ -291,7 +289,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
                   <button
                     type="button"
                     className="skill__action skill__action--danger"
-                    title="Verwijderen"
+                    title="Remove"
                     onClick={() => {
                       const next = checks.filter((x) => x.id !== c.id);
                       setLocalChecks(next);
@@ -304,7 +302,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
               ))}
               {checks.length === 0 && (
                 <p className="field__hint">
-                  Nog geen controles. Laat Vibemind kijken wat dit project heeft.
+                  No checks yet. Let Vibemind look at what this project has.
                 </p>
               )}
             </div>
@@ -315,7 +313,7 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
                 disabled={!workspace.cwd || busy !== null}
                 onClick={() => void detect()}
               >
-                {busy === "detect" ? "…" : "Detecteer automatisch"}
+                {busy === "detect" ? "…" : "Detect automatically"}
               </button>
               <button
                 type="button"
@@ -328,9 +326,9 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
                       workspace.cwd,
                       retentionDays
                     );
-                    setNote(`${removed} checkpoint(s) opgeruimd.`);
+                    setNote(`${removed} checkpoint(s) cleaned up.`);
                   } catch (err) {
-                    setNote(`Opruimen mislukt: ${err}`);
+                    setNote(`Cleanup failed: ${err}`);
                   } finally {
                     setBusy(null);
                   }
@@ -338,13 +336,11 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
               >
                 {busy === "prune"
                   ? "…"
-                  : `Checkpoints ouder dan ${retentionDays}d opruimen`}
+                  : `Clean up checkpoints older than ${retentionDays}d`}
               </button>
             </div>
             <span className="field__hint">
-              Controles draaien buiten de terminal, zodat we de exit code zien.
-              Ze blijven op dit apparaat en worden niet met je team gedeeld — het
-              zijn commando's die hier uitgevoerd worden.
+              Checks run outside the terminal so we can see the exit code. They stay on this device and are not shared with your team, since they are commands that run here.
             </span>
           </div>
 
@@ -359,16 +355,16 @@ export function WorkspaceSettings({ workspaceId, onClose }: Props) {
               persist({ briefing: text, briefingEnabled: enabled, checks });
               if (checks.some((c) => !c.command.trim())) {
                 await confirm({
-                  title: "Let op",
+                  title: "Heads up",
                   message:
-                    "Eén of meer controles hebben geen commando. Die worden overgeslagen.",
+                    "One or more checks have no command. Those are skipped.",
                   confirmLabel: "Ok",
                 });
               }
               onClose();
             }}
           >
-            Klaar
+            Done
           </button>
         </div>
       </div>

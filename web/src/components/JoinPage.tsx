@@ -20,14 +20,14 @@ export function JoinPage() {
   useEffect(() => {
     if (status !== "signed-in") return;
     if (!token) {
-      setError("Geen token in de URL.");
+      setError("No token in the URL.");
       return;
     }
     if (working) return;
     setWorking(true);
     acceptInvite(token).then(async (res) => {
       if (!res.ok) {
-        setError(res.error ?? "Onbekende fout.");
+        setError(res.error ?? "Unknown error.");
         setWorking(false);
         return;
       }
@@ -76,9 +76,9 @@ export function JoinPage() {
         ) : null}
         {error && (
           <div className="mt-4 rounded-md border-l-4 border-[var(--color-danger)] bg-[var(--color-danger)]/10 p-3 text-xs text-[#fca5a5]">
-            <strong>Kan niet joinen.</strong> {error}{" "}
+            <strong>Cannot join.</strong> {error}{" "}
             <a href="/" className="underline">
-              Terug naar start
+              Back to start
             </a>
           </div>
         )}

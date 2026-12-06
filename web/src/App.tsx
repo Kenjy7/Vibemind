@@ -104,8 +104,7 @@ function AppShell() {
             <div className="max-w-md text-center">
               <h2 className="text-lg font-semibold">No workspaces yet</h2>
               <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-                Create your first workspace om taken te organiseren. Op
-                desktop koppel je daarna een lokale folder.
+                Create your first workspace to organise tasks. On desktop you then connect a local folder.
               </p>
               <button
                 type="button"

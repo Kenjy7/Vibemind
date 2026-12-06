@@ -49,7 +49,7 @@ export function SpawnMenu({ workspaceId, onEditPresets }: Props) {
         <div className="spawn-menu__panel" role="menu">
           {presets.length === 0 && (
             <div className="spawn-menu__empty">
-              Geen presets — klik <strong>Edit presets…</strong>
+              No presets. Click <strong>Edit presets…</strong>
             </div>
           )}
           {presets.map((p) => (

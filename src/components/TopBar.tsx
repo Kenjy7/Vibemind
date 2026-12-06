@@ -66,7 +66,7 @@ export function TopBar({
         <button
           type="button"
           className={`btn btn--ghost btn--small ${filesOpen ? "btn--active" : ""}`}
-          title="Bestanden"
+          title="Files"
           onClick={onToggleFiles}
         >
           Files
@@ -86,7 +86,7 @@ export function TopBar({
         <button
           type="button"
           className="icon-btn"
-          title="Instellingen (Cmd+,)"
+          title="Settings (Cmd+,)"
           onClick={onOpenSettings}
         >
           ⚙

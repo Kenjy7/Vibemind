@@ -96,7 +96,7 @@ export function FileEditor({ path, onClose }: Props) {
   }
 
   function tryClose() {
-    if (dirty && !window.confirm("Niet-opgeslagen wijzigingen weggooien?")) return;
+    if (dirty && !window.confirm("Discard unsaved changes?")) return;
     onClose();
   }
 
@@ -120,7 +120,7 @@ export function FileEditor({ path, onClose }: Props) {
         <div className="file-editor__header">
           <span className="file-editor__name">
             {name}
-            {dirty && <span className="file-editor__dirty" title="Niet opgeslagen" />}
+            {dirty && <span className="file-editor__dirty" title="Not saved" />}
           </span>
           <span className="file-editor__path">{path}</span>
           <div className="file-editor__spacer" />
@@ -130,12 +130,12 @@ export function FileEditor({ path, onClose }: Props) {
             onClick={() => void save()}
             disabled={!dirty || saving}
           >
-            {saving ? "Opslaan…" : "Opslaan"}
+            {saving ? "Saving…" : "Save"}
           </button>
           <button
             type="button"
             className="modal__close"
-            title="Sluiten (Esc)"
+            title="Close (Esc)"
             onClick={tryClose}
           >
             ×
@@ -143,7 +143,7 @@ export function FileEditor({ path, onClose }: Props) {
         </div>
         {error && <div className="modal__error">{error}</div>}
         {content === null && !error ? (
-          <div className="file-editor__loading">Laden…</div>
+          <div className="file-editor__loading">Loading…</div>
         ) : (
           <CodeMirror
             className="file-editor__cm"

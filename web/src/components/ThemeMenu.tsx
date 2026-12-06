@@ -43,7 +43,7 @@ export function ThemeMenu() {
     <div className="relative" ref={ref}>
       <button
         type="button"
-        title="Thema"
+        title="Theme"
         onClick={() => setOpen((v) => !v)}
         className="flex h-7 w-7 items-center justify-center rounded-md border border-[var(--color-line)] text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:text-[var(--color-text)]"
       >
@@ -52,7 +52,7 @@ export function ThemeMenu() {
       {open && (
         <div className="absolute right-0 top-9 z-50 w-60 rounded-xl border border-[var(--color-line)] bg-[var(--color-bg-elev)] p-3 shadow-2xl">
           <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-dim)]">
-            Thema
+            Theme
           </div>
           <div className="grid grid-cols-5 gap-1.5">
             {THEMES.map((t) => (
@@ -76,7 +76,7 @@ export function ThemeMenu() {
             ))}
           </div>
           <div className="mt-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-dim)]">
-            Accentkleur
+            Accent colour
           </div>
           <div className="flex items-center gap-2">
             <input

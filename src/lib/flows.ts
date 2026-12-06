@@ -14,10 +14,10 @@ import type { Bundle, Flow, FlowStep, Skill } from "../types";
 
 export const FLOW_STEP_LABELS: Record<FlowStep["kind"], string> = {
   skill: "Skill",
-  bundle: "Bundel",
+  bundle: "Bundle",
   prompt: "Prompt",
-  check: "Controle",
-  gate: "Poort",
+  check: "Check",
+  gate: "Gate",
 };
 
 // Ingebouwde flows. `flow-*`-ids zijn van ons en worden bij een
@@ -33,7 +33,7 @@ export const DEFAULT_FLOWS: Flow[] = [
     name: "Vibe loop",
     description:
       "The standard loop for non-trivial work: a plan first, you approve it, then the build, and only then the build check and review. Trigger for any feature that touches more than one file.",
-    badge: "LUS",
+    badge: "LOOP",
     tags: ["workflow", "quality"],
     builtin: true,
     steps: [

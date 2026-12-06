@@ -85,7 +85,7 @@ fn run_git(dir: &Path, args: &[&str], index_file: Option<&Path>) -> Result<GitOu
     }
     let out = cmd
         .output()
-        .map_err(|e| format!("git niet uitvoerbaar: {e}"))?;
+        .map_err(|e| format!("git could not run: {e}"))?;
     Ok(GitOut {
         ok: out.status.success(),
         stdout: String::from_utf8_lossy(&out.stdout).trim_end().to_string(),
@@ -161,7 +161,7 @@ fn repo_root(cwd: &str, state: &State<FsRoots>) -> Result<PathBuf, String> {
     let dir = resolve_within_roots(cwd, state)?;
     let out = run_git(&dir, &["rev-parse", "--show-toplevel"], None)?;
     if !out.ok {
-        return Err("geen git-repository".to_string());
+        return Err("not a git repository".to_string());
     }
     Ok(PathBuf::from(out.stdout.trim()))
 }
@@ -277,7 +277,7 @@ fn sanitize_ref_component(id: &str) -> Result<String, String> {
         .take(64)
         .collect();
     if cleaned.is_empty() {
-        return Err("ongeldig checkpoint-id".to_string());
+        return Err("invalid checkpoint id".to_string());
     }
     Ok(cleaned)
 }
@@ -416,7 +416,7 @@ fn cap(s: String) -> String {
     while idx > 0 && !s.is_char_boundary(idx) {
         idx -= 1;
     }
-    format!("{}\n…\n[diff afgekapt]", &s[..idx])
+    format!("{}\n…\n[diff truncated]", &s[..idx])
 }
 
 // ---- Terugdraaien --------------------------------------------------------
@@ -508,7 +508,7 @@ pub fn git_restore(
     let safety = git_checkpoint(
         cwd.clone(),
         format!("undo{}", now_secs()),
-        "vóór terugdraaien".to_string(),
+        "before restore".to_string(),
         state,
     )?;
 

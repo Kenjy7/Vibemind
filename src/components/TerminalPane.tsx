@@ -183,14 +183,14 @@ export function TerminalPane({ paneId }: Props) {
           <button
             type="button"
             className="pane__status pane__status--approval"
-            title={approval || "Wacht op je goedkeuring"}
+            title={approval || "Waiting for your approval"}
             onClick={(e) => {
               e.stopPropagation();
               setFocusedPane(paneId);
               focusTerminal(paneId);
             }}
           >
-            wacht op jou
+            waiting for you
           </button>
         ) : idle && status === "live" && (
           <span className="pane__status pane__status--ready" title="Awaiting input">
@@ -305,21 +305,21 @@ function SearchBar({ query, setQuery, onNext, onPrev, onClose }: SearchBarProps)
 function runChipText(run: Run): string {
   switch (run.status) {
     case "injected":
-      return "prompt staat klaar";
+      return "prompt is ready";
     case "working":
-      return "bezig";
+      return "working";
     case "verifying":
-      return "controleren…";
+      return "checking…";
     case "passed":
       return `✓ ${run.verify.map((v) => v.label).join(" ")}`;
     case "failed": {
       const bad = run.verify.find((v) => !v.ok);
-      return `✗ ${bad ? bad.label : "controle"}`;
+      return `✗ ${bad ? bad.label : "check"}`;
     }
     case "idle":
       return run.diff && run.diff.files > 0
-        ? `${run.diff.files} gewijzigd`
-        : "klaar";
+        ? `${run.diff.files} changed`
+        : "done";
     default:
       return "";
   }
@@ -329,10 +329,10 @@ function runChipTitle(run: Run): string {
   const parts = [run.label];
   if (run.diff) {
     parts.push(
-      `${run.diff.files} bestanden, +${run.diff.insertions}/−${run.diff.deletions}`
+      `${run.diff.files} files, +${run.diff.insertions}/−${run.diff.deletions}`
     );
   }
   if (!run.checkpoint && run.note) parts.push(run.note);
-  parts.push("Klik om deze run in de lade te openen");
+  parts.push("Click to open this run in the drawer");
   return parts.join(" · ");
 }

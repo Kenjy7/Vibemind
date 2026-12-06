@@ -104,7 +104,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
           reject(new Error(e.payload || "oauth error"))
         ).then((u) => unlistens.push(u));
         listen("oauth:timeout", () =>
-          reject(new Error("OAuth login is afgelopen voor je klaar was"))
+          reject(new Error("OAuth login expired before you were done"))
         ).then((u) => unlistens.push(u));
       });
 
@@ -116,7 +116,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
         },
       });
       if (error || !data.url) {
-        throw error ?? new Error("Geen OAuth-URL ontvangen van Supabase");
+        throw error ?? new Error("No OAuth URL received from Supabase");
       }
 
       // Inject apikey param — required by /auth/v1/authorize when the project
@@ -128,7 +128,7 @@ export const useAuthStore = create<AuthState & AuthActions>((set, get) => ({
       const { data: exchanged, error: exchErr } =
         await supabase.auth.exchangeCodeForSession(code);
       if (exchErr || !exchanged.session) {
-        throw exchErr ?? new Error("Geen sessie na code-exchange");
+        throw exchErr ?? new Error("No session after code exchange");
       }
 
       set({
@@ -249,7 +249,7 @@ async function loadTeams(
       .select("id, name")
       .single();
     if (cErr || !team) {
-      await fallBackToLocal(set, cErr?.message ?? "Kon geen team aanmaken");
+      await fallBackToLocal(set, cErr?.message ?? "Could not create a team");
       return;
     }
     set({

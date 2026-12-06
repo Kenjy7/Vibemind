@@ -46,7 +46,7 @@ const MIN_AUDIO_BYTES = 4000;
 
 export async function startVoiceRecording(): Promise<VoiceSession> {
   if (!isVoiceSupported()) {
-    throw new Error("MediaRecorder/getUserMedia niet beschikbaar in deze webview");
+    throw new Error("MediaRecorder/getUserMedia is not available in this webview");
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -80,7 +80,7 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
       new Promise<string>((resolve, reject) => {
         if (recorder.state === "inactive") {
           cleanup();
-          reject(new Error("Recorder was niet actief"));
+          reject(new Error("Recorder was not active"));
           return;
         }
         recorder.onstop = async () => {
@@ -89,7 +89,7 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
           if (blob.size < MIN_AUDIO_BYTES) {
             reject(
               new Error(
-                `Audio is leeg of te kort (${blob.size} bytes). Microfoon staat mogelijk uit of is gemuted — check Systeeminstellingen → Privacy → Microfoon → Vibemind.`
+                `Audio is empty or too short (${blob.size} bytes). The microphone may be off or muted. Check System Settings → Privacy → Microphone → Vibemind.`
               )
             );
             return;
@@ -119,7 +119,7 @@ export async function startVoiceRecording(): Promise<VoiceSession> {
             if (hallucinations.has(trimmed)) {
               reject(
                 new Error(
-                  `Whisper kreeg geen verstaanbare audio (kreeg "${trimmed}" terug). Spreek duidelijker en wat langer — minimum 1-2 seconden.`
+                  `Whisper got no understandable audio (got "${trimmed}" back). Speak more clearly and a bit longer, at least 1-2 seconds.`
                 )
               );
               return;

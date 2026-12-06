@@ -17,14 +17,14 @@ const TITLES: Record<DrawerView, string> = {
   board: "Taken",
   people: "Taken",
   runs: "Runs",
-  diff: "Wijzigingen",
+  diff: "Changes",
 };
 
 const HINTS: Record<DrawerView, string> = {
-  board: "Sleep een taak op een pane om hem toe te wijzen",
-  people: "Klik een taak om toe te wijzen of te bewerken",
-  runs: "Elke geïnjecteerde prompt, met uitvoer en terugdraaipunt",
-  diff: "Wat de agent veranderde sinds deze run begon",
+  board: "Drag a task onto a pane to assign it",
+  people: "Click a task to assign or edit it",
+  runs: "Every injected prompt, with output and restore point",
+  diff: "What the agent changed since this run started",
 };
 
 /** Tonen we de taken-UI (board of per persoon) of een van de nieuwe tabs? */
@@ -99,7 +99,7 @@ function TaskCard({ task, onEdit }: CardProps) {
         {assignee && (
           <span
             className="task-card__assignee"
-            title={`Toegewezen aan ${assignee.name}`}
+            title={`Assigned to ${assignee.name}`}
           >
             <span
               className="avatar"
@@ -155,7 +155,7 @@ function Column({ status, label, tasks, onEdit, onAdd }: ColumnProps) {
         <button
           type="button"
           className="task-col__add"
-          title={`Nieuwe taak in ${label}`}
+          title={`New task in ${label}`}
           onClick={() => onAdd(status)}
         >
           +
@@ -171,7 +171,7 @@ function Column({ status, label, tasks, onEdit, onAdd }: ColumnProps) {
             className="task-col__empty task-col__empty--add"
             onClick={() => onAdd(status)}
           >
-            + Taak toevoegen
+            + Add task
           </button>
         )}
       </div>
@@ -210,10 +210,10 @@ function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
           <span className="avatar avatar--lg avatar--none">?</span>
         )}
         <span className="person-group__name">
-          {member ? member.name : "Niet toegewezen"}
+          {member ? member.name : "Unassigned"}
         </span>
         <span className="person-group__meta">
-          {openCount} open · {tasks.length} totaal
+          {openCount} open · {tasks.length} total
         </span>
       </div>
       <div className="person-group__tasks">
@@ -223,7 +223,7 @@ function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
             type="button"
             className="task-row"
             onClick={() => onEdit(t)}
-            title="Bewerk taak"
+            title="Edit task"
           >
             <span
               className="task-row__dot"
@@ -239,7 +239,7 @@ function PersonGroup({ member, tasks, onEdit }: PersonGroupProps) {
           </button>
         ))}
         {tasks.length === 0 && (
-          <div className="person-group__empty">Geen taken</div>
+          <div className="person-group__empty">No tasks</div>
         )}
       </div>
     </div>
@@ -351,14 +351,14 @@ export function TaskDrawer() {
             onClick={() => setEditor({ kind: "new" })}
             disabled={!activeWorkspaceId}
           >
-            + Nieuwe taak
+            + New task
           </button>
         )}
         {isTaskView(view) && (
         <button
           type="button"
           className="btn btn--ghost btn--small"
-          title="Taken opnieuw van schijf lezen (MCP-wijzigingen ophalen)"
+          title="Reload tasks from disk (pick up MCP changes)"
           disabled={refreshing}
           onClick={async () => {
             setRefreshing(true);
@@ -385,7 +385,7 @@ export function TaskDrawer() {
             className={`view-toggle__btn ${view === "people" ? "view-toggle__btn--active" : ""}`}
             onClick={() => setView("people")}
           >
-            Per persoon
+            Per person
           </button>
           <button
             type="button"
@@ -399,7 +399,7 @@ export function TaskDrawer() {
             className={`view-toggle__btn ${view === "diff" ? "view-toggle__btn--active" : ""}`}
             onClick={() => setView("diff")}
           >
-            Wijzigingen
+            Changes
           </button>
         </div>
         <div className="task-drawer__spacer" />
@@ -414,10 +414,10 @@ export function TaskDrawer() {
         </button>
       </div>
       <div className="task-people">
-        <span className="task-people__label">Mensen</span>
+        <span className="task-people__label">People</span>
         {members.length === 0 && (
           <span className="task-people__empty">
-            Voeg mensen toe en wijs ze taken toe
+            Add people and assign them tasks
           </span>
         )}
         {members.map((m) => {
@@ -432,8 +432,8 @@ export function TaskDrawer() {
                 className="person-chip__main"
                 title={
                   active
-                    ? "Toon alle taken"
-                    : `Toon alleen taken van ${m.name}`
+                    ? "Show all tasks"
+                    : `Only show tasks of ${m.name}`
                 }
                 onClick={() => setFilterMemberId(active ? null : m.id)}
               >
@@ -448,7 +448,7 @@ export function TaskDrawer() {
               <button
                 type="button"
                 className="person-chip__remove"
-                title={`Verwijder ${m.name}`}
+                title={`Remove ${m.name}`}
                 onClick={() => {
                   if (filterMemberId === m.id) setFilterMemberId(null);
                   removeMember(m.id);
@@ -464,7 +464,7 @@ export function TaskDrawer() {
             className="task-people__input"
             value={newName}
             autoFocus
-            placeholder="Naam…"
+            placeholder="Name…"
             onChange={(e) => setNewName(e.target.value)}
             onBlur={commitNewMember}
             onKeyDown={(e) => {
@@ -481,7 +481,7 @@ export function TaskDrawer() {
             className="btn btn--ghost btn--small"
             onClick={() => setAdding(true)}
           >
-            + Persoon
+            + Person
           </button>
         )}
       </div>
@@ -501,7 +501,7 @@ export function TaskDrawer() {
         {view === "diff" && <DiffTab runId={diffRunId ?? detailRunId} />}
         {isTaskView(view) && !activeWorkspaceId && (
           <div className="task-drawer__empty">
-            Kies een workspace om z'n taken te zien.
+            Pick a workspace to see its tasks.
           </div>
         )}
         {activeWorkspaceId &&
@@ -520,7 +520,7 @@ export function TaskDrawer() {
           <div className="people-overview">
             {members.length === 0 && byPerson.length === 0 && (
               <div className="task-drawer__empty">
-                Voeg mensen toe en wijs ze taken toe om te zien wie wat doet.
+                Add people and assign them tasks to see who does what.
               </div>
             )}
             {byPerson.map((g) => (

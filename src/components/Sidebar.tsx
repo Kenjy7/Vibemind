@@ -78,13 +78,13 @@ export function Sidebar() {
               {unlinked && (
                 <button
                   className="ws-row__link"
-                  title="Koppel een lokale folder aan deze workspace"
+                  title="Connect a local folder to this workspace"
                   onClick={async (e) => {
                     e.stopPropagation();
                     const selected = await open({
                       directory: true,
                       multiple: false,
-                      title: `Folder voor "${w.name}"`,
+                      title: `Folder for "${w.name}"`,
                     });
                     if (typeof selected === "string" && selected) {
                       setWorkspaceCwd(w.id, selected);
@@ -102,7 +102,7 @@ export function Sidebar() {
               {count > 0 && <span className="ws-row__count">{count}</span>}
               <button
                 className="ws-row__link"
-                title="Project instellen — briefing en controles"
+                title="Project setup: briefing and checks"
                 onClick={(e) => {
                   e.stopPropagation();
                   setSettingFor(w.id);

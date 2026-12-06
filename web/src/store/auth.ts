@@ -159,7 +159,7 @@ async function loadTeams(
     if (cErr || !team) {
       set({
         status: "error",
-        errorMessage: cErr?.message ?? "Kon geen team aanmaken",
+        errorMessage: cErr?.message ?? "Could not create a team",
       });
       return;
     }

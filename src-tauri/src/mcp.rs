@@ -126,7 +126,7 @@ fn run_claude(
     }
     let out = cmd
         .output()
-        .map_err(|e| format!("claude starten mislukt: {e}"))?;
+        .map_err(|e| format!("starting claude failed: {e}"))?;
     Ok((
         out.status.success(),
         String::from_utf8_lossy(&out.stdout).into_owned(),
@@ -252,12 +252,12 @@ pub async fn mcp_register(app: AppHandle) -> Result<(), String> {
         let binary = mcp_binary_path();
         if !binary.exists() {
             return Err(format!(
-                "vibemind-mcp niet gevonden op {}",
+                "vibemind-mcp not found at {}",
                 binary.to_string_lossy()
             ));
         }
         let claude =
-            find_claude_cli().ok_or("Claude Code CLI (claude) niet gevonden")?;
+            find_claude_cli().ok_or("Claude Code CLI (claude) not found")?;
         // Bestaande (mogelijk verouderde of local-scope) registratie opruimen;
         // fouten hier zijn onschuldig — er was dan gewoon niets te verwijderen.
         let _ = run_claude(&app, &claude, &["mcp", "remove", "--scope", "user", SERVER_NAME]);
@@ -270,7 +270,7 @@ pub async fn mcp_register(app: AppHandle) -> Result<(), String> {
         )?;
         if !ok {
             return Err(if stderr.trim().is_empty() {
-                "claude mcp add is mislukt".to_string()
+                "claude mcp add failed".to_string()
             } else {
                 stderr.trim().to_string()
             });
@@ -285,7 +285,7 @@ pub async fn mcp_register(app: AppHandle) -> Result<(), String> {
 pub async fn mcp_unregister(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let claude =
-            find_claude_cli().ok_or("Claude Code CLI (claude) niet gevonden")?;
+            find_claude_cli().ok_or("Claude Code CLI (claude) not found")?;
         let (ok, _, _) = run_claude(
             &app,
             &claude,
@@ -298,7 +298,7 @@ pub async fn mcp_unregister(app: AppHandle) -> Result<(), String> {
         let (ok, _, stderr) = run_claude(&app, &claude, &["mcp", "remove", SERVER_NAME])?;
         if !ok {
             return Err(if stderr.trim().is_empty() {
-                "claude mcp remove is mislukt".to_string()
+                "claude mcp remove failed".to_string()
             } else {
                 stderr.trim().to_string()
             });
@@ -313,13 +313,13 @@ pub async fn mcp_unregister(app: AppHandle) -> Result<(), String> {
 pub async fn mcp_list_servers(app: AppHandle) -> Result<Vec<McpServer>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let claude =
-            find_claude_cli().ok_or("Claude Code CLI (claude) niet gevonden")?;
+            find_claude_cli().ok_or("Claude Code CLI (claude) not found")?;
         // `claude mcp list` health-checkt elke server en kan seconden duren —
         // de UI roept dit daarom alleen lazy aan.
         let (ok, stdout, stderr) = run_claude(&app, &claude, &["mcp", "list"])?;
         if !ok {
             return Err(if stderr.trim().is_empty() {
-                "claude mcp list is mislukt".to_string()
+                "claude mcp list failed".to_string()
             } else {
                 stderr.trim().to_string()
             });

@@ -45,9 +45,9 @@ export async function acceptInvite(token: string): Promise<AcceptResult> {
 function humanizeError(code: string): string {
   switch (code) {
     case "invalid_or_expired":
-      return "Deze uitnodigingslink is ongeldig of verlopen.";
+      return "This invite link is invalid or expired.";
     case "not_signed_in":
-      return "Log eerst in.";
+      return "Sign in first.";
     default:
       return code;
   }

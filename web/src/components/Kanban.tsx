@@ -110,11 +110,11 @@ export function Kanban({ workspaceId }: KanbanProps) {
         {/* People bar */}
         <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[var(--color-line-soft)] px-4 py-2">
           <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-dim)]">
-            Mensen
+            People
           </span>
           {members.length === 0 && (
             <span className="text-[11px] text-[var(--color-text-muted)]">
-              Voeg mensen toe en wijs ze taken toe
+              Add people and assign them tasks
             </span>
           )}
           {members.map((m) => {
@@ -131,7 +131,7 @@ export function Kanban({ workspaceId }: KanbanProps) {
                 <button
                   type="button"
                   title={
-                    active ? "Toon alle taken" : `Toon alleen taken van ${m.name}`
+                    active ? "Show all tasks" : `Only show tasks of ${m.name}`
                   }
                   onClick={() => setFilterMemberId(active ? null : m.id)}
                   className="flex items-center gap-1.5 py-1 pl-1.5 pr-1 text-[11px] hover:bg-white/5"
@@ -144,7 +144,7 @@ export function Kanban({ workspaceId }: KanbanProps) {
                 </button>
                 <button
                   type="button"
-                  title={`Verwijder ${m.name}`}
+                  title={`Remove ${m.name}`}
                   onClick={() => {
                     if (filterMemberId === m.id) setFilterMemberId(null);
                     deleteMember(m.id).catch(() => undefined);
@@ -160,7 +160,7 @@ export function Kanban({ workspaceId }: KanbanProps) {
             <input
               value={newName}
               autoFocus
-              placeholder="Naam…"
+              placeholder="Name…"
               onChange={(e) => setNewName(e.target.value)}
               onBlur={commitNewMember}
               onKeyDown={(e) => {
@@ -178,7 +178,7 @@ export function Kanban({ workspaceId }: KanbanProps) {
               onClick={() => setAdding(true)}
               className="rounded-full border border-[var(--color-line)] px-2.5 py-1 text-[11px] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
             >
-              + Persoon
+              + Person
             </button>
           )}
         </div>
@@ -254,7 +254,7 @@ function Column({ status, label, tasks, members, onEdit, onAdd }: ColumnProps) {
         <button
           type="button"
           onClick={() => onAdd(status)}
-          title={`Nieuwe taak in ${label}`}
+          title={`New task in ${label}`}
           className="flex h-5 w-5 items-center justify-center rounded-md border border-[var(--color-line)] text-[var(--color-text-dim)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
         >
           +
@@ -270,7 +270,7 @@ function Column({ status, label, tasks, members, onEdit, onAdd }: ColumnProps) {
             onClick={() => onAdd(status)}
             className="rounded-md border border-dashed border-[var(--color-line-soft)] p-3 text-center text-[11px] text-[var(--color-text-muted)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]"
           >
-            + Taak toevoegen
+            + Add task
           </button>
         )}
       </div>

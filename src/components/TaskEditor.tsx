@@ -162,9 +162,9 @@ export function TaskEditor({ mode, onClose }: Props) {
 
           <label className="field">
             <span className="field__label">
-              Toegewezen aan
+              Assigned to
               <span className="field__hint">
-                Wie is verantwoordelijk voor deze taak.
+                Who is responsible for this task.
               </span>
             </span>
             <select
@@ -172,7 +172,7 @@ export function TaskEditor({ mode, onClose }: Props) {
               value={assigneeId ?? ""}
               onChange={(e) => setAssigneeId(e.target.value || null)}
             >
-              <option value="">— Niemand —</option>
+              <option value="">— Nobody —</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.name}
@@ -181,7 +181,7 @@ export function TaskEditor({ mode, onClose }: Props) {
             </select>
             {members.length === 0 && (
               <span className="field__hint">
-                Nog geen mensen. Voeg ze toe in de Mensen-balk.
+                No people yet. Add them in the People bar.
               </span>
             )}
           </label>

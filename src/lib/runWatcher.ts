@@ -178,7 +178,7 @@ function sweep() {
     if (!isOpen(run.status)) continue;
     // De pane is weg: de run kan nooit meer afgerond worden.
     if (!panes.has(run.paneId)) {
-      void abortRun(run, "pane gesloten");
+      void abortRun(run, "pane closed");
       continue;
     }
     if (run.status === "verifying") continue;
@@ -187,7 +187,7 @@ function sweep() {
     // Het proces is gestopt (crash, /exit, Ctrl+C): er komt niets meer. Leg
     // vast wat er staat en laat een flow niet in een dode sessie verder gaan.
     if (activity?.exited) {
-      void abortRun(run, "sessie gestopt");
+      void abortRun(run, "session stopped");
       continue;
     }
     if (awaitingApproval.has(run.paneId)) continue;
@@ -198,11 +198,11 @@ function sweep() {
     const lastSign = Math.max(run.startedAt, activity.lastDataAt);
     if (now - lastSign > RUN_TIMEOUT_MS) {
       if (activity.submits > (submitsAtStart.get(run.id) ?? 0)) {
-        runsStore.patch(run.id, { note: "30 minuten geen output — afgerond" });
+        runsStore.patch(run.id, { note: "no output for 30 minutes, finished" });
         void finishRun(run);
       } else {
         // Geplakt en nooit verstuurd: dat is geen run die iets deed.
-        void abortRun(run, "nooit verstuurd");
+        void abortRun(run, "never sent");
       }
       continue;
     }
@@ -237,7 +237,7 @@ async function abortRun(run: Run, note: string) {
  * niet blijft hangen.
  */
 export function supersedeRun(run: Run) {
-  useRunsStore.getState().patch(run.id, { note: "afgesloten door een nieuwe prompt" });
+  useRunsStore.getState().patch(run.id, { note: "closed by a new prompt" });
   cleanupRun(run);
   notifyFinished(latest(run.id) ?? run);
 }
@@ -293,9 +293,9 @@ async function captureDiff(run: Run) {
     // Leg de eindstand vast: de diff van deze run is start → eind, niet start →
     // "wat er straks op schijf staat". Lukt het niet, dan valt de weergave terug
     // op de live werkmap.
-    const end = await gitCheckpoint(ws.cwd, `${run.id}-end`, `einde: ${run.label}`).catch(
+    const end = await gitCheckpoint(ws.cwd, `${run.id}-end`, `end: ${run.label}`).catch(
       (err) => {
-        console.error("eind-checkpoint mislukt", err);
+        console.error("end checkpoint failed", err);
         return null;
       }
     );
@@ -304,7 +304,7 @@ async function captureDiff(run: Run) {
       .getState()
       .patch(run.id, { diff: stat, endCheckpoint: end?.sha ?? null });
   } catch (err) {
-    console.error("diff-stat mislukt", err);
+    console.error("diff stat failed", err);
   }
 }
 

@@ -12,13 +12,13 @@ import { useConfirm } from "./ConfirmModal";
 // nog groen was, en wat er in de werkmap veranderde.
 
 const STATUS_LABEL: Record<RunStatus, string> = {
-  injected: "wacht op versturen",
-  working: "bezig",
-  idle: "klaar",
-  verifying: "controleren…",
-  passed: "groen",
-  failed: "rood",
-  cancelled: "afgebroken",
+  injected: "waiting to send",
+  working: "working",
+  idle: "done",
+  verifying: "checking…",
+  passed: "green",
+  failed: "red",
+  cancelled: "aborted",
 };
 
 interface Props {
@@ -53,7 +53,7 @@ export function RunsTab({ onOpenDiff }: Props) {
       <div className="runs__bar">
         <input
           className="runs__search input"
-          placeholder="Zoek in runs en uitvoer…"
+          placeholder="Search runs and output…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -63,7 +63,7 @@ export function RunsTab({ onOpenDiff }: Props) {
             checked={allWorkspaces}
             onChange={(e) => setAllWorkspaces(e.target.checked)}
           />
-          Alle projecten
+          All projects
         </label>
         <span className="runs__count">
           {visible.length} {visible.length === 1 ? "run" : "runs"}
@@ -72,8 +72,7 @@ export function RunsTab({ onOpenDiff }: Props) {
 
       {visible.length === 0 ? (
         <div className="task-drawer__empty">
-          Nog geen runs. Sleep een skill, bundel of taak op een pane — dan komt
-          hij hier te staan, met een terugdraaipunt.
+          No runs yet. Drag a skill, bundle or task onto a pane and it shows up here, with a restore point.
         </div>
       ) : (
         <div className="runs__list">
@@ -81,7 +80,7 @@ export function RunsTab({ onOpenDiff }: Props) {
             <RunRow
               key={run.id}
               run={run}
-              paneTitle={panes.find((p) => p.id === run.paneId)?.title ?? "weg"}
+              paneTitle={panes.find((p) => p.id === run.paneId)?.title ?? "gone"}
               expanded={detailRunId === run.id}
               onToggle={() => setDetailRun(detailRunId === run.id ? null : run.id)}
               onOpenDiff={() => onOpenDiff(run.id)}
@@ -142,13 +141,13 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
         ))}
         {run.diff && run.diff.files > 0 && (
           <span className="run__chip run__chip--diff">
-            {run.diff.files}&nbsp;bestanden +{run.diff.insertions}/−
+            {run.diff.files}&nbsp;files +{run.diff.insertions}/−
             {run.diff.deletions}
           </span>
         )}
         {!run.checkpoint && (
           <span className="run__chip run__chip--warn" title={run.note ?? ""}>
-            geen terugdraaipunt
+            no restore point
           </span>
         )}
         <span className="run__status">{STATUS_LABEL[run.status]}</span>
@@ -165,10 +164,10 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
                 setBusy("rerun");
                 const { error } = await rerunRun(run.id);
                 setBusy(null);
-                if (error) await confirm({ title: "Opnieuw draaien", message: error, confirmLabel: "Ok" });
+                if (error) await confirm({ title: "Run again", message: error, confirmLabel: "Ok" });
               }}
             >
-              Opnieuw draaien
+              Run again
             </button>
             <button
               type="button"
@@ -180,7 +179,7 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
                 setBusy(null);
               }}
             >
-              → Taak maken
+              → Create task
             </button>
             {run.checkpoint && (
               <button
@@ -188,7 +187,7 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
                 className="btn btn--ghost btn--small"
                 onClick={onOpenDiff}
               >
-                Wijzigingen bekijken
+                View changes
               </button>
             )}
             {checks.length > 0 && (
@@ -202,14 +201,14 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
                   setBusy(null);
                 }}
               >
-                Controles draaien
+                Run checks
               </button>
             )}
             <div className="task-drawer__spacer" />
             <button
               type="button"
               className={`run__rate ${run.rating === "up" ? "run__rate--on" : ""}`}
-              title="Deze run deed wat je wilde"
+              title="This run did what you wanted"
               onClick={() => rate(run.id, run.rating === "up" ? null : "up")}
             >
               👍
@@ -217,7 +216,7 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
             <button
               type="button"
               className={`run__rate ${run.rating === "down" ? "run__rate--on" : ""}`}
-              title="Deze run viel tegen"
+              title="This run was disappointing"
               onClick={() => rate(run.id, run.rating === "down" ? null : "down")}
             >
               👎
@@ -231,30 +230,30 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
               <div className="run__failbar">
                 <span>
                   {run.fixAttempt
-                    ? `Fix-poging ${run.fixAttempt} is nog rood.`
-                    : "De agent kan dit zelf oplossen."}
+                    ? `Fix attempt ${run.fixAttempt} is still red.`
+                    : "The agent can fix this itself."}
                 </span>
                 <button
                   type="button"
                   className="btn btn--cta btn--small"
                   disabled={busy !== null || !panes.some((p) => p.id === run.paneId)}
-                  title="Stuurt de foutmelding naar de pane van deze run, met de opdracht het op te lossen"
+                  title="Sends the error to the pane of this run, with the instruction to fix it"
                   onClick={async () => {
                     setBusy("fix");
                     const { error } = await sendFailureToAgent(run.id);
                     setBusy(null);
                     if (error) {
-                      await confirm({ title: "Fout terugsturen", message: error, confirmLabel: "Ok" });
+                      await confirm({ title: "Send error back", message: error, confirmLabel: "Ok" });
                     }
                   }}
                 >
-                  Stuur fout naar agent
+                  Send error to agent
                 </button>
               </div>
               {failed.map((v) => (
                 <div key={v.checkId}>
                   <strong>
-                    {v.label} — {v.timedOut ? "duurde te lang" : `exit ${v.code}`}
+                    {v.label} — {v.timedOut ? "took too long" : `exit ${v.code}`}
                   </strong>
                   <pre className="run__pre">{v.tail}</pre>
                 </div>
@@ -265,20 +264,20 @@ function RunRow({ run, paneTitle, expanded, onToggle, onOpenDiff }: RowProps) {
           <div className="run__outputwrap">
             {run.hasOutput ? (
               <pre className="run__pre run__pre--output">
-                {output ?? "Laden…"}
+                {output ?? "Loading…"}
               </pre>
             ) : (
               <p className="run__note">
-                Geen uitvoer vastgelegd (de run liep nog of de pane was leeg).
+                No output recorded (the run was still going or the pane was empty).
               </p>
             )}
           </div>
 
           <p className="run__note run__note--dim">
-            {run.promptChars.toLocaleString("nl-BE")} tekens prompt ·{" "}
+            {run.promptChars.toLocaleString("en-GB")} characters of prompt ·{" "}
             {sourceLabel(run)}
             {run.checkpoint ? ` · checkpoint ${run.checkpoint.slice(0, 7)}` : ""}
-            {panes.some((p) => p.id === run.paneId) ? "" : " · pane bestaat niet meer"}
+            {panes.some((p) => p.id === run.paneId) ? "" : " · pane no longer exists"}
           </p>
         </div>
       )}
@@ -291,18 +290,18 @@ function sourceLabel(run: Run): string {
     case "skill":
       return "skill";
     case "bundle":
-      return "bundel";
+      return "bundle";
     case "task":
-      return "taak";
+      return "task";
     case "flow":
-      return "flow-stap";
+      return "flow step";
     case "manual":
-      return "losse prompt";
+      return "single prompt";
   }
 }
 
 function clock(ts: number): string {
-  return new Date(ts).toLocaleTimeString("nl-BE", {
+  return new Date(ts).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
   });

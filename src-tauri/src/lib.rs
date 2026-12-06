@@ -494,10 +494,10 @@ pub(crate) fn resolve_within_roots(
             let parent = requested
                 .parent()
                 .filter(|p| !p.as_os_str().is_empty())
-                .ok_or_else(|| "ongeldig pad".to_string())?;
+                .ok_or_else(|| "invalid path".to_string())?;
             let file = requested
                 .file_name()
-                .ok_or_else(|| "ongeldig pad".to_string())?;
+                .ok_or_else(|| "invalid path".to_string())?;
             std::fs::canonicalize(parent)
                 .map_err(|e| e.to_string())?
                 .join(file)
@@ -505,13 +505,13 @@ pub(crate) fn resolve_within_roots(
     };
     let set = state.roots.lock();
     if set.is_empty() {
-        return Err("geen workspace-root geregistreerd".to_string());
+        return Err("no workspace root registered".to_string());
     }
     if set.iter().any(|root| canon.starts_with(root)) {
         Ok(canon)
     } else {
         Err(format!(
-            "pad buiten toegestane workspace-roots: {}",
+            "path outside allowed workspace roots: {}",
             canon.display()
         ))
     }
@@ -893,7 +893,7 @@ async fn transcribe_audio(
         .multipart(form)
         .send()
         .await
-        .map_err(|e| format!("Whisper request faalde: {e}"))?;
+        .map_err(|e| format!("Whisper request failed: {e}"))?;
 
     let status = resp.status();
     if !status.is_success() {
@@ -908,7 +908,7 @@ async fn transcribe_audio(
     let parsed: WhisperResp = resp
         .json()
         .await
-        .map_err(|e| format!("kon Whisper response niet parsen: {e}"))?;
+        .map_err(|e| format!("could not parse Whisper response: {e}"))?;
     Ok(parsed.text)
 }
 
@@ -1145,7 +1145,7 @@ fn set_credential_scope(app: AppHandle, user_id: Option<String>) -> Result<(), S
             let target = user_dir.join(name);
             if legacy.exists() && !target.exists() {
                 if let Err(e) = std::fs::rename(&legacy, &target) {
-                    eprintln!("vibemind: credential-migratie {name} mislukt: {e}");
+                    eprintln!("vibemind: credential migration {name} failed: {e}");
                 }
             }
         }
@@ -1187,7 +1187,7 @@ fn write_secrets_map(
     path: &std::path::Path,
     map: &std::collections::BTreeMap<String, String>,
 ) -> Result<(), String> {
-    let mut out = String::from("# Vibemind secrets — beheerd via de app.\n");
+    let mut out = String::from("# Vibemind secrets, managed by the app.\n");
     for (k, v) in map {
         out.push_str(&format!("{k}={v}\n"));
     }
@@ -1200,7 +1200,7 @@ fn write_secrets_map(
 fn set_secret(app: AppHandle, key: String, value: String) -> Result<(), String> {
     let key = key.trim().to_string();
     if key.is_empty() {
-        return Err("lege sleutel".into());
+        return Err("empty key".into());
     }
     let path = secrets_path(&app)?;
     let mut map = read_secrets_map(&path);
@@ -1414,14 +1414,14 @@ fn add_account(
     kind: String,
 ) -> Result<Account, String> {
     if provider_canonical_env(&provider).is_none() {
-        return Err(format!("onbekende provider: {provider}"));
+        return Err(format!("unknown provider: {provider}"));
     }
     if kind != "api-key" && kind != "login" {
-        return Err(format!("onbekend account-type: {kind}"));
+        return Err(format!("unknown account type: {kind}"));
     }
     let label = label.trim();
     if label.is_empty() {
-        return Err("lege naam".into());
+        return Err("empty name".into());
     }
     let mut accounts = reconcile_accounts(&app)?;
     let first_of_provider = !accounts.iter().any(|a| a.provider == provider);
@@ -1451,13 +1451,13 @@ fn add_account(
 fn rename_account(app: AppHandle, id: String, label: String) -> Result<(), String> {
     let label = label.trim();
     if label.is_empty() {
-        return Err("lege naam".into());
+        return Err("empty name".into());
     }
     let mut accounts = read_accounts(&app);
     let account = accounts
         .iter_mut()
         .find(|a| a.id == id)
-        .ok_or("account niet gevonden")?;
+        .ok_or("account not found")?;
     account.label = label.to_string();
     write_accounts(&app, &accounts)
 }
@@ -1468,7 +1468,7 @@ fn remove_account(app: AppHandle, id: String, delete_config_dir: bool) -> Result
     let idx = accounts
         .iter()
         .position(|a| a.id == id)
-        .ok_or("account niet gevonden")?;
+        .ok_or("account not found")?;
     let removed = accounts.remove(idx);
 
     let secrets_file = secrets_path(&app)?;
@@ -1505,7 +1505,7 @@ fn set_account_key(app: AppHandle, id: String, value: String) -> Result<(), Stri
     let account = accounts
         .iter()
         .find(|a| a.id == id)
-        .ok_or("account niet gevonden")?;
+        .ok_or("account not found")?;
     let secrets_file = secrets_path(&app)?;
     let mut secrets = read_secrets_map(&secrets_file);
     let value = value.trim();
@@ -1527,7 +1527,7 @@ fn set_active_account(app: AppHandle, id: String) -> Result<(), String> {
         .iter()
         .find(|a| a.id == id)
         .cloned()
-        .ok_or("account niet gevonden")?;
+        .ok_or("account not found")?;
     for a in &mut accounts {
         if a.provider == target.provider {
             a.active = a.id == target.id;

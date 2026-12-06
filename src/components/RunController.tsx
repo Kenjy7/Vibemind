@@ -90,7 +90,7 @@ export function RunController() {
         <span className="update-banner__text">
           {ok ? (
             <>
-              Alles groen na “{banner.run.label}”
+              All green after “{banner.run.label}”
               <span className="update-banner__detail">
                 {" "}
                 — {banner.run.verify.map((v) => v.label).join(", ")}
@@ -98,10 +98,10 @@ export function RunController() {
             </>
           ) : (
             <>
-              {bad ? `${bad.label} faalde` : "Controle faalde"} na “
+              {bad ? `${bad.label} failed` : "Check failed"} after “
               {banner.run.label}”
               {bad?.timedOut ? (
-                <span className="update-banner__detail"> — duurde te lang</span>
+                <span className="update-banner__detail"> — took too long</span>
               ) : bad ? (
                 <span className="update-banner__detail">
                   {" "}
@@ -111,7 +111,7 @@ export function RunController() {
               {autoFixing && (
                 <span className="update-banner__detail">
                   {" "}
-                  · agent herstelt (poging {(banner.run.fixAttempt ?? 0) + 1}/
+                  · agent is fixing it (attempt {(banner.run.fixAttempt ?? 0) + 1}/
                   {usePrefsStore.getState().autoFixAttempts})
                 </span>
               )}
@@ -126,11 +126,11 @@ export function RunController() {
               const run = banner.run;
               setBanner(null);
               void sendFailureToAgent(run.id).then(({ error }) => {
-                if (error) console.warn("fout terugsturen mislukt:", error);
+                if (error) console.warn("sending the error back failed:", error);
               });
             }}
           >
-            Laat agent fixen
+            Let the agent fix it
           </button>
         )}
         <button
@@ -138,12 +138,12 @@ export function RunController() {
           className={`btn ${ok || autoFixing ? "btn--cta" : "btn--ghost"} btn--small`}
           onClick={openRun}
         >
-          {ok ? "Bekijk run" : "Bekijk de fout"}
+          {ok ? "View run" : "View the error"}
         </button>
         <button
           type="button"
           className="update-banner__close"
-          title="Verberg"
+          title="Hide"
           onClick={() => setBanner(null)}
         >
           ×
@@ -156,11 +156,11 @@ export function RunController() {
     <div className="update-banner update-banner--verify-ask" role="status">
       <span className="update-banner__dot" />
       <span className="update-banner__text">
-        “{banner.run.label}” is klaar
+        “{banner.run.label}” is done
         {pane ? (
           <span className="update-banner__detail"> in pane “{pane.title}”</span>
         ) : null}
-        . Controles draaien?
+        . Run checks?
         <span className="update-banner__detail">
           {" "}
           ({banner.checkLabels.join(", ")})
@@ -175,19 +175,19 @@ export function RunController() {
           void verifyRun(run);
         }}
       >
-        Draai controles
+        Run checks
       </button>
       <button
         type="button"
         className="btn btn--ghost btn--small"
         onClick={() => setBanner(null)}
       >
-        Niet nu
+        Not now
       </button>
       <button
         type="button"
         className="update-banner__close"
-        title="Verberg"
+        title="Hide"
         onClick={() => setBanner(null)}
       >
         ×

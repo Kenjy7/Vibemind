@@ -1,304 +1,299 @@
-# Runs, checkpoints, controles en flows — ontwerp
+# Runs, checkpoints, checks and flows: design
 
-> Vibemind was sterk in het **starten** van werk (skills/bundels op een pane
-> slepen) en had niets voor **tijdens** en **ná**. Dit doc beschrijft wat daar nu
-> staat: één nieuw object — de **Run** — met daarop het journaal, het
-> git-veiligheidsnet, de verificatie, de projectbriefing en de stap-pipelines.
+> Vibemind was strong at **starting** work (dragging skills and bundles onto a
+> pane) and had nothing for **during** and **after**. This document describes what
+> is there now: one new object, the **Run**, carrying the journal, the git safety
+> net, verification, the project briefing and the step pipelines.
 
-## 1. Waarom één object
+## 1. Why one object
 
-Elk van de vier dingen die ontbraken heeft hetzelfde nodig: een benoemd,
-bewaard ding dat "één injectie in één pane" voorstelt. Bouw dat, en de rest hangt
-eraan:
+Each of the four missing pieces needs the same thing: a named, stored item that
+represents "one injection into one pane". Build that and the rest hangs off it:
 
-| Onderdeel | Wat het is in termen van `Run` |
+| Part | What it is in terms of `Run` |
 |---|---|
-| Journaal | de Run zelf + z'n output-snapshot |
-| Veiligheidsnet | `run.checkpoint` → een git-ref, gemaakt vóór de injectie |
-| Verificatie | `run.verify[]`, gevuld nadat de pane stil werd |
-| Flows | een `FlowRun` = een geordende lijst Runs |
-| Briefing | een voorvoegsel dat `startRun` vóór de prompt zet |
+| Journal | the Run itself plus its output snapshot |
+| Safety net | `run.checkpoint`, a git ref made before the injection |
+| Verification | `run.verify[]`, filled after the pane went quiet |
+| Flows | a `FlowRun` is an ordered list of Runs |
+| Briefing | a prefix that `startRun` puts before the prompt |
 
-**De harde voorwaarde** was dat injecteren op vijf losse plekken gebeurde. Elke
-plek die niet door de runner loopt, is een gat in het journaal *en* een run zonder
-terugdraaipunt. Alle vijf lopen nu via `startRun` in `src/lib/runner.ts`:
+**The hard requirement** was that injection happened in five separate places. Any
+place that does not go through the runner is a hole in the journal *and* a run
+without a restore point. All five now go through `startRun` in `src/lib/runner.ts`:
 
-- de drie takken van `handleDragEnd` (`src/App.tsx`) — taak, bundel, skill
-- de skill-picker (Cmd+P, `src/components/SkillPicker.tsx`)
-- de voice-overlay (Cmd+M, `src/components/VoiceOverlay.tsx`)
-- `refreshTasksFromDisk` (`src/store/index.ts`) — de MCP-lus
+- the three branches of `handleDragEnd` (`src/App.tsx`): task, bundle, skill
+- the skill picker (Cmd+P, `src/components/SkillPicker.tsx`)
+- the voice overlay (Cmd+M, `src/components/VoiceOverlay.tsx`)
+- `refreshTasksFromDisk` (`src/store/index.ts`): the MCP loop
 
-`injectSkill` in `src/lib/terminals.ts` is ongewijzigd en is nu een interne
-primitive van de runner.
+`injectSkill` in `src/lib/terminals.ts` is unchanged and is now an internal
+primitive of the runner.
 
-Die laatste, de MCP-lus, gaat via een geregistreerde injector
-(`setTaskInjector`) in plaats van een directe import — `store/index.ts` mag
-`lib/runner.ts` niet importeren, want die importeert de store. Zelfde truc als
-`applyTerminalPrefs` tussen prefs en terminals.
+The last one, the MCP loop, goes through a registered injector
+(`setTaskInjector`) instead of a direct import: `store/index.ts` cannot import
+`lib/runner.ts`, because that one imports the store. Same trick as
+`applyTerminalPrefs` between prefs and terminals.
 
-## 2. De levensloop van een run
+## 2. The lifecycle of a run
 
-`src/lib/runWatcher.ts`, gedreven door het `subscribeIdle`-signaal dat de app al
-had:
+`src/lib/runWatcher.ts`, driven by the `subscribeIdle` signal the app already had:
 
 ```
-injected  --pane verlaat de idle-set-->              working
-working   --pane komt in de idle-set, ≥ MIN_RUN_MS--> idle   (snapshot + diff)
+injected  --pane leaves the idle set-->              working
+working   --pane enters the idle set, ≥ MIN_RUN_MS--> idle   (snapshot + diff)
 idle      --verifyMode ask|auto-->                   verifying → passed | failed
-elke      --pane verdwijnt-->                        cancelled
-working   --na 30 min-->                             idle (afgekapt)
+any       --pane disappears-->                       cancelled
+working   --after 30 min-->                          idle (cut off)
 ```
 
-Drie dingen maken dit betrouwbaar genoeg om op te bouwen:
+Three things make this reliable enough to build on:
 
-1. **Een échte working→idle-overgang is vereist.** Een pane die al stil was toen
-   we injecteerden blijft tot één poll-tick (500ms) in de idle-set staan; zonder
-   deze eis zou een run "onmiddellijk klaar" lijken.
-2. `MIN_RUN_MS = 4000` als tweede vangnet voor diezelfde race.
-3. **Stilte is niet altijd klaar.** Claude Code is óók 3 seconden stil terwijl het
-   wacht tot jij een Bash-commando goedkeurt. `src/lib/paneStateDetector.ts`
-   (zelfde opzet als `limitDetector.ts`) herkent zulke vragen; zolang een pane op
-   goedkeuring wacht, ronden we de run niet af en gaat een flow zeker niet door.
+1. **A real working→idle transition is required.** A pane that was already quiet
+   when we injected stays in the idle set for up to one poll tick (500ms); without
+   this rule a run would look "done immediately".
+2. `MIN_RUN_MS = 4000` as a second safety net for the same race.
+3. **Quiet is not always done.** Claude Code is also quiet for 3 seconds while it
+   waits for you to approve a Bash command. `src/lib/paneStateDetector.ts` (same
+   setup as `limitDetector.ts`) recognises those questions; while a pane waits for
+   approval, we do not finish the run and a flow certainly does not move on.
 
-### De output-snapshot
-`dumpPaneText` geeft de héle scrollback, niet "sinds de injectie". Groeit de
-buffer alleen aan het eind, dan is het verschil met de tekst van vóór de injectie
-precies de nieuwe output. Hertekent de TUI in plaats — het normale geval voor
-Claude Code — dan is de staart van het scherm juist het goede antwoord: daar staat
-het eindrapport.
+### The output snapshot
+`dumpPaneText` returns the whole scrollback, not "since the injection". If the
+buffer only grows at the end, the difference with the text from before the
+injection is exactly the new output. If the TUI redraws in place, the normal case
+for Claude Code, the tail of the screen is the right answer: that is where the
+final report is.
 
-Metadata gaat in `runs.json`, de zware tekst per run apart in
-`runs/<id>.txt` en `runs/<id>.prompt.txt`. 400 runs × een snapshot van 32KB in
-één JSON zou bij elke statuswijziging opnieuw geserialiseerd worden; zo blijft
-`runs.json` klein. `run.outputTail` (laatste 1500 tekens) staat wél in de
-metadata, zodat zoeken en de rij-preview de schijf niet raken.
+Metadata goes into `runs.json`, the heavy text per run separately into
+`runs/<id>.txt` and `runs/<id>.prompt.txt`. 400 runs × a 32KB snapshot in one
+JSON file would be serialised again on every status change; this way `runs.json`
+stays small. `run.outputTail` (last 1500 characters) does live in the metadata,
+so search and the row preview do not touch the disk.
 
-Runs staan in een **eigen zustand-store** (`src/store/runs.ts`) en niet in
-`useStore`: `startAutosave` en de vier `useStore.subscribe`-handlers in `sync.ts`
-vuren op élke state-verandering, en een run die door vijf statussen tikt zou
-tientallen `save_state`-calls en Supabase-diff-scans uitlokken. Zelfde keuze als
-`accounts.ts` en `prefs.ts`.
+Runs live in their **own zustand store** (`src/store/runs.ts`) and not in
+`useStore`: `startAutosave` and the four `useStore.subscribe` handlers in
+`sync.ts` fire on every state change, and a run ticking through five statuses
+would trigger dozens of `save_state` calls and Supabase diff scans. Same choice as
+`accounts.ts` and `prefs.ts`.
 
-## 3. Checkpoints — de mechaniek en waarom juist deze
+## 3. Checkpoints: the mechanism and why this one
 
-De harde eis: dit mag de git-staat van de gebruiker **nooit** verstoren. Daarom
-een wegwerp-indexbestand via `GIT_INDEX_FILE` (`src-tauri/src/git.rs`):
+The hard requirement: this must **never** disturb the user's git state. Hence a
+throwaway index file through `GIT_INDEX_FILE` (`src-tauri/src/git.rs`):
 
 ```
-GIT_INDEX_FILE=<tmp> git read-tree HEAD     (overgeslagen bij unborn HEAD)
-GIT_INDEX_FILE=<tmp> git add -A -- .        (incl. untracked, respecteert .gitignore)
+GIT_INDEX_FILE=<tmp> git read-tree HEAD     (skipped on an unborn HEAD)
+GIT_INDEX_FILE=<tmp> git add -A -- .        (includes untracked, respects .gitignore)
 GIT_INDEX_FILE=<tmp> git write-tree         -> TREE
 git commit-tree TREE -p HEAD -m "…"         -> SHA
 git update-ref refs/vibemind/checkpoints/<runId> SHA
 ```
 
-| Alternatief | Waarom niet |
+| Alternative | Why not |
 |---|---|
-| `git stash create` | Neemt untracked bestanden niet mee — en een agent die een nieuw bestand aanmaakt is juist het normale geval. Geeft ook niets terug op een schone tree. |
-| `git add -A` op de echte index | Inhoudelijk goed, maar vernielt de staging van de gebruiker. Niet acceptabel. |
-| **`GIT_INDEX_FILE` + write-tree + commit-tree** | Inhoudelijk compleet (tracked + untracked, `.gitignore` gerespecteerd) én HEAD, de echte index, de werkmap en de stash blijven onaangeroerd. |
+| `git stash create` | Does not include untracked files, and an agent creating a new file is the normal case. Also returns nothing on a clean tree. |
+| `git add -A` on the real index | Correct in content, but wrecks the user's staging. Not acceptable. |
+| **`GIT_INDEX_FILE` + write-tree + commit-tree** | Complete in content (tracked + untracked, `.gitignore` respected), and HEAD, the real index, the working folder and the stash stay untouched. |
 
-Het tijdelijke indexbestand staat **buiten** de repo (in de OS-tempmap): in een
-linked worktree is `.git` een bestand en geen map, en we willen nooit racen met een
-git-commando dat de gebruiker zelf draait. De blobs landen wél in de object-database
-van de repo; dat moet ook, en is verder onschuldig.
+The temporary index file lives **outside** the repo (in the OS temp folder): in a
+linked worktree `.git` is a file, not a folder, and we never want to race a git
+command the user runs themselves. The blobs do land in the repo's object database;
+that is necessary and otherwise harmless.
 
-`git`-commando's draaien met `-c core.hooksPath=…` naar een niet-bestaande map en
-met alle geërfde `GIT_*`-variabelen gewist, zodat een hook of een omgeving nooit
-kan meespelen in iets wat de gebruiker niet zelf startte.
+`git` commands run with `-c core.hooksPath=…` pointing to a non-existent folder and
+with all inherited `GIT_*` variables cleared, so a hook or an environment can never
+play a part in something the user did not start.
 
-### Randgevallen
-- **geen git-repo / git niet gevonden** → `checkpoint: null`, de run loopt gewoon,
-  de UI zegt "geen terugdraaipunt".
-- **unborn HEAD** (verse `git init`) → `read-tree` overgeslagen, `commit-tree`
-  zonder `-p`.
-- **submodules** → alleen de gitlink wordt vastgelegd, niet de inhoud.
-  Terugdraaien raakt de binnenkant van een submodule dus niet.
-- **traag/groot** → het checkpoint krijgt een budget van 5 seconden. Daarboven
-  injecteren we alsnog, zonder terugdraaipunt, met een melding. **Een checkpoint
-  mag werk nooit ophouden.**
+### Edge cases
+- **no git repo / git not found**: `checkpoint: null`, the run just goes ahead, the
+  UI says "no restore point".
+- **unborn HEAD** (fresh `git init`): `read-tree` is skipped, `commit-tree` runs
+  without `-p`.
+- **submodules**: only the gitlink is recorded, not the contents. Restoring does not
+  touch the inside of a submodule.
+- **slow / large**: the checkpoint gets a 5 second budget. Above that we inject
+  anyway, without a restore point, with a notice. **A checkpoint must never hold up
+  work.**
 
-### Terugdraaien
-Het gevaarlijke deel, want bestanden die ná het checkpoint zijn ontstaan
-verdwijnen. Daarom:
+### Restoring
+The dangerous part, because files created after the checkpoint disappear. So:
 
-1. `git_restore` maakt **eerst zijn eigen checkpoint** (`safetySha`) — de undo van
-   de undo.
-2. Het plan komt uit een tree-tree-diff tussen het checkpoint en een verse
-   snapshot, niet uit `git diff` tegen de werkmap: alleen zo zitten bestanden die
-   nú untracked zijn er ook in. `A` = weg bij terugdraaien, `M`/`D` = terugzetten.
-3. De UI toont dat plan eerst (`git_restore_plan`) met de exacte lijst van wat
-   verdwijnt, achter `useConfirm()`.
-4. Terugzetten gebeurt met `git checkout <sha> -- <paden>` en óók een
-   wegwerp-index, zodat de echte index en HEAD onaangeroerd blijven.
+1. `git_restore` **first makes its own checkpoint** (`safetySha`): the undo of the
+   undo.
+2. The plan comes from a tree-to-tree diff between the checkpoint and a fresh
+   snapshot, not from `git diff` against the working folder: only that way are
+   files that are untracked now included. `A` = removed on restore, `M`/`D` =
+   restored.
+3. The UI shows that plan first (`git_restore_plan`) with the exact list of what
+   disappears, behind `useConfirm()`.
+4. Restoring uses `git checkout <sha> -- <paths>` with a throwaway index as well, so
+   the real index and HEAD stay untouched.
 
-## 4. Controles (verificatie)
+## 4. Checks (verification)
 
-`onPtyExit` geeft **geen exit code** — de payload van `pty:<id>:exit` is leeg.
-Verificatie kan dus niet via een PTY, en hoort daar ook niet: een build moet de
-zichtbare terminal van de gebruiker niet volschrijven. Daarom het nieuwe
-`run_check`-commando (`src-tauri/src/runs.rs`): een gewone
-`std::process::Command`, `cwd` door dezelfde `FsRoots`-allowlist als de
-bestandsverkenner, output gecapt op 64KB per stream (staart bewaard), gekild bij
-timeout via een `try_wait`-lus.
+`onPtyExit` gives **no exit code**: the payload of `pty:<id>:exit` is empty.
+Verification can therefore not go through a PTY, and should not: a build should not
+fill up the user's visible terminal. Hence the new `run_check` command
+(`src-tauri/src/runs.rs`): a plain `std::process::Command`, `cwd` through the same
+`FsRoots` allowlist as the file explorer, output capped at 64KB per stream (tail
+kept), killed on timeout through a `try_wait` loop.
 
-Controles worden **per workspace** ingesteld (rechtsklik-achtige tandwielknop in
-de sidebar) en worden **per cwd geserialiseerd**: twee panes in hetzelfde project
-die tegelijk `pnpm build` starten schrijven in dezelfde output-map en verzieken
-elkaars resultaat.
+Checks are set **per workspace** (gear button in the sidebar) and are **serialised
+per cwd**: two panes in the same project starting `pnpm build` at the same time
+write to the same output folder and ruin each other's result.
 
-**Controles synchroniseren bewust níet** via Supabase, terwijl de briefing dat wél
-doet. Een check is een shell-commando dat op jouw machine uitgevoerd wordt; kwam
-het van de server, dan kon een teamlid — of een overgenomen account — code op jouw
-machine laten draaien zodra het controleren op "automatisch" staat. Dat risico is
-niet waard wat het oplevert: `pnpm build` typ je in tien seconden zelf.
+**Checks deliberately do not sync** through Supabase, while the briefing does. A
+check is a shell command that runs on your machine; if it came from the server, a
+teammate (or a taken-over account) could make code run on your machine as soon as
+checking is set to "automatic". That risk is not worth what it gives: you type
+`pnpm build` yourself in ten seconds.
 
 ## 5. Flows
 
-Een bundel is één samengestelde mega-prompt; een flow is een echte pipeline.
-`bundle-feature` en `bundle-incident` waren in werkelijkheid al volgordes, met een
-`runNote` in één prompt gepropt — dat is de agent *vrágen* zich aan een volgorde te
-houden in plaats van het te garanderen.
+A bundle is one assembled mega-prompt; a flow is a real pipeline.
+`bundle-feature` and `bundle-incident` were really sequences already, squeezed into
+one prompt with a `runNote`: that is *asking* the agent to stick to an order instead
+of guaranteeing it.
 
-Stap-soorten: `skill` · `prompt` · `bundle` · `check` · `gate`. Doorgaan gebeurt
-op het afronden van de vorige Run (`subscribeRunFinished`), niet op een timer.
-Een `gate` wacht **altijd** op de gebruiker. `cancelFlow` laat panes en processen
-bewust staan: jouw werk verdwijnt niet omdat de pipeline stopt.
+Step kinds: `skill` · `prompt` · `bundle` · `check` · `gate`. Moving on happens when
+the previous Run finishes (`subscribeRunFinished`), not on a timer. A `gate`
+**always** waits for the user. `cancelFlow` deliberately leaves panes and processes
+running: your work does not disappear because the pipeline stops.
 
-### De twee echte beslissingen
+### The two real decisions
 
-**Auto-submit.** `injectSkill` plakt bewust zonder Enter ("de gebruiker beoordeelt
-en verstuurt") en `sanitizeInjectedBody` strípt `\r` uit de body, omdat een
-MCP-taakbody potentieel aanvaller-gestuurd is. Een stap-runner die stap 2
-injecteert zou dus eeuwig blijven hangen: de pane wordt idle zonder dat de agent
-iets deed. Oplossing:
+**Auto-submit.** `injectSkill` deliberately pastes without Enter ("the user reviews
+and sends") and `sanitizeInjectedBody` strips `\r` from the body, because an MCP
+task body is potentially attacker-controlled. A step runner injecting step 2 would
+therefore hang forever: the pane goes idle without the agent doing anything.
+Solution:
 
-1. **`sanitizeInjectedBody` verandert niet.** Een body kan nooit zelf versturen.
-2. `submitPane()` schrijft `\r` als **aparte** write ná de paste. De enige Enter
-   die de PTY ooit ziet, is er één die de app zélf besloot te sturen.
-3. Pref `autoSubmit`: `never` · **`flows`** (standaard) · `always`.
-4. Een prompt met `fromMcp: true` wordt **nooit** automatisch verstuurd, wat de
-   pref ook zegt.
+1. **`sanitizeInjectedBody` does not change.** A body can never send itself.
+2. `submitPane()` writes `\r` as a **separate** write after the paste. The only
+   Enter the PTY ever sees is one the app decided to send itself.
+3. Pref `autoSubmit`: `never` · **`flows`** (default) · `always`.
+4. A prompt with `fromMcp: true` is **never** sent automatically, whatever the pref
+   says.
 
-**Klik-om-te-spawnen** (het open punt uit `BUNDLES.md` §8) werkte niet omdat een
-net toegevoegde pane nog geen PTY heeft: `addPane` zet hem alleen in de store, en
-`ensureTerminal` start pas als `TerminalPane` mount. `waitForPaneReady` in
-`terminals.ts` overbrugt dat in drie fasen — wachten tot de handle bestaat, de
-spawn-promise afwachten, en dan wachten tot er output was en de pane 800ms stil is.
-Daarmee werken ook flow-stappen met `target: "new"` en de bundel-als-stappen-knop.
+**Click to spawn** (the open point from `BUNDLES.md` §8) did not work because a
+freshly added pane has no PTY yet: `addPane` only puts it in the store, and
+`ensureTerminal` starts when `TerminalPane` mounts. `waitForPaneReady` in
+`terminals.ts` bridges that in three phases: wait until the handle exists, await
+the spawn promise, and then wait until there was output and the pane has been quiet
+for 800ms. That also makes flow steps with `target: "new"` and the
+bundle-as-steps button work.
 
 ## 6. Briefing
 
-`Workspace.briefing` + `briefingEnabled`, in het Engels (de agent leest het),
-gecapt op 4000 tekens, met pref `briefingMode`: `off` · **`first-per-pane`**
-(standaard — Claude houdt hem in sessiecontext, dus herhalen kost alleen tokens) ·
+`Workspace.briefing` + `briefingEnabled`, in English (the agent reads it), capped
+at 4000 characters, with pref `briefingMode`: `off` · **`first-per-pane`**
+(default: Claude keeps it in session context, so repeating it only costs tokens) ·
 `always`.
 
-CLAUDE.md-koppeling is **twee handmatige knoppen**, geen live sync: automatisch
-tweewegs synchroniseren van een bestand dat de agent zelf ook aanpast is een
-lus-generator. Exporteren schrijft alleen tussen
-`<!-- vibemind:begin -->` / `<!-- vibemind:end -->` en laat de rest van het bestand
-staan.
+The CLAUDE.md link is **two manual buttons**, not a live sync: automatically
+two-way syncing a file the agent also edits is a loop generator. Exporting only
+writes between `<!-- vibemind:begin -->` / `<!-- vibemind:end -->` and leaves the
+rest of the file alone.
 
-## 7. Wat synct en wat niet
+## 7. What syncs and what does not
 
-| Data | Waar | Waarom |
+| Data | Where | Why |
 |---|---|---|
-| Runs, flow-runs, checkpoints, verify-uitslagen | lokaal (`runs.json` + `runs/`) | verwijzen naar pane-id's, git-refs en lokale paden; output-snapshots kunnen fragmenten van terminaluitvoer bevatten |
-| Eigen flows | lokaal (`flows.json`) | machine-onafhankelijk, dus ze *zouden* kunnen syncen — uitgesteld om deze levering op één `ALTER` te houden |
-| Briefing | **Supabase `workspaces.briefing`** | een projecteigenschap die op elke machine waar is, net zoals `name` en `color` |
-| Controles | lokaal | zie §4 |
-| Prefs | localStorage | apparaatinstellingen, zoals `limitMode` |
+| Runs, flow runs, checkpoints, verify results | local (`runs.json` + `runs/`) | they point to pane ids, git refs and local paths; output snapshots can contain fragments of terminal output |
+| Custom flows | local (`flows.json`) | machine-independent, so they *could* sync; postponed to keep this release on one `ALTER` |
+| Briefing | **Supabase `workspaces.briefing`** | a project property that is true on every machine, like `name` and `color` |
+| Checks | local | see §4 |
+| Prefs | localStorage | device settings, like `limitMode` |
 
-Migratie `0014_briefing_and_skill_tags.sql`. Geen nieuwe RLS-policies nodig: het
-zijn kolommen op tabellen waarvan de policies al op
-`is_team_member(...) and has_app_access()` staan (0012/0013; sinds 0015 volstaat ingelogd zijn).
+Migration `0014_briefing_and_skill_tags.sql`. No new RLS policies needed: these are
+columns on tables whose policies already check
+`is_team_member(...) and has_app_access()` (0012/0013; since 0015 being signed in is
+enough).
 
-In `sync.ts` zijn er vier plekken, waarvan er één makkelijk te missen is:
-`ServerWorkspace`, `serverToLocalWorkspace`, `localToServerWorkspace` én
-**`wsFieldsChanged`** — die vergeleek alleen `name` en `color`, dus zonder die
-regel zou een gewijzigde briefing nooit gepusht worden.
+In `sync.ts` there are four places, one of which is easy to miss:
+`ServerWorkspace`, `serverToLocalWorkspace`, `localToServerWorkspace` and
+**`wsFieldsChanged`**, which only compared `name` and `color`, so without that line
+a changed briefing would never be pushed.
 
-**Meegenomen bug:** `Skill.tags` overleefde de schijf-round-trip niet —
-`serialize_skill`/`parse_skill_file` in `lib.rs` kenden `tags` niet en de
-`skills`-tabel had er geen kolom voor. Eigen skills verloren dus hun tags. Nu
-rond, met client-side filtering op het vocabulaire uit `src/types.ts`.
+**Bug fixed along the way:** `Skill.tags` did not survive the disk round trip:
+`serialize_skill`/`parse_skill_file` in `lib.rs` did not know `tags` and the
+`skills` table had no column for it. Custom skills lost their tags. Now complete,
+with client-side filtering on the vocabulary from `src/types.ts`.
 
-## 8. De poorten
+## 8. The gates
 
-Alles wat de app zélf zou kunnen doen, staat standaard op voorstellen-en-wachten —
-hetzelfde `off | ask | auto`-patroon als `limitMode`, in dezelfde
-banner-vorm als de `LimitController`.
+Everything the app could do by itself defaults to suggest-and-wait: the same
+`off | ask | auto` pattern as `limitMode`, in the same banner form as the
+`LimitController`.
 
-| Pref | Default | Betekent |
+| Pref | Default | Meaning |
 |---|---|---|
-| `checkpointsEnabled` | `true` | git-snapshot vóór elke injectie (raakt de werkmap niet) |
-| `verifyMode` | `ask` | na een run: "controles draaien?" |
-| `flowAdvanceMode` | `ask` | volgende flow-stap voorstellen |
-| `autoSubmit` | `flows` | zie §5 |
-| `briefingMode` | `first-per-pane` | zie §6 |
+| `checkpointsEnabled` | `true` | git snapshot before every injection (does not touch the working folder) |
+| `verifyMode` | `ask` | after a run: "run checks?" |
+| `flowAdvanceMode` | `ask` | suggest the next flow step |
+| `autoSubmit` | `flows` | see §5 |
+| `briefingMode` | `first-per-pane` | see §6 |
 | `checkpointRetentionDays` | `14` | `git_prune_checkpoints`, per project |
 
-Twee dingen hebben bewust géén poort, omdat ze niets veranderen: het vastleggen
-van runs, en het maken van checkpoints. Alles wat schrijft of verstuurt — verify,
-doorgaan, terugdraaien — vraagt.
+Two things deliberately have no gate, because they change nothing: recording runs
+and making checkpoints. Everything that writes or sends (verify, moving on,
+restoring) asks.
 
 ## 9. MCP
 
-Drie nieuwe **alleen-lezen** tools op de sidecar: `list_runs`, `read_run_output`
-en `list_flows`. Daarmee kan de agent in pane 1 opvragen wat de run in pane 2
-opleverde, inclusief of de build daarna nog groen was.
+Three new **read-only** tools on the sidecar: `list_runs`, `read_run_output` and
+`list_flows`. With those the agent in pane 1 can ask what the run in pane 2
+produced, including whether the build was still green afterwards.
 
-Bewust géén write-tool die een flow start: dat zou een model prompts laten
-versturen in andere sessies.
+Deliberately no write tool that starts a flow: that would let a model send prompts
+into other sessions.
 
-## 10. Verifiëren
+## 10. Verifying
 
-Er is geen test- of lint-script, dus: build + een handmatig scenario.
+There is no test or lint script, so: build plus a manual scenario.
 
 ```bash
 pnpm build                                  # tsc + vite
 cargo check --manifest-path src-tauri/Cargo.toml
-node scripts/gen-skills-doc.mjs --check     # valideert ook flow-stappen
+node scripts/gen-skills-doc.mjs --check     # also validates flow steps
 ```
 
-**De veiligheidsassertie.** Dit moet slagen voordat checkpoints aan mogen. In een
-scratch-repo met gestaged werk, ongestaged werk én een untracked bestand, direct
-na een checkpoint:
+**The safety assertion.** This must pass before checkpoints may be on. In a scratch
+repo with staged work, unstaged work and an untracked file, right after a
+checkpoint:
 
-- `git status --porcelain` is ongewijzigd
-- `git stash list` is leeg
-- `git rev-parse HEAD` is onbewogen
-- `git ls-files -s <bestand>` toont dezelfde gestaged blob
-- `git rev-parse refs/vibemind/checkpoints/<runId>` bestaat
-- `git ls-tree -r --name-only <sha>` bevat het untracked bestand en **niet**
+- `git status --porcelain` is unchanged
+- `git stash list` is empty
+- `git rev-parse HEAD` has not moved
+- `git ls-files -s <file>` shows the same staged blob
+- `git rev-parse refs/vibemind/checkpoints/<runId>` exists
+- `git ls-tree -r --name-only <sha>` contains the untracked file and **not**
   `node_modules`
 
-**Handmatig, in een verse scratch-repo als workspace**
-1. Skill op een pane slepen → run verschijnt in de Runs-tab met een checkpoint.
-2. Bestanden laten wijzigen → diff-stat en de Wijzigingen-tab kloppen met
-   `git diff --stat`.
-3. Een controle bewust laten falen → rode chip, `verify.code !== 0`, de fout in
-   de staart.
-4. Terugdraaien → bestanden terug, ná-het-checkpoint aangemaakte bestanden staan
-   in de confirm-lijst, `safetySha` bestaat.
-5. Flow met een poort → stap 1 draait en wordt verstuurd, stap 2 wacht, "Ga door"
-   werkt, en de stap springt niet meteen door.
-6. Workspace zonder git → run werkt, geen checkpoint, duidelijke melding.
-7. Accountwissel → runs en run-bestanden zijn weg, briefing komt terug uit Supabase.
-8. Windows: `pnpm`-shims zijn `.cmd`, dus `run_check` wrapt in PowerShell.
+**Manually, with a fresh scratch repo as workspace**
+1. Drag a skill onto a pane: the run appears in the Runs tab with a checkpoint.
+2. Let it change files: the diff stat and the Changes tab match `git diff --stat`.
+3. Make a check fail on purpose: red chip, `verify.code !== 0`, the error in the
+   tail.
+4. Restore: files are back, files created after the checkpoint are in the confirm
+   list, `safetySha` exists.
+5. Flow with a gate: step 1 runs and is sent, step 2 waits, "Continue" works, and
+   the step does not skip ahead immediately.
+6. Workspace without git: the run works, no checkpoint, clear notice.
+7. Account switch: runs and run files are gone, the briefing comes back from
+   Supabase.
+8. Windows: `pnpm` shims are `.cmd`, so `run_check` wraps in PowerShell.
 
-**Demo-modus** (`?demo=1`, DEV-only) heeft stubs voor `git_*` en `run_check`, en
-behandelt een losse `\r` als submit — daarmee is het doorlopen van een flow in de
-browser te filmen. De git-logica valt er **niet** mee te valideren; daarvoor is een
-echte scratch-repo nodig.
+**Demo mode** (`?demo=1`, DEV only) has stubs for `git_*` and `run_check`, and
+treats a lone `\r` as submit, so walking through a flow can be recorded in the
+browser. The git logic cannot be validated with it; that needs a real scratch repo.
 
-## 11. Wat er bewust niet in zit
+## 11. What is deliberately not in it
 
-- **Parallelle flow-modus** (één pane per lens): `waitForPaneReady` maakt het nu
-  mogelijk, maar N agents die tegelijk in dezelfde werkmap schrijven conflicteren.
-  De echte oplossing is een git-worktree per pane; dat is een eigen project.
-- **Flows syncen** over machines: eerst lokaal bewijzen dat het model klopt.
-- **Eigen bundels persisteren** (`BUNDLES_VERSION` staat op 2 maar wordt door geen
-  migratie gebruikt): flows dekken de behoefte.
-- **Hunk-niveau diff-staging**: v1 is per bestand.
+- **Parallel flow mode** (one pane per lens): `waitForPaneReady` makes it possible
+  now, but N agents writing in the same working folder at once conflict. The real
+  solution is a git worktree per pane; that is a project of its own.
+- **Syncing flows** across machines: first prove locally that the model is right.
+- **Persisting custom bundles**: flows cover the need.
+- **Hunk-level diff staging**: v1 is per file.

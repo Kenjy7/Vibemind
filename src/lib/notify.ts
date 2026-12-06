@@ -79,8 +79,8 @@ export async function notifyPaneApproval(
     sendNotification({
       title: `Vibemind — ${workspaceName}`,
       body: question
-        ? `${paneTitle} wacht op je goedkeuring: ${question}`
-        : `${paneTitle} wacht op je goedkeuring`,
+        ? `${paneTitle} is waiting for your approval: ${question}`
+        : `${paneTitle} is waiting for your approval`,
     });
   } catch (err) {
     console.error("sendNotification failed", err);
@@ -101,10 +101,10 @@ export async function notifyLimitReached(
   if (!ok) return;
   try {
     sendNotification({
-      title: "Vibemind — gebruikslimiet",
+      title: "Vibemind: usage limit",
       body: paneTitle
-        ? `Limiet bereikt voor ${providerLabel} in “${paneTitle}”`
-        : `Limiet bereikt voor ${providerLabel}`,
+        ? `Limit reached for ${providerLabel} in “${paneTitle}”`
+        : `Limit reached for ${providerLabel}`,
     });
   } catch (err) {
     console.error("sendNotification failed", err);
@@ -121,8 +121,8 @@ export async function notifyAccountSwitched(
   if (!ok) return;
   try {
     sendNotification({
-      title: "Vibemind — gebruikslimiet",
-      body: `Gewisseld naar account “${accountLabel}” (${providerLabel})`,
+      title: "Vibemind: usage limit",
+      body: `Switched to account “${accountLabel}” (${providerLabel})`,
     });
   } catch (err) {
     console.error("sendNotification failed", err);

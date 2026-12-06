@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke, isTauri } from "../lib/tauri";
 import { track } from "../lib/analytics";
 
-// Koppeling van de meegeleverde Vibemind MCP-server aan Claude Code. De echte
+// Koppeling van de meegeleverde Vibemind MCP server aan Claude Code. De echte
 // logica (claude CLI vinden, registreren met de juiste CLAUDE_CONFIG_DIR)
 // leeft in Rust (src-tauri/src/mcp.rs); dit is alleen de status-UI.
 
@@ -91,11 +91,9 @@ export function McpSection() {
 
   const intro = (
     <>
-      <h3 className="settings__section-title">MCP-servers</h3>
+      <h3 className="settings__section-title">MCP servers</h3>
       <p className="settings__section-sub">
-        Vibemind levert een MCP-server mee waarmee Claude Code je taken,
-        workspaces en panes kan lezen, taken kan aanmaken en aan panes kan
-        toewijzen. Koppel hem één keer; daarna werkt het in elke Claude-pane.
+        Vibemind ships an MCP server that lets Claude Code read your tasks, workspaces and panes, create tasks and assign them to panes. Connect it once and it works in every Claude pane.
       </p>
     </>
   );
@@ -105,7 +103,7 @@ export function McpSection() {
       <>
         {intro}
         <div className="settings__notice">
-          MCP-koppeling is alleen beschikbaar in de desktop-app.
+          MCP connection is only available in the desktop app.
         </div>
       </>
     );
@@ -115,7 +113,7 @@ export function McpSection() {
     return (
       <>
         {intro}
-        <p className="settings__key-hint">Status controleren…</p>
+        <p className="settings__key-hint">Checking status…</p>
         {error && <div className="modal__error">{error}</div>}
       </>
     );
@@ -123,17 +121,17 @@ export function McpSection() {
 
   const badge = !status.claudeFound ? (
     <span className="settings__badge settings__badge--danger">
-      CLI niet gevonden
+      CLI not found
     </span>
   ) : status.registered && status.stale ? (
     <span className="settings__badge settings__badge--danger">
-      Pad verouderd
+      Path outdated
     </span>
   ) : status.registered ? (
-    <span className="settings__badge">Gekoppeld</span>
+    <span className="settings__badge">Connected</span>
   ) : (
     <span className="settings__badge settings__badge--muted">
-      Niet gekoppeld
+      Not connected
     </span>
   );
 
@@ -143,19 +141,19 @@ export function McpSection() {
 
       <div className="settings__key">
         <div className="settings__key-head">
-          Vibemind MCP-server
+          Vibemind MCP server
           <span style={{ marginLeft: "auto" }}>{badge}</span>
         </div>
         <div className="settings__kv">
           <span className="settings__kv-key">Binary</span>
           <span className="settings__kv-value settings__mono">
             {status.binaryPath}
-            {!status.binaryExists && " (ontbreekt)"}
+            {!status.binaryExists && " (missing)"}
           </span>
         </div>
         {status.registered && (
           <div className="settings__kv">
-            <span className="settings__kv-key">Geregistreerd als</span>
+            <span className="settings__kv-key">Registered as</span>
             <span className="settings__kv-value">vibemind · user-scope</span>
           </div>
         )}
@@ -167,7 +165,7 @@ export function McpSection() {
               disabled={busy || !status.binaryExists}
               onClick={() => void run("mcp_register")}
             >
-              {busy ? "Koppelen…" : "Koppel aan Claude Code"}
+              {busy ? "Connecting…" : "Connect to Claude Code"}
             </button>
           )}
           {status.claudeFound && status.registered && status.stale && (
@@ -177,7 +175,7 @@ export function McpSection() {
               disabled={busy || !status.binaryExists}
               onClick={() => void run("mcp_register")}
             >
-              {busy ? "Koppelen…" : "Opnieuw koppelen"}
+              {busy ? "Connecting…" : "Reconnect"}
             </button>
           )}
           {status.claudeFound && status.registered && (
@@ -187,23 +185,21 @@ export function McpSection() {
               disabled={busy}
               onClick={() => void run("mcp_unregister")}
             >
-              {busy ? "Bezig…" : "Ontkoppel"}
+              {busy ? "Working…" : "Disconnect"}
             </button>
           )}
         </div>
         {!status.binaryExists && (
           <p className="settings__key-hint">
-            De server-binary ontbreekt. Start de app via{" "}
-            <code>pnpm tauri dev</code> of installeer een release-build — die
-            bundelt vibemind-mcp automatisch.
+            The server binary is missing. Start the app with{" "}
+            <code>pnpm tauri dev</code> or install a release build, which bundles vibemind-mcp automatically.
           </p>
         )}
       </div>
 
       {!status.claudeFound && (
         <div className="settings__notice">
-          De Claude Code CLI (<code>claude</code>) is niet gevonden. Installeer
-          Claude Code, of koppel handmatig met dit commando in een terminal:
+          The Claude Code CLI (<code>claude</code>) was not found. Install Claude Code, or connect manually with this command in a terminal:
         </div>
       )}
       {!status.claudeFound && (
@@ -214,7 +210,7 @@ export function McpSection() {
             className="btn btn--ghost btn--small"
             onClick={() => void copyManual()}
           >
-            {copied ? "Gekopieerd ✓" : "Kopieer"}
+            {copied ? "Copied ✓" : "Copy"}
           </button>
         </div>
       )}
@@ -222,7 +218,7 @@ export function McpSection() {
       {error && <div className="modal__error">{error}</div>}
 
       <div className="settings__group-label">
-        Alle geregistreerde MCP-servers
+        All registered MCP servers
       </div>
       {servers === null ? (
         <button
@@ -231,10 +227,10 @@ export function McpSection() {
           disabled={serversBusy || !status.claudeFound}
           onClick={() => void loadServers()}
         >
-          {serversBusy ? "Servers controleren…" : "Tonen"}
+          {serversBusy ? "Checking servers…" : "Show"}
         </button>
       ) : servers.length === 0 ? (
-        <p className="settings__key-hint">Geen MCP-servers geregistreerd.</p>
+        <p className="settings__key-hint">No MCP servers registered.</p>
       ) : (
         servers.map((s) => (
           <div className="settings__kv" key={s.name}>

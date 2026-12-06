@@ -8,9 +8,9 @@ import { Switch } from "./Switch";
 // mentaal model is.
 
 const GATE_OPTIONS: { value: GateMode; label: string }[] = [
-  { value: "off", label: "Nooit" },
-  { value: "ask", label: "Vraag het me" },
-  { value: "auto", label: "Doe het zelf" },
+  { value: "off", label: "Never" },
+  { value: "ask", label: "Ask me" },
+  { value: "auto", label: "Do it myself" },
 ];
 
 export function RunSettings() {
@@ -21,14 +21,13 @@ export function RunSettings() {
 
   return (
     <>
-      <h3 className="settings__section-title">Veiligheidsnet</h3>
+      <h3 className="settings__section-title">Safety net</h3>
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Terugdraaipunt vóór elke prompt
+          Restore point before every prompt
           <span className="settings__key-hint">
-            Legt de werkmap vast in git zonder je index, HEAD of stash aan te
-            raken. Zonder dit is een run niet omkeerbaar.
+            Records the working folder in git without touching your index, HEAD or stash. Without this a run cannot be undone.
           </span>
         </span>
         <Switch
@@ -39,10 +38,9 @@ export function RunSettings() {
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Checkpoints bewaren
+          Keep checkpoints
           <span className="settings__key-hint">
-            Oudere refs kunnen per project opgeruimd worden in de
-            projectinstellingen.
+            Older refs can be cleaned up per project in the project settings.
           </span>
         </span>
         <select
@@ -54,19 +52,19 @@ export function RunSettings() {
         >
           {[7, 14, 30, 90].map((d) => (
             <option key={d} value={d}>
-              {d} dagen
+              {d} days
             </option>
           ))}
         </select>
       </div>
 
-      <h3 className="settings__section-title">Na een run</h3>
+      <h3 className="settings__section-title">After a run</h3>
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Controles draaien
+          Run checks
           <span className="settings__key-hint">
-            Welke commando's dat zijn, stel je per project in.
+            Which commands those are is set per project.
           </span>
         </span>
         <GateSelect value={prefs.verifyMode} onChange={prefs.setVerifyMode} />
@@ -74,11 +72,9 @@ export function RunSettings() {
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Automatisch herstellen
+          Auto-fix
           <span className="settings__key-hint">
-            Is een controle rood, dan stuurt de app de fout zelf terug naar de
-            agent en controleert opnieuw. Geldt ook voor controle-stappen in
-            flows. Elke poging kost tokens; daarna beslis jij.
+            If a check is red, the app sends the error back to the agent and checks again. Also applies to check steps in flows. Every attempt costs tokens; after that, you decide.
           </span>
         </span>
         <select
@@ -86,10 +82,10 @@ export function RunSettings() {
           value={prefs.autoFixAttempts}
           onChange={(e) => prefs.setAutoFixAttempts(Number(e.target.value))}
         >
-          <option value={0}>Uit</option>
-          <option value={1}>1 poging</option>
-          <option value={2}>2 pogingen</option>
-          <option value={3}>3 pogingen</option>
+          <option value={0}>Off</option>
+          <option value={1}>1 attempt</option>
+          <option value={2}>2 attempts</option>
+          <option value={3}>3 attempts</option>
         </select>
       </div>
 
@@ -97,9 +93,9 @@ export function RunSettings() {
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Volgende stap
+          Next step
           <span className="settings__key-hint">
-            Een poort in een flow wacht altijd op jou, wat hier ook staat.
+            A gate in a flow always waits for you, whatever this says.
           </span>
         </span>
         <GateSelect
@@ -110,12 +106,9 @@ export function RunSettings() {
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Zelf Enter sturen
+          Send Enter automatically
           <span className="settings__key-hint">
-            Slepen plakt de prompt en laat jou versturen. Een flow kan alleen
-            doorlopen als er verstuurd wordt — daarom mag dat binnen flows.
-            “Altijd” betekent dat elke geïnjecteerde prompt direct afgaat; een
-            prompt die via MCP binnenkomt wordt nooit automatisch verstuurd.
+            Dragging pastes the prompt and lets you send it. A flow can only move on if something is sent, which is why it is allowed inside flows. “Always” means every injected prompt goes out right away; a prompt that comes in through MCP is never sent automatically.
           </span>
         </span>
         <select
@@ -125,9 +118,9 @@ export function RunSettings() {
             prefs.setAutoSubmit(e.target.value as typeof prefs.autoSubmit)
           }
         >
-          <option value="never">Nooit</option>
-          <option value="flows">Alleen in flows</option>
-          <option value="always">Altijd</option>
+          <option value="never">Never</option>
+          <option value="flows">Only in flows</option>
+          <option value="always">Always</option>
         </select>
       </div>
 
@@ -135,10 +128,9 @@ export function RunSettings() {
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Projectbriefing meesturen
+          Send project briefing
           <span className="settings__key-hint">
-            De tekst zelf staat per project. Claude houdt hem in sessiecontext,
-            dus één keer per pane is meestal genoeg.
+            The text itself is set per project. Claude keeps it in session context, so once per pane is usually enough.
           </span>
         </span>
         <select
@@ -148,43 +140,42 @@ export function RunSettings() {
             prefs.setBriefingMode(e.target.value as typeof prefs.briefingMode)
           }
         >
-          <option value="off">Nooit</option>
-          <option value="first-per-pane">Eerste prompt per pane</option>
-          <option value="always">Bij elke prompt</option>
+          <option value="off">Never</option>
+          <option value="first-per-pane">First prompt per pane</option>
+          <option value="always">With every prompt</option>
         </select>
       </div>
 
-      <h3 className="settings__section-title">Historie</h3>
+      <h3 className="settings__section-title">History</h3>
 
       <div className="settings__kv">
         <span className="settings__kv-key">
-          Bewaarde runs
+          Saved runs
           <span className="settings__key-hint">
-            Maximaal {MAX_RUNS}; ouder wordt automatisch opgeruimd, met uitvoer
-            en al. Runs blijven op dit apparaat.
+            At most {MAX_RUNS}; older ones are cleaned up automatically, output included. Runs stay on this device.
           </span>
         </span>
         <span className="settings__badge">{runCount}</span>
       </div>
 
       <div className="settings__kv">
-        <span className="settings__kv-key">Alle runs wissen</span>
+        <span className="settings__kv-key">Clear all runs</span>
         <button
           type="button"
           className="btn btn--danger btn--small"
           disabled={runCount === 0}
           onClick={async () => {
             const ok = await confirm({
-              title: "Runs wissen",
+              title: "Clear runs",
               message:
-                "Het hele journaal en alle bewaarde uitvoer verdwijnen. De checkpoints in je git-repo's blijven staan — die ruim je per project op.",
-              confirmLabel: "Wissen",
+                "The whole journal and all saved output disappear. The checkpoints in your git repos stay; clean those up per project.",
+              confirmLabel: "Clear",
               destructive: true,
             });
             if (ok) await clearAll();
           }}
         >
-          Wissen
+          Clear
         </button>
       </div>
     </>

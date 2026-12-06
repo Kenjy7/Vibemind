@@ -79,20 +79,20 @@ export interface StartRunResult {
 export async function startRun(o: StartRunOptions): Promise<StartRunResult> {
   const state = useStore.getState();
   const pane = state.panes.find((p) => p.id === o.paneId);
-  if (!pane) return { run: null, error: "Deze pane bestaat niet meer." };
+  if (!pane) return { run: null, error: "This pane no longer exists." };
   const ws = state.workspaces.find((w) => w.id === pane.workspaceId);
-  if (!ws) return { run: null, error: "Deze pane hoort bij geen workspace." };
+  if (!ws) return { run: null, error: "This pane does not belong to any workspace." };
 
   if (o.waitReady === true) {
     const ready = await waitForPaneReady(o.paneId);
     if (ready === "no-pane") {
       return {
         run: null,
-        error: "Open eerst de workspace van deze pane, dan is de sessie er.",
+        error: "Open the workspace of this pane first, then the session is there.",
       };
     }
     if (ready === "exited") {
-      return { run: null, error: "Deze sessie is gestopt. Start hem opnieuw." };
+      return { run: null, error: "This session has stopped. Start it again." };
     }
     // Een timeout is geen blokkade: een agent die lang bezig is, mag alsnog een
     // prompt in de wachtrij krijgen.
@@ -102,7 +102,7 @@ export async function startRun(o: StartRunOptions): Promise<StartRunResult> {
     // deze check zou de prompt in het niets verdwijnen.
     return {
       run: null,
-      error: "Open eerst de workspace van deze pane, dan is de sessie er.",
+      error: "Open the workspace of this pane first, then the session is there.",
     };
   }
 
@@ -125,16 +125,16 @@ export async function startRun(o: StartRunOptions): Promise<StartRunResult> {
     headAtStart = result.head;
     checkpointNote = result.note;
   } else if (!prefs.checkpointsEnabled) {
-    checkpointNote = "checkpoints staan uit";
+    checkpointNote = "checkpoints are off";
   } else {
-    checkpointNote = "workspace heeft geen projectmap";
+    checkpointNote = "workspace has no project folder";
   }
 
   const preamble = buildBriefingPreamble(ws, o.paneId);
   const prompt = preamble ? `${preamble}\n${o.body}` : o.body;
 
   if (!injectSkill(o.paneId, prompt)) {
-    return { run: null, error: "Kon niet in deze sessie schrijven." };
+    return { run: null, error: "Could not write to this session." };
   }
   if (preamble) markBriefingSent(o.paneId);
 
@@ -211,24 +211,24 @@ async function makeCheckpoint(
   label: string
 ): Promise<CheckpointOutcome> {
   if (!(await gitAvailable())) {
-    return { sha: null, head: null, note: "git niet gevonden" };
+    return { sha: null, head: null, note: "git not found" };
   }
   try {
     const info = await withTimeout(repoInfo(ws.cwd), CHECKPOINT_BUDGET_MS);
     if (!info || !info.isRepo) {
-      return { sha: null, head: null, note: "geen git-repo — geen terugknop" };
+      return { sha: null, head: null, note: "no git repo, no undo" };
     }
     const cp = await withTimeout(
       gitCheckpoint(ws.cwd, runId, label),
       CHECKPOINT_BUDGET_MS
     );
     if (!cp) {
-      return { sha: null, head: info.head, note: "checkpoint duurde te lang" };
+      return { sha: null, head: info.head, note: "checkpoint took too long" };
     }
     return { sha: cp.sha, head: cp.head ?? info.head, note: null };
   } catch (err) {
-    console.error("checkpoint mislukt", err);
-    return { sha: null, head: null, note: `checkpoint mislukt: ${short(err)}` };
+    console.error("checkpoint failed", err);
+    return { sha: null, head: null, note: `checkpoint failed: ${short(err)}` };
   }
 }
 
@@ -282,10 +282,10 @@ export async function rerunRun(
 ): Promise<StartRunResult> {
   const runs = useRunsStore.getState();
   const run = runs.runs.find((r) => r.id === runId);
-  if (!run) return { run: null, error: "Deze run bestaat niet meer." };
+  if (!run) return { run: null, error: "This run no longer exists." };
   const body = await runs.loadText(runId, "prompt");
   if (!body) {
-    return { run: null, error: "De prompt van deze run is niet meer bewaard." };
+    return { run: null, error: "The prompt of this run is no longer stored." };
   }
   return startRun({
     paneId: targetPaneId ?? run.paneId,
@@ -354,10 +354,10 @@ export async function sendFailureToAgent(
   flow?: { flowRunId: string; stepIndex: number }
 ): Promise<StartRunResult> {
   const run = useRunsStore.getState().runs.find((r) => r.id === runId);
-  if (!run) return { run: null, error: "Deze run bestaat niet meer." };
+  if (!run) return { run: null, error: "This run no longer exists." };
   const failed = run.verify.filter((v) => !v.ok);
   if (failed.length === 0) {
-    return { run: null, error: "Deze run heeft geen rode controles." };
+    return { run: null, error: "This run has no red checks." };
   }
   const attempt = (run.fixAttempt ?? 0) + 1;
   // Altijd naar de oorspronkelijke run verwijzen, zodat de keten één label houdt.
@@ -417,7 +417,7 @@ export function startAutoFix(): () => void {
     if (autoFixed.has(run.id)) return;
     autoFixed.add(run.id);
     void sendFailureToAgent(run.id).then(({ error }) => {
-      if (error) console.warn("automatisch herstellen mislukt:", error);
+      if (error) console.warn("auto-fix failed:", error);
     });
   });
 }
@@ -437,13 +437,13 @@ export function registerMcpTaskInjector() {
       paneId,
       source: "task",
       sourceId: taskId,
-      label: title || "Taak",
+      label: title || "Task",
       body,
       fromMcp: true,
       // De pane bestaat al en de agent kan midden in iets zitten; niet wachten.
       waitReady: false,
     }).then(({ error }) => {
-      if (error) console.warn("MCP-taak injecteren mislukt:", error);
+      if (error) console.warn("injecting MCP task failed:", error);
     });
   });
 }

@@ -435,7 +435,7 @@ export default function App() {
           paneId,
           source: "task",
           sourceId: task.id,
-          label: task.title || "Taak",
+          label: task.title || "Task",
           body: task.body,
         });
         return;

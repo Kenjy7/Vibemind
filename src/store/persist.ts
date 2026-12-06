@@ -97,7 +97,7 @@ export async function purgeLocalUserData(): Promise<void> {
   try {
     await saveTasks([]);
   } catch (err) {
-    console.error("purge: tasks wissen mislukt", err);
+    console.error("purge: clearing tasks failed", err);
   }
   try {
     const disk = await listSkills();
@@ -107,25 +107,25 @@ export async function purgeLocalUserData(): Promise<void> {
         .map((s) => deleteSkill(s.id).catch(() => undefined))
     );
   } catch (err) {
-    console.error("purge: skills wissen mislukt", err);
+    console.error("purge: clearing skills failed", err);
   }
   try {
     await clearAllPaneBuffers();
   } catch (err) {
-    console.error("purge: pane-buffers wissen mislukt", err);
+    console.error("purge: clearing pane buffers failed", err);
   }
   // Runs bevatten output-snapshots van terminals — die horen bij één gebruiker.
   try {
     await purgeRuns();
   } catch (err) {
-    console.error("purge: runs wissen mislukt", err);
+    console.error("purge: clearing runs failed", err);
   }
   // Eigen flows zijn werkdata van de vorige gebruiker; ingebouwde blijven.
   try {
     const disk = await listFlows();
     await saveFlows(disk.filter((f) => f.builtin));
   } catch (err) {
-    console.error("purge: flows wissen mislukt", err);
+    console.error("purge: clearing flows failed", err);
   }
 }
 
@@ -143,7 +143,7 @@ export async function bootstrapFlows(
   try {
     disk = await listFlows();
   } catch (err) {
-    console.error("bootstrapFlows: lezen mislukt", err);
+    console.error("bootstrapFlows: read failed", err);
   }
 
   const versionMismatch = persisted?.flowsVersion !== FLOWS_VERSION;
@@ -158,7 +158,7 @@ export async function bootstrapFlows(
   try {
     await saveFlows(next);
   } catch (err) {
-    console.error("bootstrapFlows: seeden mislukt", err);
+    console.error("bootstrapFlows: seeding failed", err);
   }
   return next;
 }
@@ -192,21 +192,21 @@ const DEFAULT_PRESETS: PanePreset[] = [
     label: "Aider · GPT-4o",
     command: "aider --model gpt-4o",
     color: "#a78bfa",
-    description: "Aider met OpenAI GPT-4o (OPENAI_API_KEY env nodig)",
+    description: "Aider with OpenAI GPT-4o (needs OPENAI_API_KEY env)",
   },
   {
     id: "aider-deepseek",
     label: "Aider · DeepSeek",
     command: "aider --model deepseek/deepseek-chat",
     color: "#f472b6",
-    description: "Aider met DeepSeek (DEEPSEEK_API_KEY env nodig)",
+    description: "Aider with DeepSeek (needs DEEPSEEK_API_KEY env)",
   },
   {
     id: "ollama-llama3",
     label: "Ollama · Llama 3",
     command: "ollama run llama3",
     color: "#22d3ee",
-    description: "Lokale Ollama (geen API key)",
+    description: "Local Ollama (no API key)",
   },
 ];
 

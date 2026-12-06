@@ -9,12 +9,11 @@ export function TerminalSection() {
     <>
       <h3 className="settings__section-title">Terminal</h3>
       <p className="settings__section-sub">
-        Wijzigingen gelden meteen voor alle open terminals en worden bewaard
-        voor volgende sessies.
+        Changes apply right away to all open terminals and are kept for next sessions.
       </p>
 
       <div className="settings__kv">
-        <span className="settings__kv-key">Lettergrootte</span>
+        <span className="settings__kv-key">Font size</span>
         <span className="settings__kv-value settings__kv-control">
           <input
             type="range"
@@ -43,7 +42,7 @@ export function TerminalSection() {
           >
             {SCROLLBACK_OPTIONS.map((n) => (
               <option key={n} value={n}>
-                {n.toLocaleString("nl-BE")} regels
+                {n.toLocaleString("en-GB")} lines
               </option>
             ))}
           </select>
@@ -51,7 +50,7 @@ export function TerminalSection() {
       </div>
 
       <div className="settings__kv">
-        <span className="settings__kv-key">Knipperende cursor</span>
+        <span className="settings__kv-key">Blinking cursor</span>
         <span className="settings__kv-value">
           <Switch
             checked={terminal.cursorBlink}

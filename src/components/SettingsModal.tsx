@@ -39,13 +39,13 @@ interface Props {
 
 const NAV: { id: Section; icon: string; label: string }[] = [
   { id: "account", icon: "👤", label: "Account" },
-  { id: "appearance", icon: "🎨", label: "Weergave" },
+  { id: "appearance", icon: "🎨", label: "Appearance" },
   { id: "terminal", icon: "🖥️", label: "Terminal" },
-  { id: "runs", icon: "🧪", label: "Runs & veiligheidsnet" },
-  { id: "notifications", icon: "🔔", label: "Notificaties" },
-  { id: "shortcuts", icon: "⌨️", label: "Sneltoetsen" },
-  { id: "keys", icon: "🔑", label: "API-keys & accounts" },
-  { id: "mcp", icon: "🔌", label: "MCP-servers" },
+  { id: "runs", icon: "🧪", label: "Runs & safety net" },
+  { id: "notifications", icon: "🔔", label: "Notifications" },
+  { id: "shortcuts", icon: "⌨️", label: "Shortcuts" },
+  { id: "keys", icon: "🔑", label: "API keys & accounts" },
+  { id: "mcp", icon: "🔌", label: "MCP servers" },
   { id: "feedback", icon: "💬", label: "Feedback" },
 ];
 
@@ -66,7 +66,7 @@ export function SettingsModal({ onClose, onOpenGuide, initialSection }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal modal--settings" onClick={(e) => e.stopPropagation()}>
         <div className="modal__header">
-          <h2 className="modal__title">Instellingen</h2>
+          <h2 className="modal__title">Settings</h2>
           <button type="button" className="modal__close" onClick={onClose}>
             ×
           </button>
@@ -154,7 +154,7 @@ function ThemeCard({
       <div className="theme-card__meta">
         <span className="theme-card__name">{theme.label}</span>
         <span className="theme-card__kind">
-          {theme.kind === "dark" ? "donker thema" : "licht thema"}
+          {theme.kind === "dark" ? "dark theme" : "light theme"}
         </span>
       </div>
       {active && <span className="theme-card__check">✓</span>}
@@ -180,13 +180,12 @@ function AppearanceSection() {
 
   return (
     <>
-      <h3 className="settings__section-title">Weergave</h3>
+      <h3 className="settings__section-title">Appearance</h3>
       <p className="settings__section-sub">
-        Kies een thema voor de hele app. Met de accentkleur overschrijf je de
-        standaardkleur van het thema.
+        Pick a theme for the whole app. The accent colour overrides the default colour of the theme.
       </p>
 
-      <div className="settings__group-label">Donkere thema's</div>
+      <div className="settings__group-label">Dark themes</div>
       <div className="theme-grid">
         {darkThemes.map((t) => (
           <ThemeCard
@@ -198,7 +197,7 @@ function AppearanceSection() {
         ))}
       </div>
 
-      <div className="settings__group-label">Lichte thema's</div>
+      <div className="settings__group-label">Light themes</div>
       <div className="theme-grid">
         {lightThemes.map((t) => (
           <ThemeCard
@@ -210,7 +209,7 @@ function AppearanceSection() {
         ))}
       </div>
 
-      <div className="settings__group-label">Accentkleur</div>
+      <div className="settings__group-label">Accent colour</div>
       <div className="settings__accent">
         <input
           type="color"
@@ -251,14 +250,12 @@ function AccountSection() {
       <>
         <h3 className="settings__section-title">Account</h3>
         <p className="settings__section-sub">
-          Je werkt lokaal: workspaces, taken, skills en panes staan op deze
-          computer. Een account is niet nodig.
+          You work locally: workspaces, tasks, skills and panes live on this computer. No account needed.
         </p>
         {isSupabaseConfigured() ? (
           <>
             <p className="settings__section-sub">
-              Optioneel: log in om taken en workspaces met je team te delen via
-              je eigen Supabase-project.
+              Optional: sign in to share tasks and workspaces with your team through your own Supabase project.
             </p>
             <button
               type="button"
@@ -266,18 +263,17 @@ function AccountSection() {
               disabled={busy}
               onClick={() => void signIn()}
             >
-              {busy ? "Wachten op browser…" : "Inloggen met GitHub"}
+              {busy ? "Waiting for browser…" : "Sign in with GitHub"}
             </button>
             {errorMessage && (
               <p className="settings__section-sub">
-                Inloggen mislukt: {errorMessage}
+                Sign-in failed: {errorMessage}
               </p>
             )}
           </>
         ) : (
           <p className="settings__section-sub">
-            Team-sync is niet ingesteld. Wil je taken delen met een team, koppel
-            dan je eigen Supabase-project (zie docs/SUPABASE_SETUP.md).
+            Team sync is not set up. To share tasks with a team, connect your own Supabase project (see docs/SUPABASE_SETUP.md).
           </p>
         )}
       </>
@@ -288,15 +284,14 @@ function AccountSection() {
     (user?.user_metadata?.user_name as string | undefined) ??
     (user?.user_metadata?.full_name as string | undefined) ??
     user?.email?.split("@")[0] ??
-    "Onbekend";
+    "Unknown";
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
 
   return (
     <>
       <h3 className="settings__section-title">Account</h3>
       <p className="settings__section-sub">
-        Je bent ingelogd via GitHub. Workspaces, taken en eigen skills worden
-        gesynchroniseerd met je team.
+        You are signed in with GitHub. Workspaces, tasks and custom skills are synced with your team.
       </p>
 
       <div className="settings__account">
@@ -316,7 +311,7 @@ function AccountSection() {
           className="btn btn--danger btn--small"
           onClick={() => void signOut()}
         >
-          Uitloggen
+          Sign out
         </button>
       </div>
 
@@ -339,25 +334,24 @@ const IS_MAC =
 const MOD = IS_MAC ? "⌘" : "Ctrl";
 
 const SHORTCUTS: { label: string; keys: string[] }[] = [
-  { label: "Skill-picker openen", keys: [MOD, "P"] },
-  { label: "Spraak-invoer", keys: [MOD, "M"] },
-  { label: "Taken openen/sluiten", keys: [MOD, "J"] },
-  { label: "Zoeken in actieve pane", keys: [MOD, "F"] },
-  { label: "Nieuwe Claude-agent", keys: [MOD, "T"] },
-  { label: "Nieuwe shell", keys: [MOD, "Shift", "T"] },
-  { label: "Pane sluiten", keys: [MOD, "W"] },
-  { label: "Vorige / volgende pane", keys: [MOD, "[ of ]"] },
-  { label: "Wissel naar workspace 1–9", keys: [MOD, "1…9"] },
-  { label: "Instellingen", keys: [MOD, ","] },
+  { label: "Open skill picker", keys: [MOD, "P"] },
+  { label: "Voice input", keys: [MOD, "M"] },
+  { label: "Open/close tasks", keys: [MOD, "J"] },
+  { label: "Search in active pane", keys: [MOD, "F"] },
+  { label: "New Claude agent", keys: [MOD, "T"] },
+  { label: "New shell", keys: [MOD, "Shift", "T"] },
+  { label: "Close pane", keys: [MOD, "W"] },
+  { label: "Previous / next pane", keys: [MOD, "[ of ]"] },
+  { label: "Switch to workspace 1–9", keys: [MOD, "1…9"] },
+  { label: "Settings", keys: [MOD, ","] },
 ];
 
 function ShortcutsSection() {
   return (
     <>
-      <h3 className="settings__section-title">Sneltoetsen</h3>
+      <h3 className="settings__section-title">Shortcuts</h3>
       <p className="settings__section-sub">
-        Alle sneltoetsen werken overal in de app, behalve wanneer een ander
-        venster invoer vasthoudt.
+        All shortcuts work everywhere in the app, except when another window is holding input.
       </p>
       {SHORTCUTS.map((s) => (
         <div className="shortcut-row" key={s.label}>
@@ -382,15 +376,14 @@ function FeedbackSection() {
     <>
       <h3 className="settings__section-title">Feedback</h3>
       <p className="settings__section-sub">
-        Bug gevonden of een idee? Vibemind is open source en groeit met jouw
-        feedback. Open een issue op GitHub, of stuur meteen een pull request.
+        Found a bug or have an idea? Vibemind is open source and grows with your feedback. Open an issue on GitHub, or send a pull request straight away.
       </p>
       <button
         type="button"
         className="btn btn--small"
         onClick={() => void openUrl(ISSUES_URL).catch(() => undefined)}
       >
-        Feedback geven op GitHub
+        Give feedback on GitHub
       </button>
     </>
   );

@@ -131,7 +131,7 @@ export function SkillsPanel() {
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="skills-panel__hint">
-        Sleep een skill, bundel of flow op een terminal om de prompt te injecteren.
+        Drag a skill, bundle or flow onto a terminal to inject the prompt.
       </div>
       <div className="skills-panel__list">
         <FlowsSection query={query} />
@@ -156,13 +156,13 @@ export function SkillsPanel() {
         <button
           type="button"
           className="btn btn--ghost btn--small"
-          title="Haal nieuwe en verbeterde ingebouwde skills op; eigen skills blijven staan"
+          title="Fetch new and improved built-in skills; your own skills stay"
           onClick={async () => {
             const ok = await confirm({
-              title: "Ingebouwde skills bijwerken",
+              title: "Update built-in skills",
               message:
-                "Overschrijf de ingebouwde skills met de nieuwste versie? Nieuwe skills komen erbij, verwijderde gaan weg. Je eigen skills blijven staan; eigen wijzigingen aan ingebouwde skills gaan verloren.",
-              confirmLabel: "Bijwerken",
+                "Overwrite the built-in skills with the latest version? New skills are added, removed ones disappear. Your own skills stay; your own edits to built-in skills are lost.",
+              confirmLabel: "Update",
             });
             if (!ok) return;
             refreshDefaultSkills().catch((err) =>

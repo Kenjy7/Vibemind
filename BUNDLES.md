@@ -1,31 +1,31 @@
-# Bundels — ontwerp (v0)
+# Bundles: design (v0)
 
-> Een **bundel** is één klikbare "doe-alles"-actie die meerdere bestaande skills
-> in één run combineert (bv. **Pre-launch** of **Beveiliging**), terwijl elke
-> skill los bruikbaar blijft. Dit doc beschrijft het datamodel, de runtime en de
-> UI-haken, met **Pre-launch** als volledig uitgewerkt voorbeeld.
+> A **bundle** is one clickable "do it all" action that combines several existing
+> skills in one run (for example **Pre-launch** or **Security**), while every skill
+> stays usable on its own. This document describes the data model, the runtime and
+> the UI hooks, with **Pre-launch** as a fully worked example.
 
-## 1. Waarom bundels (en niet een auto-brein)
+## 1. Why bundles (and not an auto-brain)
 
-Het alternatief — een slimme router die zelf bepaalt welke van de 63 skills moeten
-vuren — is duur en giswerk. Een bundel is de pragmatische versie: **jij kiest het
-pakket, het pakket draait de juiste skills.** Voorspelbaar, opt-in, en goedkoop te
-bouwen, want de [tags](./SKILLS.md) leveren de groepering al.
+The alternative, a smart router that decides by itself which of the 67 skills
+should fire, is expensive and guesswork. A bundle is the pragmatic version: **you
+pick the package, the package runs the right skills.** Predictable, opt-in and
+cheap to build, because the [tags](./SKILLS.md) already provide the grouping.
 
-## 2. Hoe een skill nú draait (de basis)
+## 2. How a skill runs today (the basis)
 
-Vibemind is geen agent-runtime; het is een launcher rond Claude Code terminal-panes.
+Vibemind is not an agent runtime; it is a launcher around Claude Code terminal panes.
 
-- Een **pane** = een terminal met een Claude Code-sessie.
-- Een **skill draaien** = `injectSkill(paneId, skill.body)` plakt de expert-prompt in
-  die sessie (`src/lib/terminals.ts:289`), getriggerd door drag→drop in
-  `src/App.tsx:382` (`handleDragEnd`).
+- A **pane** is a terminal with a Claude Code session.
+- **Running a skill** means `injectSkill(paneId, skill.body)` pastes the expert
+  prompt into that session (`src/lib/terminals.ts`), triggered by drag and drop in
+  `src/App.tsx` (`handleDragEnd`).
 
-Een bundel bouwt dus voort op exact deze primitive: hij injecteert prompt(s) in pane(s).
+A bundle builds on exactly this primitive: it injects prompt(s) into pane(s).
 
-## 3. Datamodel
+## 3. Data model
 
-Toegevoegd in `src/types.ts`:
+Added in `src/types.ts`:
 
 ```ts
 export type BundleMode = "conductor" | "parallel";
@@ -33,140 +33,141 @@ export type BundleMode = "conductor" | "parallel";
 export interface Bundle {
   id: string;              // "bundle-prelaunch"
   name: string;            // "Pre-launch"
-  description: string;     // NL — wanneer inzetten
+  description: string;     // when to use it
   badge?: string;          // "LAUNCH"
-  tags?: SkillTag[];       // filteren/bladeren, net als skills
+  tags?: SkillTag[];       // filter and browse, like skills
   mode: BundleMode;
-  skillIds: string[];      // member-skills (vibe-* ids), in volgorde
-  conductorSkillId?: string; // optionele dirigent-skill (leidt de run)
-  runNote?: string;        // overschrijft "waaier parallel uit" (zie §4)
+  skillIds: string[];      // member skills (vibe-* ids), in order
+  conductorSkillId?: string; // optional conductor skill (leads the run)
+  runNote?: string;        // replaces "fan out in parallel" (see §4)
 }
 ```
 
-Een bundel **bezit geen body** — hij verwijst naar member-skills via hun id. De
-definities staan in `src/lib/bundles.ts` als `DEFAULT_BUNDLES` (zelfde patroon als
-`DEFAULT_SKILLS`). De prompt wordt pas op uitvoeringsmoment samengesteld.
+A bundle **has no body of its own**; it refers to member skills by id. The
+definitions live in `src/lib/bundles.ts` as `DEFAULT_BUNDLES` (same pattern as
+`DEFAULT_SKILLS`). The prompt is only assembled at run time.
 
-## 4. De twee runtime-modi
+## 4. The two runtime modes
 
-### Conductor (v0-default) — één pane, Claude waaiert intern uit
-`buildBundlePrompt(bundle)` stelt **één** prompt samen:
+### Conductor (v0 default): one pane, Claude fans out internally
+`buildBundlePrompt(bundle)` assembles **one** prompt:
 
 ```
-# Bundel: <naam> + wanneer-inzetten
-+ instructie: werk parallel via subagents, dedup, confidence-score, één rapport
-## Kader / dirigent — <conductor skill body>      (bv. VibeGoLive's checklist)
-## Lens 1..N — <elke member: naam + description + body>
-## Synthese (verplicht) — dedup, P0/P1/P2, sla niet-toepasbare lenzen over, één verdict
+# Bundle: <name> + when to use it
++ instruction: work in parallel through subagents, dedupe, confidence score, one report
+## Frame / conductor: <conductor skill body>      (e.g. VibeGoLive's checklist)
+## Lens 1..N: <each member: name + description + body>
+## Synthesis (required): dedupe, P0/P1/P2, skip lenses that do not apply, one verdict
 ```
 
-Die tekst gaat via `injectSkill(paneId, prompt)` in één pane. Claude Code doet de
-parallelle fan-out zélf met zijn Task/subagent-tools — dat is de "300 agents"-ervaring,
-maar gecontroleerd en in één rapport samengevat.
+That text goes into one pane through `injectSkill(paneId, prompt)`. Claude Code
+does the parallel fan-out itself with its Task/subagent tools: the "300 agents"
+experience, but controlled and summarised in one report.
 
-**Volgorde-bundels (`runNote`).** Niet elke bundel is een waaier. "Feature end-to-end"
-is een *pipeline* (plannen → wachten op go → bouwen → pas dán reviewen) en
-"Incident & nazorg" ook (stabiliseren → diagnose → monitoring → postmortem). Zulke
-bundels zetten `runNote`, en `buildBundlePrompt` vervangt daarmee de standaard
-parallel-instructie in de header. De rest van de prompt (kader, lenzen, synthese)
-blijft identiek.
+**Sequence bundles (`runNote`).** Not every bundle is a fan-out. "Feature
+end-to-end" is a *pipeline* (plan, wait for a go, build, only then review) and so
+is "Incident & follow-up" (stabilise, diagnose, monitoring, postmortem). Those
+bundles set `runNote`, and `buildBundlePrompt` uses it to replace the standard
+parallel instruction in the header. The rest of the prompt (frame, lenses,
+synthesis) stays the same.
 
-- **Voordeel:** simpel, één sessie, hergebruikt de bestaande injectie-primitive 1-op-1.
-- **Kost:** de prompt is groot. Pre-launch ≈ **60k tekens (~15k tokens)** — de som van 9
-  member-bodies. Werkbaar voor Claude Code, maar dit is bewust de zware/grondige modus.
+- **Upside:** simple, one session, reuses the existing injection primitive as is.
+- **Cost:** the prompt is large. Pre-launch is about **60k characters (~15k
+  tokens)**, the sum of its member bodies. Workable for Claude Code, but this is
+  deliberately the heavy, thorough mode.
 
-### Parallel (fase 2) — één pane per skill + synthese-pane
-Voor elke member: `addPane(workspaceId, { title: skill.name })` → wacht tot de pty
-klaar is → `injectSkill(pane.id, skill.body)`. Plus een afsluitende synthese-pane die de
-outputs verzamelt.
+### Parallel (phase 2): one pane per skill plus a synthesis pane
+For each member: `addPane(workspaceId, { title: skill.name })`, wait until the pty
+is ready, then `injectSkill(pane.id, skill.body)`. Plus a final synthesis pane that
+collects the outputs.
 
-- **Voordeel:** visueel ("kijk al je experts tegelijk werken"), elke pane krijgt maar
-  één body (~6k tekens) i.p.v. de som.
-- **Kost/complexiteit:** N sessies tegelijk (N× tokens) en je moet de **timing** oplossen
-  (pty moet bestaan vóór `injectSkill`) en de outputs verzamelen voor de synthese. Daarom
-  fase 2, niet v0.
+- **Upside:** visual ("watch all your experts work at once"), each pane only gets
+  one body (~6k characters) instead of the sum.
+- **Cost and complexity:** N sessions at once (N× tokens), the **timing** has to be
+  solved (the pty must exist before `injectSkill`) and the outputs have to be
+  collected for the synthesis. That is why it is phase 2, not v0.
 
-## 5. Pre-launch — volledig voorbeeld
+## 5. Pre-launch: full example
 
-Definitie (`src/lib/bundles.ts`):
+Definition (`src/lib/bundles.ts`):
 
-| Veld | Waarde |
+| Field | Value |
 |---|---|
 | id | `bundle-prelaunch` · badge `LAUNCH` · mode `conductor` |
-| conductor | `vibe-golive` (de go/no-go-checklist) |
-| members | golive, harden, security, tenant-test, multitenant, auth, gdpr, supabase, deploy |
+| conductor | `vibe-golive` (the go/no-go checklist) |
+| members | golive, harden, security, tenant-test, multitenant, auth, gdpr, supabase, deploy, and more |
 | tags | `app`, `security`, `devops` |
 
-**Wat er gebeurt bij "Run":**
-1. `buildBundlePrompt(prelaunch)` → kader = VibeGoLive's checklist, daarna 8 lenzen
-   (hardening, bug-jacht, tenant-isolatie-tests, RLS-audit, auth, GDPR, Supabase, deploy),
-   afgesloten met de synthese-instructie.
-2. Inject in één pane. Claude loopt de GoLive-checklist af, vuurt per blok een subagent
-   met de bijbehorende lens, dedupliceert, en levert één rapport: **GO / NO-GO** + de
-   blokkers op volgorde.
-3. VibeGoLive (die ik al bouwde) is letterlijk de dirigent — dit maakt z'n
-   "checklist-tekst" uitvoerbaar.
+**What happens on "Run":**
+1. `buildBundlePrompt(prelaunch)` gives a frame (VibeGoLive's checklist), then the
+   lenses (hardening, bug hunt, tenant isolation tests, RLS audit, auth, GDPR,
+   Supabase, deploy), closed with the synthesis instruction.
+2. It is injected into one pane. Claude walks the GoLive checklist, fires a
+   subagent per block with the matching lens, dedupes, and delivers one report:
+   **GO / NO-GO** plus the blockers in order.
+3. VibeGoLive is literally the conductor; the bundle makes its checklist
+   executable.
 
-## 6. De andere pakketten (allemaal in `bundles.ts`)
+## 6. The other packages (all in `bundles.ts`)
 
-| Bundel | Conductor | Members | ~tokens | Wanneer |
+| Bundle | Conductor | Members | ~tokens | When |
 |---|---|---|---|---|
-| **Pre-launch** `LAUNCH` | VibeGoLive | 10 | ~18k | vlak vóór een launch of eerste betalende klant |
-| **Beveiliging** `SECURITY` | VibeSecurity | 7 | ~13k | security-pas, "is dit veilig genoeg" |
-| **Code-review (diep)** `REVIEW` | VibeUltraguard | 6 | ~13k | vóór een belangrijke merge |
-| **Webdesign & UX** `FRONTEND` | VibeUI | 6 | ~11k | vóór design-handoff of oplevering |
-| **Database** `DATA` | VibeSchema | 4 | ~6k | vóór een migratie op productie |
-| **Testen & QA** `TESTING` | VibeTesting | 4 | ~7k | vóór je shipt of na een hardnekkige bug |
-| **Groei & vindbaarheid** `GROWTH` | VibeSEO | 5 | ~15k | vóór/vlak na launch, om gevonden te worden |
-| **Klantsite opleveren** `WEBSITE` | VibeHandover | 8 | ~20k | klantwebsite live zetten + factureren (Juke) |
-| **Website-relaunch** `RELAUNCH` | VibeRelaunch | 5 | ~12k | bestaande site vervangen zonder verkeersverlies |
-| **Feature end-to-end** `FEATURE` | VibeArchitect | 7 | ~12k | begin van een niet-triviale feature (pipeline) |
-| **Betalen & factureren** `BILLING` | VibeSaaS | 5 | ~9k | vóór de eerste euro, of bij foute facturen |
-| **AI-features** `AI` | VibeLLMSafety | 6 | ~9k | elke AI-feature die klantdata of geld raakt |
-| **Snelheid & kosten** `SPEED` | VibePerformance | 6 | ~10k | trage app of hard groeiende factuur |
-| **Incident & nazorg** `INCIDENT` | VibeIncident | 4 | ~6k | tijdens/vlak na een storing (pipeline) |
+| **Pre-launch** `LAUNCH` | VibeGoLive | 10 | ~18k | right before a launch or the first paying customer |
+| **Security** `SECURITY` | VibeSecurity | 7 | ~13k | security pass, "is this safe enough" |
+| **Code review (deep)** `REVIEW` | VibeUltraguard | 6 | ~13k | before an important merge |
+| **Web design & UX** `FRONTEND` | VibeUI | 6 | ~11k | before a design handoff or delivery |
+| **Database** `DATA` | VibeSchema | 4 | ~6k | before a migration in production |
+| **Testing & QA** `TESTING` | VibeTesting | 4 | ~7k | before you ship or after a stubborn bug |
+| **Growth & findability** `GROWTH` | VibeSEO | 5 | ~15k | before or right after launch, to get found |
+| **Client site handover** `WEBSITE` | VibeHandover | 8 | ~20k | putting a client website live and invoicing it |
+| **Website relaunch** `RELAUNCH` | VibeRelaunch | 5 | ~12k | replacing an existing site without losing traffic |
+| **Feature end-to-end** `FEATURE` | VibeArchitect | 7 | ~12k | start of a non-trivial feature (pipeline) |
+| **Payments & invoicing** `BILLING` | VibeSaaS | 5 | ~9k | before the first euro, or when invoices are wrong |
+| **AI features** `AI` | VibeLLMSafety | 6 | ~9k | any AI feature that touches customer data or money |
+| **Speed & cost** `SPEED` | VibePerformance | 6 | ~10k | slow app or a fast-growing bill |
+| **Incident & follow-up** `INCIDENT` | VibeIncident | 4 | ~6k | during or right after an outage (pipeline) |
 
-Domein-bundels zijn in essentie "draai alles met tag X", maar **gecureerd** (bv. de
-Beveiliging-bundel laat de AI-security-skills weg tenzij je AI hebt). De synthese-stap
-slaat bovendien niet-toepasbare lenzen expliciet over.
+Domain bundles are essentially "run everything with tag X", but **curated** (for
+example, the Security bundle leaves out the AI security skills unless you have
+AI). The synthesis step also explicitly skips lenses that do not apply.
 
-## 7. UI-integratie (gebouwd)
+## 7. UI integration (built)
 
-1. **Bundels-strook** bovenaan `SkillsPanel.tsx` via `BundlesSection` in
-   `src/components/BundlesPanel.tsx`, gevoed door `DEFAULT_BUNDLES`.
-2. **Draggen** van een bundel-kaart op een pane → tak `data?.kind === "bundle"` in
-   `handleDragEnd` (`src/App.tsx`) → `injectSkill(paneId, buildBundlePrompt(bundle, skills))`.
-   De prompt wordt gebouwd uit de **live** skills uit de store, dus jouw edits tellen mee.
-3. **Kosten-hint** op elke kaart: "N lenzen · ~Xk tokens", berekend uit de member-bodies.
-4. **Zoeken** filtert bundels mee op naam, badge en omschrijving (voorheen verdwenen de
-   hele strook zodra je iets typte).
+1. **Bundles strip** at the top of `SkillsPanel.tsx` through `BundlesSection` in
+   `src/components/BundlesPanel.tsx`, fed by `DEFAULT_BUNDLES`.
+2. **Dragging** a bundle card onto a pane goes to the `data?.kind === "bundle"`
+   branch in `handleDragEnd` (`src/App.tsx`), which calls
+   `injectSkill(paneId, buildBundlePrompt(bundle, skills))`. The prompt is built
+   from the **live** skills in the store, so your edits count.
+3. **Cost hint** on every card: "N lenses · ~Xk tokens", calculated from the member
+   bodies.
+4. **Search** filters bundles too, on name, badge and description.
 
-Geen wijziging nodig aan `store/persist.ts` zolang bundels statische defaults zijn: nieuwe
-bundels landen bij de volgende app-build vanzelf. Custom bundels (zelf samenstellen uit
-tags/skills) = latere uitbreiding; dan krijgt `Bundle` een persist-laag zoals skills
-(`BUNDLES_VERSION` staat klaar, nu op 2).
+No change is needed to `store/persist.ts` as long as bundles are static defaults:
+new bundles arrive with the next app build. Custom bundles (assembled from tags or
+skills) are a later extension; then `Bundle` gets a persistence layer like skills
+(`BUNDLES_VERSION` is ready, currently 3).
 
-## 8. Wat nu klaar is vs. te doen
+## 8. What is done vs. to do
 
-- **Klaar:** `Bundle`-type (incl. `runNote`), `DEFAULT_BUNDLES` (14 pakketten),
-  `getBundleSkills()` + `buildBundlePrompt()`, en de volledige UI-haak (strook, drag,
-  kosten-hint, zoeken). Gevalideerd door `node scripts/gen-skills-doc.mjs`: alle member-ids
-  bestaan en elke conductor staat in z'n eigen `skillIds`.
-- **Klaar: klik-om-te-spawnen.** De knop **"als stappen"** op elke bundelkaart
-  draait de lenzen één voor één in een verse pane. De pty-ready-timing die dit
-  blokkeerde is opgelost met `waitForPaneReady()` in `src/lib/terminals.ts`: die
-  wacht tot de terminal-handle bestaat (`addPane` zet de pane alleen in de store —
-  `ensureTerminal` start pas als `TerminalPane` mount), dan op de spawn-promise, en
-  dan tot de REPL z'n prompt getekend heeft. Zie [RUNS.md](./RUNS.md) §5.
-- **Klaar: bundel → pipeline.** `flowFromBundle()` in `src/lib/flows.ts` maakt van
-  elke bundel een flow: één stap per member-skill, een poort na de eerste stap bij
-  een `runNote`-bundel, en de bestaande synthese-instructie als slotstap. Slepen
-  blijft de conductor-prompt in één pane — dat is voor een waaier van lenzen nog
-  altijd goedkoper.
-- **Later: parallel-modus** (fase 2). Technisch kan het nu (`waitForPaneReady` +
-  de vastgelegde `run.output` per pane als bron voor de synthese-prompt), maar N
-  agents die tegelijk in dezelfde werkmap schrijven conflicteren. De echte
-  oplossing is een git-worktree per pane; dat is een eigen project.
-- **Later:** custom/gebruiker-bundels met persist. `BUNDLES_VERSION` staat op 2
-  maar wordt door geen migratie gebruikt; flows dekken die behoefte inmiddels wel
-  (die hebben `flows.json` + `FLOWS_VERSION` en een editor).
+- **Done:** the `Bundle` type (including `runNote`), `DEFAULT_BUNDLES` (14
+  packages), `getBundleSkills()` + `buildBundlePrompt()`, and the full UI hook
+  (strip, drag, cost hint, search). Validated by `node scripts/gen-skills-doc.mjs`:
+  every member id exists and every conductor is in its own `skillIds`.
+- **Done: click to spawn.** The **"as steps"** button on every bundle card runs the
+  lenses one by one in a fresh pane. The pty-ready timing that blocked this is
+  solved with `waitForPaneReady()` in `src/lib/terminals.ts`: it waits until the
+  terminal handle exists (`addPane` only puts the pane in the store;
+  `ensureTerminal` starts when `TerminalPane` mounts), then for the spawn promise,
+  and then until the REPL has drawn its prompt. See [RUNS.md](./RUNS.md) §5.
+- **Done: bundle to pipeline.** `flowFromBundle()` in `src/lib/flows.ts` turns any
+  bundle into a flow: one step per member skill, a gate after the first step for a
+  `runNote` bundle, and the existing synthesis instruction as the last step.
+  Dragging still gives the conductor prompt in one pane, which is cheaper for a
+  fan-out of lenses.
+- **Later: parallel mode** (phase 2). Technically possible now (`waitForPaneReady`
+  plus the recorded `run.output` per pane as input for the synthesis prompt), but N
+  agents writing in the same working folder at once conflict. The real solution
+  is a git worktree per pane; that is a project of its own.
+- **Later:** custom user bundles with persistence. Flows already cover most of that
+  need (they have `flows.json`, `FLOWS_VERSION` and an editor).

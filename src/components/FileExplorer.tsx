@@ -41,11 +41,11 @@ export function FileExplorer({ onOpenFile, activePath }: Props) {
   return (
     <div className="file-explorer">
       <div className="file-explorer__header">
-        <span className="file-explorer__title">Bestanden</span>
+        <span className="file-explorer__title">Files</span>
         <button
           type="button"
           className="file-explorer__refresh"
-          title="Verversen"
+          title="Refresh"
           disabled={!cwd}
           onClick={() => setNonce((n) => n + 1)}
         >
@@ -55,14 +55,14 @@ export function FileExplorer({ onOpenFile, activePath }: Props) {
       <div className="file-explorer__body">
         {!cwd && (
           <div className="file-explorer__empty">
-            Koppel een projectmap aan deze workspace om de bestanden te zien.
+            Connect a project folder to this workspace to see its files.
           </div>
         )}
         {cwd && error && (
-          <div className="file-explorer__empty">Kon map niet lezen: {error}</div>
+          <div className="file-explorer__empty">Could not read folder: {error}</div>
         )}
         {cwd && !error && roots === null && (
-          <div className="file-explorer__empty">Laden…</div>
+          <div className="file-explorer__empty">Loading…</div>
         )}
         {roots?.map((e) => (
           <Node

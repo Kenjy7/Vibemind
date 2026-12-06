@@ -88,7 +88,7 @@ export async function startFlow(
 ): Promise<{ flowRun: FlowRun | null; error: string | null }> {
   const store = useStore.getState();
   const ws = store.workspaces.find((w) => w.id === workspaceId);
-  if (!ws) return { flowRun: null, error: "Onbekende workspace." };
+  if (!ws) return { flowRun: null, error: "Unknown workspace." };
 
   let target = paneId ?? null;
   if (!target) {
@@ -98,7 +98,7 @@ export async function startFlow(
     target = pane.id;
     const ready = await waitForPaneReady(target);
     if (ready === "no-pane" || ready === "exited") {
-      return { flowRun: null, error: "De nieuwe sessie kwam niet op." };
+      return { flowRun: null, error: "The new session did not come up." };
     }
   }
 
@@ -171,7 +171,7 @@ async function runPromptStep(flowRunId: string, step: FlowStep, flow: Flow) {
 
   if (!body) {
     // Een stap die naar een verwijderde skill wijst mag de flow niet doodleggen.
-    console.warn(`flow-stap "${step.label}" heeft geen prompt — overgeslagen`);
+    console.warn(`flow step "${step.label}" has no prompt, skipped`);
     await advance(flowRunId);
     return;
   }
@@ -204,7 +204,7 @@ async function runPromptStep(flowRunId: string, step: FlowStep, flow: Flow) {
   });
 
   if (error || !run) {
-    if (stillRunning(flowRunId)) fail(flowRunId, error ?? "Kon de stap niet starten.");
+    if (stillRunning(flowRunId)) fail(flowRunId, error ?? "Could not start the step.");
     return;
   }
   // Verse stand lezen: flowRun hierboven is van vóór de awaits.
@@ -265,7 +265,7 @@ async function runCheckStep(flowRunId: string, step: FlowStep, flow: Flow) {
       });
       return;
     }
-    console.warn("automatisch herstellen mislukt:", fix.error);
+    console.warn("auto-fix failed:", fix.error);
   }
 
   // Rood en de stap eist groen: stop en laat de gebruiker kiezen.
@@ -274,7 +274,7 @@ async function runCheckStep(flowRunId: string, step: FlowStep, flow: Flow) {
   addWaiting({
     flowRunId,
     reason: "check-failed",
-    label: failed ? `${failed.label} faalde` : "Controle faalde",
+    label: failed ? `${failed.label} failed` : "Check failed",
     nextLabel: flow.steps[flowRun.stepIndex + 1]?.label ?? null,
   });
 }
@@ -296,7 +296,7 @@ async function onStepFinished(run: Run) {
   // De sessie is gestopt of de pane is weg: een volgende stap zou in het niets
   // verdwijnen.
   if (run.status === "cancelled") {
-    fail(flowRunId, `Stap ${flowRun.stepIndex + 1}: ${run.note ?? "afgebroken"}`);
+    fail(flowRunId, `Step ${flowRun.stepIndex + 1}: ${run.note ?? "aborted"}`);
     return;
   }
 
@@ -321,7 +321,7 @@ async function onStepFinished(run: Run) {
     addWaiting({
       flowRunId,
       reason: "advance",
-      label: `Stap ${flowRun.stepIndex + 1} onderbroken door een eigen prompt`,
+      label: `Step ${flowRun.stepIndex + 1} interrupted by your own prompt`,
       nextLabel: next?.label ?? null,
     });
     return;
@@ -332,7 +332,7 @@ async function onStepFinished(run: Run) {
     addWaiting({
       flowRunId,
       reason: "advance",
-      label: `Stap ${flowRun.stepIndex + 1} klaar`,
+      label: `Step ${flowRun.stepIndex + 1} done`,
       nextLabel: next?.label ?? null,
     });
     return;
@@ -347,7 +347,7 @@ async function onStepFinished(run: Run) {
     addWaiting({
       flowRunId,
       reason: "advance",
-      label: `Stap ${flowRun.stepIndex + 1}/${flow.steps.length} klaar`,
+      label: `Step ${flowRun.stepIndex + 1}/${flow.steps.length} done`,
       nextLabel: next.label,
     });
     return;
@@ -376,7 +376,7 @@ function finish(flowRunId: string, status: FlowRun["status"]) {
 }
 
 function fail(flowRunId: string, message: string) {
-  console.error("flow gestopt:", message);
+  console.error("flow stopped:", message);
   clearWaiting(flowRunId);
   useRunsStore.getState().patchFlowRun(flowRunId, {
     status: "failed",

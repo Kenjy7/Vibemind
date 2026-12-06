@@ -12,12 +12,12 @@ const KEYS: { env: string; label: string; hint: string }[] = [
   {
     env: "ANTHROPIC_API_KEY",
     label: "Anthropic API-key",
-    hint: "Voor Claude Code-agents. console.anthropic.com → API keys.",
+    hint: "For Claude Code agents. console.anthropic.com → API keys.",
   },
   {
     env: "OPENAI_API_KEY",
     label: "OpenAI API-key",
-    hint: "Voor Aider en spraak-invoer. platform.openai.com → API keys.",
+    hint: "For Aider and voice input. platform.openai.com → API keys.",
   },
 ];
 
@@ -49,7 +49,7 @@ export function Onboarding({ onClose }: Props) {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: "Kies een projectmap",
+        title: "Pick a project folder",
       });
       if (typeof selected === "string" && selected) {
         const name = selected.split("/").filter(Boolean).pop() ?? "Workspace";
@@ -72,13 +72,13 @@ export function Onboarding({ onClose }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="onboarding" onClick={(e) => e.stopPropagation()}>
         <div className="onboarding__header">
-          <h2 className="onboarding__title">Welkom bij Vibemind</h2>
+          <h2 className="onboarding__title">Welcome to Vibemind</h2>
           <button type="button" className="modal__close" onClick={onClose}>
             ×
           </button>
         </div>
         <p className="onboarding__sub">
-          Drie stappen om aan de slag te gaan met je AI-agents.
+          Three steps to get started with your AI agents.
         </p>
 
         {/* Step 1 — project folder */}
@@ -87,9 +87,9 @@ export function Onboarding({ onClose }: Props) {
             {hasFolder ? "✓" : "1"}
           </span>
           <div className="onboarding__body">
-            <div className="onboarding__step-title">Koppel een projectmap</div>
+            <div className="onboarding__step-title">Connect a project folder</div>
             <div className="onboarding__step-text">
-              Kies de map van het project waar je agents aan laat werken.
+              Pick the folder of the project your agents will work on.
             </div>
             <button
               type="button"
@@ -97,7 +97,7 @@ export function Onboarding({ onClose }: Props) {
               onClick={pickFolder}
               disabled={busy}
             >
-              {hasFolder ? "Nog een map koppelen" : "Map kiezen…"}
+              {hasFolder ? "Connect another folder" : "Choose folder…"}
             </button>
           </div>
         </div>
@@ -108,10 +108,10 @@ export function Onboarding({ onClose }: Props) {
             {keySet.size > 0 ? "✓" : "2"}
           </span>
           <div className="onboarding__body">
-            <div className="onboarding__step-title">Zet je API-keys</div>
+            <div className="onboarding__step-title">Set your API keys</div>
             <div className="onboarding__step-text">
-              Installeer de CLI van je agent (bv. <code>claude</code>,{" "}
-              <code>aider</code>) en plak hier je key. Agents pikken 'm meteen op.
+              Install the CLI of your agent (e.g. <code>claude</code>,{" "}
+              <code>aider</code>) and paste your key here. Agents pick it up right away.
             </div>
             {KEYS.map((k) => (
               <div className="onboarding__key" key={k.env}>
@@ -119,7 +119,7 @@ export function Onboarding({ onClose }: Props) {
                   <span className="onboarding__key-label">
                     {k.label}
                     {keySet.has(k.env) && (
-                      <span className="onboarding__badge">ingesteld</span>
+                      <span className="onboarding__badge">set</span>
                     )}
                   </span>
                 </div>
@@ -127,7 +127,7 @@ export function Onboarding({ onClose }: Props) {
                   <input
                     type="password"
                     className="field__input"
-                    placeholder={keySet.has(k.env) ? "•••••• (vervangen)" : "sk-…"}
+                    placeholder={keySet.has(k.env) ? "•••••• (replace)" : "sk-…"}
                     value={drafts[k.env] ?? ""}
                     onChange={(e) =>
                       setDrafts((d) => ({ ...d, [k.env]: e.target.value }))
@@ -139,7 +139,7 @@ export function Onboarding({ onClose }: Props) {
                     onClick={() => void saveKey(k.env)}
                     disabled={!(drafts[k.env] ?? "").trim()}
                   >
-                    Opslaan
+                    Save
                   </button>
                 </div>
                 <div className="onboarding__hint">{k.hint}</div>
@@ -152,18 +152,16 @@ export function Onboarding({ onClose }: Props) {
         <div className="onboarding__step">
           <span className="onboarding__num">3</span>
           <div className="onboarding__body">
-            <div className="onboarding__step-title">Start je eerste agent</div>
+            <div className="onboarding__step-title">Start your first agent</div>
             <div className="onboarding__step-text">
-              Klik rechtsboven op <strong>+ Spawn</strong> om een agent (bv.
-              Claude) in je projectmap te starten. Sleep een taak op een pane om
-              die meteen aan de agent te geven.
+              Click <strong>+ Spawn</strong> at the top right to start an agent (e.g. Claude) in your project folder. Drag a task onto a pane to hand it to the agent right away.
             </div>
           </div>
         </div>
 
         <div className="onboarding__footer">
           <button type="button" className="btn btn--cta" onClick={onClose}>
-            Aan de slag
+            Get started
           </button>
         </div>
       </div>

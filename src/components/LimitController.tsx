@@ -9,7 +9,7 @@ import { usePrefsStore } from "../store/prefs";
 import { useStore } from "../store";
 
 // Reageert op usage-limit-meldingen van de limit-detector, volgens de
-// limiet-modus in de prefs (instelbaar onder API-keys & accounts):
+// limiet-modus in de prefs (instelbaar onder API keys & accounts):
 //  - "off":  volledig negeren.
 //  - "ask":  toast met wissel-knop (het oude LimitToast-gedrag).
 //  - "auto": zelf naar het volgende beschikbare account wisselen, de pane
@@ -130,10 +130,10 @@ export function LimitController({ onOpenSettings }: Props) {
       <div className="update-banner update-banner--limit" role="status">
         <span className="update-banner__dot" />
         <span className="update-banner__text">
-          Limiet bereikt voor {providerLabel} — gewisseld naar “{to.label}”
+          Limit reached for {providerLabel} — switched to “{to.label}”
           {pane ? (
             <span className="update-banner__detail">
-              , pane “{pane.title}” herstart
+              , pane “{pane.title}” restarted
             </span>
           ) : null}
           .
@@ -143,7 +143,7 @@ export function LimitController({ onOpenSettings }: Props) {
           className="btn btn--ghost btn--small"
           onClick={() => void undoSwitch()}
         >
-          Ongedaan maken
+          Undo
         </button>
         <button
           type="button"
@@ -153,12 +153,12 @@ export function LimitController({ onOpenSettings }: Props) {
             onOpenSettings();
           }}
         >
-          Accounts beheren
+          Manage accounts
         </button>
         <button
           type="button"
           className="update-banner__close"
-          title="Verberg"
+          title="Hide"
           onClick={() => setToast(null)}
         >
           ×
@@ -193,7 +193,7 @@ export function LimitController({ onOpenSettings }: Props) {
     <div className="update-banner update-banner--limit" role="status">
       <span className="update-banner__dot" />
       <span className="update-banner__text">
-        Mogelijk gebruikslimiet bereikt voor {providerLabel}
+        Possible usage limit reached for {providerLabel}
         {pane ? (
           <span className="update-banner__detail"> in pane “{pane.title}”</span>
         ) : null}
@@ -205,7 +205,7 @@ export function LimitController({ onOpenSettings }: Props) {
           className="btn btn--cta btn--small"
           onClick={() => void switchAndRestart()}
         >
-          Wissel naar “{next.label}”{pane && !pane.exited ? " & herstart" : ""}
+          Switch to “{next.label}”{pane && !pane.exited ? " & restart" : ""}
         </button>
       )}
       <button
@@ -216,12 +216,12 @@ export function LimitController({ onOpenSettings }: Props) {
           onOpenSettings();
         }}
       >
-        Accounts beheren
+        Manage accounts
       </button>
       <button
         type="button"
         className="update-banner__close"
-        title="Verberg"
+        title="Hide"
         onClick={() => setToast(null)}
       >
         ×

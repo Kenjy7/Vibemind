@@ -37,12 +37,10 @@ export function PaneGrid() {
         <div className="grid-empty">
           <h2>{workspace.name}</h2>
           <p className="muted">
-            Geen lokale folder gekoppeld voor deze workspace.
+            No local folder connected for this workspace.
           </p>
           <p className="muted">
-            Klik op het <strong>📁</strong> icoon naast de workspace-naam in de
-            sidebar om een folder te kiezen. Daarna kan je Claude-panes
-            spawnen.
+            Click the <strong>📁</strong> icon next to the workspace name in the sidebar to pick a folder. After that you can spawn Claude panes.
           </p>
         </div>
       );

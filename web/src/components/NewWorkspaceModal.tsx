@@ -48,7 +48,7 @@ export function NewWorkspaceModal({ onClose, onCreated }: Props) {
         onCreated?.(ws.id);
         onClose();
       } else {
-        setError("Aanmaken mislukt — probeer opnieuw");
+        setError("Creating failed, please try again");
         setSaving(false);
       }
     } catch (err) {
@@ -85,7 +85,7 @@ export function NewWorkspaceModal({ onClose, onCreated }: Props) {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="bv. syndicus, beheerly, project-alpha"
+              placeholder="e.g. webshop, client-portal, project-alpha"
               autoFocus
               className="rounded-md border border-[var(--color-line)] bg-[var(--color-bg)] px-3 py-2 text-sm outline-none focus:border-[var(--color-accent)]"
             />
@@ -110,9 +110,7 @@ export function NewWorkspaceModal({ onClose, onCreated }: Props) {
             </div>
           </div>
           <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-            Een workspace is een project of klant — taken worden hieronder
-            georganiseerd. Op desktop koppel je later een lokale folder zodat
-            Claude-panes daarin kunnen draaien.
+            A workspace is a project or client; tasks are organised under it. On desktop you later connect a local folder so Claude panes can run in it.
           </p>
         </div>
         {error && (

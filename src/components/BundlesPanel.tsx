@@ -51,7 +51,7 @@ function BundleCard({ bundle }: BundleCardProps) {
       </div>
       <p className="skill__desc">{bundle.description}</p>
       <div className="bundle__meta">
-        {members.length} lenzen · ~{kTokens}k tokens
+        {members.length} lenses · ~{kTokens}k tokens
       </div>
       <div
         className="skill__actions"
@@ -65,7 +65,7 @@ function BundleCard({ bundle }: BundleCardProps) {
         <button
           type="button"
           className="skill__action"
-          title="Draai de lenzen één voor één in een nieuwe pane, met poorten ertussen"
+          title="Run the lenses one by one in a new pane, with gates in between"
           disabled={!activeWorkspaceId || starting}
           onClick={async (e) => {
             e.stopPropagation();
@@ -76,14 +76,14 @@ function BundleCard({ bundle }: BundleCardProps) {
             setStarting(false);
             if (error) {
               await confirm({
-                title: "Als stappen draaien",
+                title: "Run as steps",
                 message: error,
                 confirmLabel: "Ok",
               });
             }
           }}
         >
-          {starting ? "…" : "als stappen"}
+          {starting ? "…" : "as steps"}
         </button>
       </div>
     </div>
@@ -108,7 +108,7 @@ export function BundlesSection({ query = "" }: { query?: string }) {
 
   return (
     <div className="skills-group">
-      <div className="skills-group__label">BUNDELS</div>
+      <div className="skills-group__label">BUNDLES</div>
       {shown.map((b) => (
         <BundleCard key={b.id} bundle={b} />
       ))}

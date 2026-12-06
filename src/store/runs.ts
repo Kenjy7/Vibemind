@@ -69,7 +69,7 @@ function schedulePersist() {
   saveTimer = window.setTimeout(() => {
     saveTimer = null;
     const runs = useRunsStore.getState().runs;
-    saveRuns(runs).catch((err) => console.error("runs opslaan mislukt", err));
+    saveRuns(runs).catch((err) => console.error("saving runs failed", err));
   }, PERSIST_DEBOUNCE_MS);
 }
 
@@ -139,14 +139,14 @@ export const useRunsStore = create<RunsStore>((set, get) => ({
     get().patch(id, { hasOutput: full.length > 0, outputTail: tail(full) });
     if (full.length === 0) return;
     await saveRunText(id, "output", full).catch((err) =>
-      console.error("run-output opslaan mislukt", err)
+      console.error("saving run output failed", err)
     );
   },
 
   setPrompt: async (id, full) => {
     get().patch(id, { promptChars: full.length });
     await saveRunText(id, "prompt", full).catch((err) =>
-      console.error("run-prompt opslaan mislukt", err)
+      console.error("saving run prompt failed", err)
     );
   },
 
@@ -180,7 +180,7 @@ export const useRunsStore = create<RunsStore>((set, get) => ({
       window.clearTimeout(saveTimer);
       saveTimer = null;
     }
-    await clearRuns().catch((err) => console.error("runs wissen mislukt", err));
+    await clearRuns().catch((err) => console.error("clearing runs failed", err));
   },
 }));
 

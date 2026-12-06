@@ -111,7 +111,7 @@ function ListView({ presets, onNew, onEdit, onRemove }: ListViewProps) {
       <div className="modal__body preset-list">
         {presets.length === 0 && (
           <div className="preset-list__empty">
-            Geen presets. Klik <strong>+ New preset</strong>.
+            No presets. Click <strong>+ New preset</strong>.
           </div>
         )}
         {presets.map((p) => (
@@ -209,7 +209,7 @@ function PresetForm({ initial, onSave, onCancel }: PresetFormProps) {
           <span className="field__label">
             Command
             <span className="field__hint">
-              Wordt in zsh-shell uitgevoerd. Leeg = plain shell.
+              Runs in a zsh shell. Empty = plain shell.
             </span>
           </span>
           <input
@@ -225,7 +225,7 @@ function PresetForm({ initial, onSave, onCancel }: PresetFormProps) {
             className="field__input"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="bv. 'OpenAI key nodig in env'"
+            placeholder="e.g. 'OpenAI key needed in env'"
           />
         </label>
         <div className="field">

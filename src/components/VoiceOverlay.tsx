@@ -39,7 +39,7 @@ export function VoiceOverlay({ onClose }: Props) {
         void startRun({
           paneId: focusedPaneId,
           source: "manual",
-          label: text.slice(0, 60).trim() || "Ingesproken prompt",
+          label: text.slice(0, 60).trim() || "Spoken prompt",
           body: text,
           waitReady: false,
         });
@@ -54,12 +54,12 @@ export function VoiceOverlay({ onClose }: Props) {
 
   useEffect(() => {
     if (!isVoiceSupported()) {
-      setError("MediaRecorder niet beschikbaar in deze webview.");
+      setError("MediaRecorder is not available in this webview.");
       setPhase("error");
       return;
     }
     if (!focusedPaneId) {
-      setError("Geen pane geselecteerd — klik eerst op een pane.");
+      setError("No pane selected. Click a pane first.");
       setPhase("error");
       return;
     }
@@ -79,7 +79,7 @@ export function VoiceOverlay({ onClose }: Props) {
         // Common reason on macOS first run: mic permission was just denied
         if (msg.includes("not allowed") || msg.includes("denied")) {
           setError(
-            "Microfoon-toegang geweigerd. Geef Vibemind permissie via Systeeminstellingen → Privacy & beveiliging → Microfoon."
+            "Microphone access denied. Give Vibemind permission in System Settings → Privacy & Security → Microphone."
           );
         } else {
           setError(msg);
@@ -122,15 +122,15 @@ export function VoiceOverlay({ onClose }: Props) {
             {phase === "transcribing" ? "⏳" : "🎙"}
           </div>
           <div className="voice__hint">
-            {phase === "idle" && "Mic openen…"}
-            {phase === "recording" && "Spreken… Enter om te transcriberen, Esc om af te breken"}
-            {phase === "transcribing" && "Versturen naar Whisper…"}
-            {phase === "error" && "Er ging iets mis"}
+            {phase === "idle" && "Opening mic…"}
+            {phase === "recording" && "Speaking… Enter to transcribe, Esc to cancel"}
+            {phase === "transcribing" && "Sending to Whisper…"}
+            {phase === "error" && "Something went wrong"}
           </div>
           {phase === "recording" && (
             <div className="voice__transcript">
               <span className="voice__placeholder">
-                Spreek je prompt uit. Whisper zet het straks om naar tekst.
+                Speak your prompt. Whisper turns it into text.
               </span>
             </div>
           )}

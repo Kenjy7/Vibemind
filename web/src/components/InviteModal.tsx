@@ -81,10 +81,8 @@ export function InviteModal({ onClose }: Props) {
         </div>
         <div className="flex flex-col gap-4 p-4">
           <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">
-            Genereer een eenmalige link en deel die (Slack, WhatsApp, email).
-            Wie de link opent en inlogt met GitHub wordt automatisch lid van{" "}
-            <strong className="text-[var(--color-text)]">{teamName}</strong>.
-            Link verloopt na 7 dagen.
+            Generate a one-time link and share it (Slack, WhatsApp, email). Whoever opens the link and signs in with GitHub automatically becomes a member of{" "}
+            <strong className="text-[var(--color-text)]">{teamName}</strong>. The link expires after 7 days.
           </p>
           {!link ? (
             <button

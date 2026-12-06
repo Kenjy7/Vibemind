@@ -46,7 +46,7 @@ function FlowCard({ flow, onEdit }: CardProps) {
     const { error } = await startFlow(flow, activeWorkspaceId);
     setStarting(false);
     if (error) {
-      await confirm({ title: "Flow starten", message: error, confirmLabel: "Ok" });
+      await confirm({ title: "Start flow", message: error, confirmLabel: "Ok" });
     }
   }
 
@@ -64,15 +64,15 @@ function FlowCard({ flow, onEdit }: CardProps) {
       </div>
       <p className="skill__desc">{flow.description}</p>
       <div className="bundle__meta">
-        {steps.length} stappen
-        {gates > 0 && ` · ${gates} ${gates === 1 ? "poort" : "poorten"}`} · ~
+        {steps.length} steps
+        {gates > 0 && ` · ${gates} ${gates === 1 ? "gate" : "gates"}`} · ~
         {kTokens}k tokens
       </div>
       <div className="skill__actions" onPointerDown={stop} onMouseDown={stop}>
         <button
           type="button"
           className="skill__action"
-          title="Start in een nieuwe pane"
+          title="Start in a new pane"
           disabled={!activeWorkspaceId || starting}
           onClick={(e) => {
             stop(e);
@@ -84,13 +84,13 @@ function FlowCard({ flow, onEdit }: CardProps) {
         <button
           type="button"
           className="skill__action"
-          title="Stappen bekijken en aanpassen"
+          title="View and edit steps"
           onClick={(e) => {
             stop(e);
             onEdit(flow);
           }}
         >
-          {flow.builtin ? "bekijk" : "edit"}
+          {flow.builtin ? "view" : "edit"}
         </button>
         {!flow.builtin && (
           <button
@@ -99,9 +99,9 @@ function FlowCard({ flow, onEdit }: CardProps) {
             onClick={async (e) => {
               stop(e);
               const ok = await confirm({
-                title: "Flow verwijderen",
-                message: `"${flow.name}" verwijderen?`,
-                confirmLabel: "Verwijderen",
+                title: "Delete flow",
+                message: `Delete "${flow.name}"?`,
+                confirmLabel: "Delete",
                 destructive: true,
               });
               if (ok) await removeFlow(flow.id);
@@ -138,7 +138,7 @@ export function FlowsSection({ query = "" }: { query?: string }) {
             <button
               type="button"
               className="skills-group__add"
-              title="Nieuwe flow"
+              title="New flow"
               onClick={() => setEditing("new")}
             >
               +

@@ -5,7 +5,7 @@ export async function submitFeedback(
   message: string,
   email: string
 ): Promise<void> {
-  if (!supabase) throw new Error("Niet verbonden met de server");
+  if (!supabase) throw new Error("Not connected to the server");
   const user = useAuthStore.getState().user;
   const version =
     typeof __APP_COMMIT__ === "string" ? __APP_COMMIT__.slice(0, 7) : "";

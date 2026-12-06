@@ -53,7 +53,7 @@ Wil je taken en workspaces met een team delen? Maak een gratis Supabase-project 
 cp .env.example .env   # VITE_SUPABASE_URL en VITE_SUPABASE_ANON_KEY
 ```
 
-Daarna verschijnt in **Instellingen → Account** de knop "Inloggen met GitHub". Elke gebruiker krijgt een eigen team; Row Level Security zorgt dat niemand andermans data ziet. Zie [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md).
+Daarna verschijnt in **Settings → Account** de knop "Sign in with GitHub". Elke gebruiker krijgt een eigen team; Row Level Security zorgt dat niemand andermans data ziet. Zie [docs/SUPABASE_SETUP.md](./docs/SUPABASE_SETUP.md).
 
 ## Projectstructuur
 
@@ -78,7 +78,7 @@ Vibemind heeft een eigen MCP-server, zodat Claude Code (en andere MCP-clients) l
 
 ### Koppelen aan Claude Code
 
-**Instellingen → MCP-servers → "Koppel aan Claude Code"**. De binary wordt als sidecar met de app meegebundeld (`scripts/build-mcp.mjs` + `externalBin`), dus er valt niets handmatig te bouwen.
+**Settings → MCP servers → "Connect to Claude Code"**. De binary wordt als sidecar met de app meegebundeld (`scripts/build-mcp.mjs` + `externalBin`), dus er valt niets handmatig te bouwen.
 
 Handmatig koppelen kan ook (de instellingen tonen het exacte commando als de `claude` CLI niet gevonden wordt):
 
@@ -124,8 +124,12 @@ Wijzigingen via MCP gebruiken een file-lock (`tasks.json.lock`), en de app ziet 
 
 ## Feedback en bijdragen
 
-Vibemind is open source en groeit met feedback. Bug gevonden of een idee? [Open een issue](https://github.com/Kenjy7/Vibemind/issues/new), of stuur een pull request. In de app kan het ook, via **Instellingen → Feedback**.
+Vibemind is open source en groeit met feedback. Bug gevonden of een idee? [Open een issue](https://github.com/Kenjy7/Vibemind/issues/new), of stuur een pull request. In de app kan het ook, via **Settings → Feedback**.
 
 ## Status
 
 Versie 0.1, in actieve ontwikkeling. Gebouwd door [Kenjy Parent](https://github.com/Kenjy7).
+
+## Licentie
+
+MIT, zie [LICENSE](LICENSE).

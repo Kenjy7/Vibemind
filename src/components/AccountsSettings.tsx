@@ -26,18 +26,18 @@ interface Props {
 const LIMIT_MODES: { id: LimitMode; label: string; hint: string }[] = [
   {
     id: "off",
-    label: "Uit",
-    hint: "Limiet-meldingen worden genegeerd — geen banner, geen wissel.",
+    label: "Off",
+    hint: "Limit warnings are ignored: no banner, no switch.",
   },
   {
     id: "ask",
-    label: "Vragen",
-    hint: "Toont een banner met een wissel-knop wanneer een limiet wordt gedetecteerd.",
+    label: "Ask",
+    hint: "Shows a banner with a switch button when a limit is detected.",
   },
   {
     id: "auto",
-    label: "Automatisch",
-    hint: "Wisselt zelf naar het volgende beschikbare account en herstart de pane. Je kunt het meteen ongedaan maken.",
+    label: "Automatic",
+    hint: "Switches to the next available account by itself and restarts the pane. You can undo it right away.",
   },
 ];
 
@@ -53,13 +53,11 @@ export function AccountsSection({ onOpenGuide, onCloseModal }: Props) {
 
   return (
     <>
-      <h3 className="settings__section-title">API-keys & accounts</h3>
+      <h3 className="settings__section-title">API keys &amp; accounts</h3>
       <p className="settings__section-sub">
-        Voeg per provider meerdere accounts toe (API-keys of logins) en wissel
-        welk account actief is — handig wanneer je een gebruikslimiet raakt.
-        Keys worden lokaal bewaard en alleen aan agents doorgegeven.
+        Add several accounts per provider (API keys or logins) and switch which account is active, handy when you hit a usage limit. Keys are stored locally and only passed to agents.
       </p>
-      <div className="settings__group-label">Bij gebruikslimiet</div>
+      <div className="settings__group-label">On usage limit</div>
       <div className="settings__key">
         <div className="view-toggle">
           {LIMIT_MODES.map((m) => (
@@ -89,14 +87,13 @@ export function AccountsSection({ onOpenGuide, onCloseModal }: Props) {
         />
       ))}
       <p className="settings__footer-note">
-        Nieuw hier? De setup-gids loodst je door projectmap, keys en je eerste
-        agent.{" "}
+        New here? The setup guide walks you through the project folder, keys and your first agent.{" "}
         <button
           type="button"
           className="btn btn--ghost btn--small"
           onClick={onOpenGuide}
         >
-          Open setup-gids
+          Open setup guide
         </button>
       </p>
     </>
@@ -153,7 +150,7 @@ function ProviderGroup({
         {info.label}
         {accounts.length === 0 && (
           <span className="settings__key-hint" style={{ marginTop: 0 }}>
-            nog geen account
+            no account yet
           </span>
         )}
       </div>
@@ -168,9 +165,7 @@ function ProviderGroup({
       {provider === "openai" &&
         activeAccount?.kind === "login" && (
           <div className="settings__key-hint">
-            ⚠️ Met een actief login-account is er geen OPENAI_API_KEY meer voor
-            Aider en spraak-invoer. Wissel naar een API-key-account als je die
-            nodig hebt.
+            ⚠️ With an active login account there is no OPENAI_API_KEY for Aider and voice input anymore. Switch to an API key account if you need those.
           </div>
         )}
       {switched && (
@@ -183,7 +178,7 @@ function ProviderGroup({
         <div className="settings__key-row" style={{ marginTop: 8 }}>
           <input
             className="field__input"
-            placeholder="Naam (bv. Werk, Privé)"
+            placeholder="Name (e.g. Work, Personal)"
             value={addLabel}
             autoFocus
             onChange={(e) => setAddLabel(e.target.value)}
@@ -199,7 +194,7 @@ function ProviderGroup({
               onChange={(e) => setAddKind(e.target.value as AccountKind)}
             >
               <option value="api-key">API-key</option>
-              <option value="login">Login (abonnement)</option>
+              <option value="login">Login (subscription)</option>
             </select>
           )}
           <button
@@ -207,14 +202,14 @@ function ProviderGroup({
             className="btn btn--cta btn--small"
             onClick={() => void submitAdd()}
           >
-            Toevoegen
+            Add
           </button>
           <button
             type="button"
             className="btn btn--ghost btn--small"
             onClick={() => setAdding(false)}
           >
-            Annuleer
+            Cancel
           </button>
         </div>
       ) : (
@@ -224,7 +219,7 @@ function ProviderGroup({
           style={{ marginTop: 4 }}
           onClick={() => setAdding(true)}
         >
-          + Account toevoegen
+          + Add account
         </button>
       )}
       {error && <div className="modal__error">{error}</div>}
@@ -271,12 +266,12 @@ function AccountRow({
 
   async function removeMe() {
     const ok = await confirm({
-      title: "Account verwijderen",
+      title: "Remove account",
       message:
         account.kind === "login"
-          ? `"${account.label}" verwijderen? De opgeslagen login-gegevens van dit account worden ook gewist.`
-          : `"${account.label}" en de bijbehorende API-key verwijderen?`,
-      confirmLabel: "Verwijderen",
+          ? `Remove "${account.label}"? The saved login data of this account is wiped too.`
+          : `Remove "${account.label}" and its API key?`,
+      confirmLabel: "Remove",
       destructive: true,
     });
     if (ok) await remove(account.id, true);
@@ -293,7 +288,7 @@ function AccountRow({
 
   return (
     <div className="account-row">
-      <label className="account-row__active" title="Maak dit het actieve account">
+      <label className="account-row__active" title="Make this the active account">
         <input
           type="radio"
           checked={account.active}
@@ -321,7 +316,7 @@ function AccountRow({
             <button
               type="button"
               className="account-row__name"
-              title="Klik om te hernoemen"
+              title="Click to rename"
               onClick={() => {
                 setRenameDraft(account.label);
                 setRenaming(true);
@@ -330,7 +325,7 @@ function AccountRow({
               {account.label}
             </button>
           )}
-          {account.active && <span className="settings__badge">actief</span>}
+          {account.active && <span className="settings__badge">active</span>}
           {account.kind === "login" ? (
             <span className="settings__badge settings__badge--muted">
               login
@@ -338,7 +333,7 @@ function AccountRow({
           ) : (
             account.hasKey && (
               <span className="settings__badge settings__badge--muted">
-                key ingesteld
+                key set
               </span>
             )
           )}
@@ -348,7 +343,7 @@ function AccountRow({
             <input
               type="password"
               className="field__input"
-              placeholder={account.hasKey ? "•••••• (vervangen)" : "sk-…"}
+              placeholder={account.hasKey ? "•••••• (replace)" : "sk-…"}
               value={keyDraft}
               onChange={(e) => setKeyDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -361,7 +356,7 @@ function AccountRow({
               onClick={() => void saveKey()}
               disabled={!keyDraft.trim()}
             >
-              Opslaan
+              Save
             </button>
           </div>
         ) : (
@@ -376,11 +371,11 @@ function AccountRow({
               title={
                 account.active
                   ? undefined
-                  : "Maak dit account eerst actief; de login-pane gebruikt het actieve account."
+                  : "Make this account active first; the login pane uses the active account."
               }
               onClick={startLoginPane}
             >
-              Start login-pane
+              Start login pane
             </button>
           </div>
         )}
@@ -388,7 +383,7 @@ function AccountRow({
       <button
         type="button"
         className="account-row__remove"
-        title="Account verwijderen"
+        title="Remove account"
         onClick={() => void removeMe()}
       >
         ×
@@ -418,8 +413,8 @@ function RestartPanesPrompt({
     <div className="account-restart">
       <div className="account-restart__text">
         {affected.length === 1
-          ? "1 pane draait nog met het vorige account."
-          : `${affected.length} panes draaien nog met het vorige account.`}
+          ? "1 pane is still running with the previous account."
+          : `${affected.length} panes are still running with the previous account.`}
       </div>
       <div className="account-restart__actions">
         {affected.map((p) => (
@@ -441,7 +436,7 @@ function RestartPanesPrompt({
               onDismiss();
             }}
           >
-            Herstart alle
+            Restart all
           </button>
         )}
         <button
